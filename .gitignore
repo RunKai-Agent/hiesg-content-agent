@@ -1,0 +1,36 @@
+node_modules/
+.venv-gui/
+.hiesg-profile/
+.site-analysis-profile/
+.smoke-playwright-profile/
+runtime/
+build/
+dist/
+__pycache__/
+
+# 二进制与大文件
+*.exe
+*.pid
+
+# 运行态数据与缓存
+hiesg-pages.json
+hiesg-content-checkpoint.json
+hiesg-content-checkpoint.json.tmp
+backups/
+logs/
+gui-logs/
+batch-artifacts/
+case-references/
+api-generated-images/
+flowcharts/
+api-settings.json
+site-feasibility.json
+hiesg-api-review.md
+api-assistant-request.json
+api-assistant-response.json
+
+# 调试截图与临时日志
+diag-*.png
+debug-editor-state.png
+auto-fill-console.log
+auto-fill-process.*.log

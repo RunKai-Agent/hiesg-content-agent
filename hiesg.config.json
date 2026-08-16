@@ -1,0 +1,17 @@
+{
+  "reportUrl": "https://www.hiesg.com/#/reportApp/esgReport/appPage/%E5%8C%97%E4%BA%AC%E5%AE%9D%E5%87%AF%E6%88%90%E5%BB%BA%E7%AD%91%E7%A7%91%E6%8A%80%E6%9C%89%E9%99%90%E5%85%AC%E5%8F%B82026%E5%B9%B4%E5%BA%A6%E7%8E%AF%E5%A2%83%E3%80%81%E7%A4%BE%E4%BC%9A%E5%92%8C%E5%85%AC%E5%8F%B8%E6%B2%BB%E7%90%86%E6%8A%A5%E5%91%8A",
+  "reportName": "北京宝凯成建筑科技有限公司2026年度环境、社会和公司治理报告",
+  "browserChannel": "bundled",
+  "profileDir": ".hiesg-profile",
+  "planFile": "hiesg-plan.json",
+  "pagesFile": "hiesg-pages.json",
+  "checkpointFile": "hiesg-content-checkpoint.json",
+  "navigationDelayMs": 450,
+  "actionTimeoutMs": 12000,
+  "typeSpeedMs": 1,
+  "maxPages": 240,
+  "maxTableRows": 20,
+  "maxTableColumns": 10,
+  "maxTableCells": 120,
+  "maxImageBytes": 5242880
+}

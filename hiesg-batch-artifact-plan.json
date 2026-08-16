@@ -1,0 +1,72 @@
+{
+  "$schema": "./hiesg-plan.schema.json",
+  "version": 1,
+  "description": "Responses API（local-structure-test）批量生成；用户已在批量确认框授权；共 5 项。",
+  "operations": [
+    {
+      "id": "batch_flowchart_d8e13a8283d7bd096b",
+      "enabled": false,
+      "pageIndex": 19,
+      "sectionContains": "创新驱动",
+      "disclosureItemContains": "公司在创新驱动方面遵守的政策法规及相关规定。",
+      "type": "flowchart_upload",
+      "title": "员工权益管理简洁流程",
+      "file": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p19_timeline_2026-08-13T13-04-35-301Z.png",
+      "reviewStatus": "已废弃",
+      "evidence": "用户在批量任务确认框中授权；API草案已通过结构、占位词、数字和未经核验结论拦截。",
+      "notes": "本地测试模式生成的错误主题图（员工权益≠创新驱动）且重复5份，已废弃；正确图见 hiesg-flowchart-plan.json"
+    },
+    {
+      "id": "batch_flowchart_8b1f3ae14a5b78ec37",
+      "enabled": false,
+      "pageIndex": 19,
+      "sectionContains": "创新驱动",
+      "disclosureItemContains": "【治理】公司在创新驱动方面的治理结构和内部制度。 央",
+      "type": "flowchart_upload",
+      "title": "员工权益管理简洁流程",
+      "file": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p19_timeline_2026-08-13T13-04-36-249Z.png",
+      "reviewStatus": "已废弃",
+      "evidence": "用户在批量任务确认框中授权；API草案已通过结构、占位词、数字和未经核验结论拦截。",
+      "notes": "本地测试模式生成的错误主题图（员工权益≠创新驱动）且重复5份，已废弃；正确图见 hiesg-flowchart-plan.json"
+    },
+    {
+      "id": "batch_flowchart_ef3c129c939a0fb18a",
+      "enabled": false,
+      "pageIndex": 19,
+      "sectionContains": "创新驱动",
+      "disclosureItemContains": "【战略】公司在创新驱动方面的规划、策略和方法。",
+      "type": "flowchart_upload",
+      "title": "员工权益管理简洁流程",
+      "file": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p19_timeline_2026-08-13T13-04-37-339Z.png",
+      "reviewStatus": "已废弃",
+      "evidence": "用户在批量任务确认框中授权；API草案已通过结构、占位词、数字和未经核验结论拦截。",
+      "notes": "本地测试模式生成的错误主题图（员工权益≠创新驱动）且重复5份，已废弃；正确图见 hiesg-flowchart-plan.json"
+    },
+    {
+      "id": "batch_flowchart_7d3dd672ec7a9d1b80",
+      "enabled": false,
+      "pageIndex": 19,
+      "sectionContains": "创新驱动",
+      "disclosureItemContains": "【影响、风险和机遇管理】公司在科技创新方面的管理流程和措施。",
+      "type": "flowchart_upload",
+      "title": "员工权益管理简洁流程",
+      "file": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p19_timeline_2026-08-13T13-04-38-197Z.png",
+      "reviewStatus": "已废弃",
+      "evidence": "用户在批量任务确认框中授权；API草案已通过结构、占位词、数字和未经核验结论拦截。",
+      "notes": "本地测试模式生成的错误主题图（员工权益≠创新驱动）且重复5份，已废弃；正确图见 hiesg-flowchart-plan.json"
+    },
+    {
+      "id": "batch_flowchart_773b4f1da16c9cec2c",
+      "enabled": false,
+      "pageIndex": 19,
+      "sectionContains": "创新驱动",
+      "disclosureItemContains": "【指标与目标】公司在创新驱动方面设定的目标及相关指标。",
+      "type": "flowchart_upload",
+      "title": "员工权益管理简洁流程",
+      "file": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p19_timeline_2026-08-13T13-04-39-122Z.png",
+      "reviewStatus": "已废弃",
+      "evidence": "用户在批量任务确认框中授权；API草案已通过结构、占位词、数字和未经核验结论拦截。",
+      "notes": "本地测试模式生成的错误主题图（员工权益≠创新驱动）且重复5份，已废弃；正确图见 hiesg-flowchart-plan.json"
+    }
+  ]
+}

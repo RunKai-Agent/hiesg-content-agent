@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "description": "由流程图生成器创建；必须在桌面软件中预览确认后方可上传。",
+  "operations": [
+    {
+      "id": "flow_p03_timeline_2026-08-16T05-04-20-797Z",
+      "enabled": false,
+      "pageIndex": 3,
+      "sectionContains": "双重重要性分析",
+      "disclosureItemContains": "公司识别及分析议题重要性的方法和过程。",
+      "type": "flowchart_upload",
+      "title": "双重重要性分析管理流程",
+      "file": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p03_timeline_2026-08-16T05-04-20-797Z.png",
+      "reviewStatus": "待审核",
+      "evidence": "用户在流程图预览界面逐项核对的流程步骤",
+      "notes": "PNG 用于 HiESG 上传；SVG 为可编辑源文件。默认不覆盖、不追加已有流程图。"
+    }
+  ]
+}

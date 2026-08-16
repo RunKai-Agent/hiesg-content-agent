@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "generatedAt": "2026-08-16T05:04:21.743Z",
+  "pageIndex": 3,
+  "section": "双重重要性分析 （已完成）",
+  "disclosureItem": "公司识别及分析议题重要性的方法和过程。",
+  "title": "双重重要性分析管理流程",
+  "template": "离线生成-简洁流程",
+  "visualStyle": "timeline",
+  "colorTheme": "esg",
+  "steps": [
+    "识别双重重要性分析相关适用要求",
+    "制定内部制度与流程",
+    "执行并留存过程记录",
+    "监督检查执行情况",
+    "整改问题并持续改进"
+  ],
+  "pngFile": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p03_timeline_2026-08-16T05-04-20-797Z.png",
+  "svgFile": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p03_timeline_2026-08-16T05-04-20-797Z.svg",
+  "reviewed": false
+}

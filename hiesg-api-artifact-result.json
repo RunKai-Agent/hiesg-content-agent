@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "generatedAt": "2026-08-14T14:41:45.911Z",
+  "model": "gpt-5.5",
+  "request": {
+    "pageIndex": 19,
+    "section": "创新驱动 （已完成）",
+    "disclosureItem": "【指标与目标】公司在创新驱动方面设定的目标及相关指标。",
+    "guidance": "描述遵守对公司有重大影响的政策法规、沪深北证券交易所《指引》要求以及自身需要设定的创新驱动的目标及相关指标，并披露报告期末相关目标整体实现情况以及报告期内的进展情况。",
+    "sourceContent": "公司将按照本报告统计边界和统一口径归集【指标与目标】公司在创新驱动方面设定的目标及相关指标相关数据，并由相应责任部门复核数据来源、计算方法、单位及覆盖范围。正式披露以经确认的业务台账、计量记录、财务资料或法定记录为准；如统计边界或方法发生变化，将在报告附注中说明原因及可比性影响。",
+    "sourceTables": [],
+    "sourceFlowcharts": [],
+    "mode": "flowchart",
+    "userInstructions": "",
+    "visualStyle": "timeline",
+    "colorTheme": "esg"
+  },
+  "summary": "依据当前网页正文生成创新驱动相关指标的数据归集、责任部门复核、记录确认及附注说明流程草案。",
+  "reviewChecklist": [
+    "核对统计边界和统一口径是否与报告正文一致",
+    "核对责任部门是否完成数据来源、计算方法、单位及覆盖范围复核",
+    "核对披露依据是否为经确认的业务台账、计量记录、财务资料或法定记录",
+    "核对统计边界或方法变化及其原因、可比性影响是否已在报告附注说明"
+  ],
+  "flowchart": {
+    "enabled": true,
+    "steps": [
+      "统一创新驱动相关数据的统计边界和口径",
+      "按统一边界和口径归集相关指标数据",
+      "由相应责任部门复核数据来源、计算方法、单位及覆盖",
+      "以经确认的业务台账、计量记录、财务资料或法定记录",
+      "在统计边界或方法发生变化时，于报告附注说明原因及",
+      "可比性影响"
+    ],
+    "title": "创新驱动指标数据归集与披露流程"
+  },
+  "managementTable": {
+    "enabled": false,
+    "headers": [],
+    "rows": [],
+    "title": ""
+  },
+  "flowManifest": {
+    "version": 1,
+    "generatedAt": "2026-08-14T14:41:45.885Z",
+    "pageIndex": 19,
+    "section": "创新驱动 （已完成）",
+    "disclosureItem": "【指标与目标】公司在创新驱动方面设定的目标及相关指标。",
+    "title": "创新驱动指标数据归集与披露流程",
+    "template": "API按披露项生成-简洁流程",
+    "visualStyle": "timeline",
+    "colorTheme": "esg",
+    "steps": [
+      "统一创新驱动相关数据的统计边界和口径",
+      "按统一边界和口径归集相关指标数据",
+      "由相应责任部门复核数据来源、计算方法、单位及覆盖",
+      "以经确认的业务台账、计量记录、财务资料或法定记录",
+      "在统计边界或方法发生变化时，于报告附注说明原因及",
+      "可比性影响"
+    ],
+    "pngFile": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p19_timeline_2026-08-14T14-41-45-153Z.png",
+    "svgFile": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p19_timeline_2026-08-14T14-41-45-153Z.svg",
+    "reviewed": false
+  },
+  "planFile": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\hiesg-api-artifact-plan.json"
+}

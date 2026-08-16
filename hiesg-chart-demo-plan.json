@@ -1,0 +1,64 @@
+{
+  "$schema": "./hiesg-plan.schema.json",
+  "version": 1,
+  "description": "离线图表生成计划：第 3–3 页",
+  "operations": [
+    {
+      "id": "chart_demo_flow_1786856661",
+      "enabled": true,
+      "pageIndex": 3,
+      "sectionContains": "双重重要性分析",
+      "disclosureItemContains": "公司识别及分析议题重要性的方法和过程。",
+      "type": "flowchart_upload",
+      "title": "双重重要性分析管理流程",
+      "file": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p03_timeline_2026-08-16T05-04-20-797Z.png",
+      "reviewStatus": "已审核",
+      "evidence": "离线生成的简洁流程图；节点来自披露项通用管理动作。",
+      "notes": "示例用途；正式报告须核对实际制度与执行记录。"
+    },
+    {
+      "id": "chart_demo_table_1786856661",
+      "enabled": true,
+      "pageIndex": 3,
+      "sectionContains": "双重重要性分析",
+      "disclosureItemContains": "公司识别及分析议题重要性的方法和过程。",
+      "type": "management_table",
+      "title": "双重重要性分析管理安排",
+      "headers": [
+        "管理环节",
+        "主要要求",
+        "责任角色",
+        "留存记录"
+      ],
+      "rows": [
+        [
+          "要求识别",
+          "识别适用法律法规与客户要求",
+          "合规管理部门",
+          "要求清单与更新记录"
+        ],
+        [
+          "制度落实",
+          "将要求转化为内部制度与流程",
+          "各业务部门",
+          "制度文件与培训记录"
+        ],
+        [
+          "监督检查",
+          "定期检查执行情况",
+          "监督检查部门",
+          "检查报告"
+        ],
+        [
+          "持续改进",
+          "跟踪整改并优化流程",
+          "责任部门",
+          "整改记录"
+        ]
+      ],
+      "reviewStatus": "已审核",
+      "evidence": "离线生成的管理表；通用结构，不含未核验数字。",
+      "notes": "示例用途；正式报告须核对实际制度与执行记录。"
+    }
+  ]
+}

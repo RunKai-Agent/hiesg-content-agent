@@ -1,0 +1,20 @@
+{
+  "$schema": "./hiesg-plan.schema.json",
+  "version": 1,
+  "description": "由 Responses API（gpt-5.5）按用户选中的披露项生成；默认待审核、未启用。",
+  "operations": [
+    {
+      "id": "flow_p19_timeline_2026-08-14T14-41-45-153Z",
+      "enabled": false,
+      "pageIndex": 19,
+      "sectionContains": "创新驱动",
+      "disclosureItemContains": "【指标与目标】公司在创新驱动方面设定的目标及相关指标。",
+      "type": "flowchart_upload",
+      "title": "创新驱动指标数据归集与披露流程",
+      "file": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p19_timeline_2026-08-14T14-41-45-153Z.png",
+      "reviewStatus": "已审核",
+      "evidence": "所选披露项、填报指引与用户复核后的API简洁流程草案",
+      "notes": "API仅生成4–6步单线流程；须核对公司制度与实际执行记录。；已禁用：该披露项为指标与目标类，更适合管理表（由填报指引过滤规则判定）。"
+    }
+  ]
+}

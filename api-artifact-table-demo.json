@@ -1,0 +1,10 @@
+{
+  "pageIndex": 16,
+  "section": "员工雇佣与权益 （0/6）",
+  "disclosureItem": "【影响、风险和机遇管理】公司在员工雇佣与权益方面的管理流程和措施。",
+  "guidance": "描述公司对员工雇佣与权益相关影响、风险和机遇进行识别、评估、排序、监测和管理的流程，以及招聘录用、员工权益和福利保障等管理措施。",
+  "mode": "table",
+  "userInstructions": "生成管理环节、主要要求、责任角色、留存记录四列，控制在3行",
+  "visualStyle": "timeline",
+  "colorTheme": "esg"
+}

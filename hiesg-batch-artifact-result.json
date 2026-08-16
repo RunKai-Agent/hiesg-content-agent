@@ -1,0 +1,483 @@
+{
+  "version": 2,
+  "generatedAt": "2026-08-13T13:04:39.821Z",
+  "mode": "flowchart",
+  "model": "local-structure-test",
+  "fromPage": 19,
+  "toPage": 19,
+  "completed": 5,
+  "total": 5,
+  "skippedExisting": [],
+  "artifacts": [
+    {
+      "signature": "4f210d5d32551505b736e248b77ff20f",
+      "generatedAt": "2026-08-13T13:04:35.919Z",
+      "model": "local-structure-test",
+      "request": {
+        "pageIndex": 19,
+        "section": "创新驱动 （已完成）",
+        "disclosureItem": "公司在创新驱动方面遵守的政策法规及相关规定。",
+        "guidance": "描述遵守对公司有重大影响的政策法规，法律法规包括但不限于《中华人民共和国科学技术进步法》，以及《国家创新驱动发展战略纲要》等政策。特别需要注意在不同国家地区经营所涉及的法规，以及行业规范。",
+        "sourceContent": "公司将结合业务模式、运营环节和利益相关方关注，对在创新驱动方面遵守的政策法规及相关规定相关影响、风险与机遇进行识别和评估，并根据重要程度纳入相应管理流程。评估范围、方法、判断依据和主要结论将以经确认的评估记录为基础，在报告定稿前完成内部复核。",
+        "sourceTables": [],
+        "sourceFlowcharts": [],
+        "mode": "flowchart",
+        "userInstructions": "以网站当前披露正文和表格为主要依据，提取其中实际出现的业务或管理动作，生成4–6步简洁单线流程；来源未出现的事实不要新增",
+        "visualStyle": "timeline",
+        "colorTheme": "esg"
+      },
+      "result": {
+        "version": 1,
+        "generatedAt": "2026-08-13T13:04:35.892Z",
+        "model": "local-structure-test",
+        "request": {
+          "pageIndex": 19,
+          "section": "创新驱动 （已完成）",
+          "disclosureItem": "公司在创新驱动方面遵守的政策法规及相关规定。",
+          "guidance": "描述遵守对公司有重大影响的政策法规，法律法规包括但不限于《中华人民共和国科学技术进步法》，以及《国家创新驱动发展战略纲要》等政策。特别需要注意在不同国家地区经营所涉及的法规，以及行业规范。",
+          "sourceContent": "公司将结合业务模式、运营环节和利益相关方关注，对在创新驱动方面遵守的政策法规及相关规定相关影响、风险与机遇进行识别和评估，并根据重要程度纳入相应管理流程。评估范围、方法、判断依据和主要结论将以经确认的评估记录为基础，在报告定稿前完成内部复核。",
+          "sourceTables": [],
+          "sourceFlowcharts": [],
+          "mode": "flowchart",
+          "userInstructions": "以网站当前披露正文和表格为主要依据，提取其中实际出现的业务或管理动作，生成4–6步简洁单线流程；来源未出现的事实不要新增",
+          "visualStyle": "timeline",
+          "colorTheme": "esg"
+        },
+        "summary": "本地结构测试草案，用于验证流程图渲染和管理表执行计划，不代表企业实际情况。",
+        "reviewChecklist": [
+          "核对流程是否符合现行制度",
+          "核对责任角色名称",
+          "核对记录材料是否实际留存"
+        ],
+        "flowchart": {
+          "enabled": true,
+          "title": "员工权益管理简洁流程",
+          "steps": [
+            "识别管理要求",
+            "评估重点事项",
+            "制定保障措施",
+            "落实跟踪管理",
+            "复核并持续改进"
+          ]
+        },
+        "managementTable": {
+          "enabled": false,
+          "title": "",
+          "headers": [],
+          "rows": []
+        },
+        "flowManifest": {
+          "version": 1,
+          "generatedAt": "2026-08-13T13:04:35.869Z",
+          "pageIndex": 19,
+          "section": "创新驱动 （已完成）",
+          "disclosureItem": "公司在创新驱动方面遵守的政策法规及相关规定。",
+          "title": "员工权益管理简洁流程",
+          "template": "API按披露项生成-简洁流程",
+          "visualStyle": "timeline",
+          "colorTheme": "esg",
+          "steps": [
+            "识别管理要求",
+            "评估重点事项",
+            "制定保障措施",
+            "落实跟踪管理",
+            "复核并持续改进"
+          ],
+          "pngFile": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p19_timeline_2026-08-13T13-04-35-301Z.png",
+          "svgFile": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p19_timeline_2026-08-13T13-04-35-301Z.svg",
+          "reviewed": false
+        },
+        "planFile": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\hiesg-api-artifact-plan.json"
+      },
+      "operation": {
+        "id": "batch_flowchart_d8e13a8283d7bd096b",
+        "enabled": true,
+        "pageIndex": 19,
+        "sectionContains": "创新驱动",
+        "disclosureItemContains": "公司在创新驱动方面遵守的政策法规及相关规定。",
+        "type": "flowchart_upload",
+        "title": "员工权益管理简洁流程",
+        "file": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p19_timeline_2026-08-13T13-04-35-301Z.png",
+        "reviewStatus": "已审核",
+        "evidence": "用户在批量任务确认框中授权；API草案已通过结构、占位词、数字和未经核验结论拦截。",
+        "notes": "批量生成的简洁流程图；实时发现该披露项已有流程图时自动跳过；程序不提交、不发布报告。"
+      }
+    },
+    {
+      "signature": "59163cc0bff8ca28278e619910282ce1",
+      "generatedAt": "2026-08-13T13:04:37.184Z",
+      "model": "local-structure-test",
+      "request": {
+        "pageIndex": 19,
+        "section": "创新驱动 （已完成）",
+        "disclosureItem": "【治理】公司在创新驱动方面的治理结构和内部制度。 央",
+        "guidance": "描述公司研发管理体系建设情况，包括组织体系（人员构成及专业能力、职权范围），资源和资金管理制度、创新激励机制，信息报告机制等制度体系，以及监督程序、监督措施及考核情况等。如报告期内有制度新增或修订，也请说明。",
+        "sourceContent": "公司将根据现行治理架构和职责文件，对【治理】公司在创新驱动方面的治理结构和内部制度。 央相关治理安排进行梳理，明确决策、执行、监督和信息报告责任。正式披露将以公司章程、制度文件、会议记录及经确认的职责分工为依据，并客观说明报告期内的执行情况。",
+        "sourceTables": [],
+        "sourceFlowcharts": [],
+        "mode": "flowchart",
+        "userInstructions": "以网站当前披露正文和表格为主要依据，提取其中实际出现的业务或管理动作，生成4–6步简洁单线流程；来源未出现的事实不要新增",
+        "visualStyle": "timeline",
+        "colorTheme": "esg"
+      },
+      "result": {
+        "version": 1,
+        "generatedAt": "2026-08-13T13:04:36.841Z",
+        "model": "local-structure-test",
+        "request": {
+          "pageIndex": 19,
+          "section": "创新驱动 （已完成）",
+          "disclosureItem": "【治理】公司在创新驱动方面的治理结构和内部制度。 央",
+          "guidance": "描述公司研发管理体系建设情况，包括组织体系（人员构成及专业能力、职权范围），资源和资金管理制度、创新激励机制，信息报告机制等制度体系，以及监督程序、监督措施及考核情况等。如报告期内有制度新增或修订，也请说明。",
+          "sourceContent": "公司将根据现行治理架构和职责文件，对【治理】公司在创新驱动方面的治理结构和内部制度。 央相关治理安排进行梳理，明确决策、执行、监督和信息报告责任。正式披露将以公司章程、制度文件、会议记录及经确认的职责分工为依据，并客观说明报告期内的执行情况。",
+          "sourceTables": [],
+          "sourceFlowcharts": [],
+          "mode": "flowchart",
+          "userInstructions": "以网站当前披露正文和表格为主要依据，提取其中实际出现的业务或管理动作，生成4–6步简洁单线流程；来源未出现的事实不要新增",
+          "visualStyle": "timeline",
+          "colorTheme": "esg"
+        },
+        "summary": "本地结构测试草案，用于验证流程图渲染和管理表执行计划，不代表企业实际情况。",
+        "reviewChecklist": [
+          "核对流程是否符合现行制度",
+          "核对责任角色名称",
+          "核对记录材料是否实际留存"
+        ],
+        "flowchart": {
+          "enabled": true,
+          "title": "员工权益管理简洁流程",
+          "steps": [
+            "识别管理要求",
+            "评估重点事项",
+            "制定保障措施",
+            "落实跟踪管理",
+            "复核并持续改进"
+          ]
+        },
+        "managementTable": {
+          "enabled": false,
+          "title": "",
+          "headers": [],
+          "rows": []
+        },
+        "flowManifest": {
+          "version": 1,
+          "generatedAt": "2026-08-13T13:04:36.815Z",
+          "pageIndex": 19,
+          "section": "创新驱动 （已完成）",
+          "disclosureItem": "【治理】公司在创新驱动方面的治理结构和内部制度。 央",
+          "title": "员工权益管理简洁流程",
+          "template": "API按披露项生成-简洁流程",
+          "visualStyle": "timeline",
+          "colorTheme": "esg",
+          "steps": [
+            "识别管理要求",
+            "评估重点事项",
+            "制定保障措施",
+            "落实跟踪管理",
+            "复核并持续改进"
+          ],
+          "pngFile": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p19_timeline_2026-08-13T13-04-36-249Z.png",
+          "svgFile": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p19_timeline_2026-08-13T13-04-36-249Z.svg",
+          "reviewed": false
+        },
+        "planFile": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\hiesg-api-artifact-plan.json"
+      },
+      "operation": {
+        "id": "batch_flowchart_8b1f3ae14a5b78ec37",
+        "enabled": true,
+        "pageIndex": 19,
+        "sectionContains": "创新驱动",
+        "disclosureItemContains": "【治理】公司在创新驱动方面的治理结构和内部制度。 央",
+        "type": "flowchart_upload",
+        "title": "员工权益管理简洁流程",
+        "file": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p19_timeline_2026-08-13T13-04-36-249Z.png",
+        "reviewStatus": "已审核",
+        "evidence": "用户在批量任务确认框中授权；API草案已通过结构、占位词、数字和未经核验结论拦截。",
+        "notes": "批量生成的简洁流程图；实时发现该披露项已有流程图时自动跳过；程序不提交、不发布报告。"
+      }
+    },
+    {
+      "signature": "d2946ba39b9f318725784298b3930cb2",
+      "generatedAt": "2026-08-13T13:04:38.012Z",
+      "model": "local-structure-test",
+      "request": {
+        "pageIndex": 19,
+        "section": "创新驱动 （已完成）",
+        "disclosureItem": "【战略】公司在创新驱动方面的规划、策略和方法。",
+        "guidance": "描述：1、公司识别出的科技创新相关影响（包括科技创新成果及其应用对推动发展新质生产力的作用，以及对经济、社会、环境和利益相关方的影响）、风险及机遇，包括类别、影响的时间范围、影响的程度等；2、公司为应对科技创新相关影响、风险和机遇，制定的战略规划、管理策略，或做出的商业模式调整等。",
+        "sourceContent": "公司将结合业务模式、运营环节和利益相关方关注，对【战略】公司在创新驱动方面的规划、策略和方法相关影响、风险与机遇进行识别和评估，并根据重要程度纳入相应管理流程。评估范围、方法、判断依据和主要结论将以经确认的评估记录为基础，在报告定稿前完成内部复核。",
+        "sourceTables": [],
+        "sourceFlowcharts": [],
+        "mode": "flowchart",
+        "userInstructions": "以网站当前披露正文和表格为主要依据，提取其中实际出现的业务或管理动作，生成4–6步简洁单线流程；来源未出现的事实不要新增",
+        "visualStyle": "timeline",
+        "colorTheme": "esg"
+      },
+      "result": {
+        "version": 1,
+        "generatedAt": "2026-08-13T13:04:37.980Z",
+        "model": "local-structure-test",
+        "request": {
+          "pageIndex": 19,
+          "section": "创新驱动 （已完成）",
+          "disclosureItem": "【战略】公司在创新驱动方面的规划、策略和方法。",
+          "guidance": "描述：1、公司识别出的科技创新相关影响（包括科技创新成果及其应用对推动发展新质生产力的作用，以及对经济、社会、环境和利益相关方的影响）、风险及机遇，包括类别、影响的时间范围、影响的程度等；2、公司为应对科技创新相关影响、风险和机遇，制定的战略规划、管理策略，或做出的商业模式调整等。",
+          "sourceContent": "公司将结合业务模式、运营环节和利益相关方关注，对【战略】公司在创新驱动方面的规划、策略和方法相关影响、风险与机遇进行识别和评估，并根据重要程度纳入相应管理流程。评估范围、方法、判断依据和主要结论将以经确认的评估记录为基础，在报告定稿前完成内部复核。",
+          "sourceTables": [],
+          "sourceFlowcharts": [],
+          "mode": "flowchart",
+          "userInstructions": "以网站当前披露正文和表格为主要依据，提取其中实际出现的业务或管理动作，生成4–6步简洁单线流程；来源未出现的事实不要新增",
+          "visualStyle": "timeline",
+          "colorTheme": "esg"
+        },
+        "summary": "本地结构测试草案，用于验证流程图渲染和管理表执行计划，不代表企业实际情况。",
+        "reviewChecklist": [
+          "核对流程是否符合现行制度",
+          "核对责任角色名称",
+          "核对记录材料是否实际留存"
+        ],
+        "flowchart": {
+          "enabled": true,
+          "title": "员工权益管理简洁流程",
+          "steps": [
+            "识别管理要求",
+            "评估重点事项",
+            "制定保障措施",
+            "落实跟踪管理",
+            "复核并持续改进"
+          ]
+        },
+        "managementTable": {
+          "enabled": false,
+          "title": "",
+          "headers": [],
+          "rows": []
+        },
+        "flowManifest": {
+          "version": 1,
+          "generatedAt": "2026-08-13T13:04:37.946Z",
+          "pageIndex": 19,
+          "section": "创新驱动 （已完成）",
+          "disclosureItem": "【战略】公司在创新驱动方面的规划、策略和方法。",
+          "title": "员工权益管理简洁流程",
+          "template": "API按披露项生成-简洁流程",
+          "visualStyle": "timeline",
+          "colorTheme": "esg",
+          "steps": [
+            "识别管理要求",
+            "评估重点事项",
+            "制定保障措施",
+            "落实跟踪管理",
+            "复核并持续改进"
+          ],
+          "pngFile": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p19_timeline_2026-08-13T13-04-37-339Z.png",
+          "svgFile": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p19_timeline_2026-08-13T13-04-37-339Z.svg",
+          "reviewed": false
+        },
+        "planFile": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\hiesg-api-artifact-plan.json"
+      },
+      "operation": {
+        "id": "batch_flowchart_ef3c129c939a0fb18a",
+        "enabled": true,
+        "pageIndex": 19,
+        "sectionContains": "创新驱动",
+        "disclosureItemContains": "【战略】公司在创新驱动方面的规划、策略和方法。",
+        "type": "flowchart_upload",
+        "title": "员工权益管理简洁流程",
+        "file": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p19_timeline_2026-08-13T13-04-37-339Z.png",
+        "reviewStatus": "已审核",
+        "evidence": "用户在批量任务确认框中授权；API草案已通过结构、占位词、数字和未经核验结论拦截。",
+        "notes": "批量生成的简洁流程图；实时发现该披露项已有流程图时自动跳过；程序不提交、不发布报告。"
+      }
+    },
+    {
+      "signature": "501bb905df93e221aa5dadf5c44009d1",
+      "generatedAt": "2026-08-13T13:04:38.906Z",
+      "model": "local-structure-test",
+      "request": {
+        "pageIndex": 19,
+        "section": "创新驱动 （已完成）",
+        "disclosureItem": "【影响、风险和机遇管理】公司在科技创新方面的管理流程和措施。",
+        "guidance": "管理流程包括公司对科技创新相关影响、风险和机遇，进行识别、评估、排序、监测和管理的流程；管理措施包括但不限于加强研发投入、研发人员培养与强化知识产权保护等，参与研发创新、科技合作项目，取得的研发进展及成果、获得的专业资质和重要奖项等，例如报告期内发明专利的申请数和授权数、有效专利数，高新技术企业认定情况、国家科学技术奖项获奖情况等。",
+        "sourceContent": "公司将结合业务实际和重要性评估结果，对【影响、风险和机遇管理】公司在科技创新方面的管理流程和措施相关目标及行动计划进行审慎管理。目标的适用范围、基准、时间表、责任主体和年度进展，将以经批准的目标文件及执行记录为依据进行披露；对尚未正式批准的目标不作承诺性表述。",
+        "sourceTables": [],
+        "sourceFlowcharts": [],
+        "mode": "flowchart",
+        "userInstructions": "以网站当前披露正文和表格为主要依据，提取其中实际出现的业务或管理动作，生成4–6步简洁单线流程；来源未出现的事实不要新增",
+        "visualStyle": "timeline",
+        "colorTheme": "esg"
+      },
+      "result": {
+        "version": 1,
+        "generatedAt": "2026-08-13T13:04:38.873Z",
+        "model": "local-structure-test",
+        "request": {
+          "pageIndex": 19,
+          "section": "创新驱动 （已完成）",
+          "disclosureItem": "【影响、风险和机遇管理】公司在科技创新方面的管理流程和措施。",
+          "guidance": "管理流程包括公司对科技创新相关影响、风险和机遇，进行识别、评估、排序、监测和管理的流程；管理措施包括但不限于加强研发投入、研发人员培养与强化知识产权保护等，参与研发创新、科技合作项目，取得的研发进展及成果、获得的专业资质和重要奖项等，例如报告期内发明专利的申请数和授权数、有效专利数，高新技术企业认定情况、国家科学技术奖项获奖情况等。",
+          "sourceContent": "公司将结合业务实际和重要性评估结果，对【影响、风险和机遇管理】公司在科技创新方面的管理流程和措施相关目标及行动计划进行审慎管理。目标的适用范围、基准、时间表、责任主体和年度进展，将以经批准的目标文件及执行记录为依据进行披露；对尚未正式批准的目标不作承诺性表述。",
+          "sourceTables": [],
+          "sourceFlowcharts": [],
+          "mode": "flowchart",
+          "userInstructions": "以网站当前披露正文和表格为主要依据，提取其中实际出现的业务或管理动作，生成4–6步简洁单线流程；来源未出现的事实不要新增",
+          "visualStyle": "timeline",
+          "colorTheme": "esg"
+        },
+        "summary": "本地结构测试草案，用于验证流程图渲染和管理表执行计划，不代表企业实际情况。",
+        "reviewChecklist": [
+          "核对流程是否符合现行制度",
+          "核对责任角色名称",
+          "核对记录材料是否实际留存"
+        ],
+        "flowchart": {
+          "enabled": true,
+          "title": "员工权益管理简洁流程",
+          "steps": [
+            "识别管理要求",
+            "评估重点事项",
+            "制定保障措施",
+            "落实跟踪管理",
+            "复核并持续改进"
+          ]
+        },
+        "managementTable": {
+          "enabled": false,
+          "title": "",
+          "headers": [],
+          "rows": []
+        },
+        "flowManifest": {
+          "version": 1,
+          "generatedAt": "2026-08-13T13:04:38.849Z",
+          "pageIndex": 19,
+          "section": "创新驱动 （已完成）",
+          "disclosureItem": "【影响、风险和机遇管理】公司在科技创新方面的管理流程和措施。",
+          "title": "员工权益管理简洁流程",
+          "template": "API按披露项生成-简洁流程",
+          "visualStyle": "timeline",
+          "colorTheme": "esg",
+          "steps": [
+            "识别管理要求",
+            "评估重点事项",
+            "制定保障措施",
+            "落实跟踪管理",
+            "复核并持续改进"
+          ],
+          "pngFile": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p19_timeline_2026-08-13T13-04-38-197Z.png",
+          "svgFile": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p19_timeline_2026-08-13T13-04-38-197Z.svg",
+          "reviewed": false
+        },
+        "planFile": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\hiesg-api-artifact-plan.json"
+      },
+      "operation": {
+        "id": "batch_flowchart_7d3dd672ec7a9d1b80",
+        "enabled": true,
+        "pageIndex": 19,
+        "sectionContains": "创新驱动",
+        "disclosureItemContains": "【影响、风险和机遇管理】公司在科技创新方面的管理流程和措施。",
+        "type": "flowchart_upload",
+        "title": "员工权益管理简洁流程",
+        "file": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p19_timeline_2026-08-13T13-04-38-197Z.png",
+        "reviewStatus": "已审核",
+        "evidence": "用户在批量任务确认框中授权；API草案已通过结构、占位词、数字和未经核验结论拦截。",
+        "notes": "批量生成的简洁流程图；实时发现该披露项已有流程图时自动跳过；程序不提交、不发布报告。"
+      }
+    },
+    {
+      "signature": "cced3b80651e2de230a1457fa5144b51",
+      "generatedAt": "2026-08-13T13:04:39.818Z",
+      "model": "local-structure-test",
+      "request": {
+        "pageIndex": 19,
+        "section": "创新驱动 （已完成）",
+        "disclosureItem": "【指标与目标】公司在创新驱动方面设定的目标及相关指标。",
+        "guidance": "描述遵守对公司有重大影响的政策法规、沪深北证券交易所《指引》要求以及自身需要设定的创新驱动的目标及相关指标，并披露报告期末相关目标整体实现情况以及报告期内的进展情况。",
+        "sourceContent": "公司将按照本报告统计边界和统一口径归集【指标与目标】公司在创新驱动方面设定的目标及相关指标相关数据，并由相应责任部门复核数据来源、计算方法、单位及覆盖范围。正式披露以经确认的业务台账、计量记录、财务资料或法定记录为准；如统计边界或方法发生变化，将在报告附注中说明原因及可比性影响。",
+        "sourceTables": [],
+        "sourceFlowcharts": [],
+        "mode": "flowchart",
+        "userInstructions": "以网站当前披露正文和表格为主要依据，提取其中实际出现的业务或管理动作，生成4–6步简洁单线流程；来源未出现的事实不要新增",
+        "visualStyle": "timeline",
+        "colorTheme": "esg"
+      },
+      "result": {
+        "version": 1,
+        "generatedAt": "2026-08-13T13:04:39.793Z",
+        "model": "local-structure-test",
+        "request": {
+          "pageIndex": 19,
+          "section": "创新驱动 （已完成）",
+          "disclosureItem": "【指标与目标】公司在创新驱动方面设定的目标及相关指标。",
+          "guidance": "描述遵守对公司有重大影响的政策法规、沪深北证券交易所《指引》要求以及自身需要设定的创新驱动的目标及相关指标，并披露报告期末相关目标整体实现情况以及报告期内的进展情况。",
+          "sourceContent": "公司将按照本报告统计边界和统一口径归集【指标与目标】公司在创新驱动方面设定的目标及相关指标相关数据，并由相应责任部门复核数据来源、计算方法、单位及覆盖范围。正式披露以经确认的业务台账、计量记录、财务资料或法定记录为准；如统计边界或方法发生变化，将在报告附注中说明原因及可比性影响。",
+          "sourceTables": [],
+          "sourceFlowcharts": [],
+          "mode": "flowchart",
+          "userInstructions": "以网站当前披露正文和表格为主要依据，提取其中实际出现的业务或管理动作，生成4–6步简洁单线流程；来源未出现的事实不要新增",
+          "visualStyle": "timeline",
+          "colorTheme": "esg"
+        },
+        "summary": "本地结构测试草案，用于验证流程图渲染和管理表执行计划，不代表企业实际情况。",
+        "reviewChecklist": [
+          "核对流程是否符合现行制度",
+          "核对责任角色名称",
+          "核对记录材料是否实际留存"
+        ],
+        "flowchart": {
+          "enabled": true,
+          "title": "员工权益管理简洁流程",
+          "steps": [
+            "识别管理要求",
+            "评估重点事项",
+            "制定保障措施",
+            "落实跟踪管理",
+            "复核并持续改进"
+          ]
+        },
+        "managementTable": {
+          "enabled": false,
+          "title": "",
+          "headers": [],
+          "rows": []
+        },
+        "flowManifest": {
+          "version": 1,
+          "generatedAt": "2026-08-13T13:04:39.768Z",
+          "pageIndex": 19,
+          "section": "创新驱动 （已完成）",
+          "disclosureItem": "【指标与目标】公司在创新驱动方面设定的目标及相关指标。",
+          "title": "员工权益管理简洁流程",
+          "template": "API按披露项生成-简洁流程",
+          "visualStyle": "timeline",
+          "colorTheme": "esg",
+          "steps": [
+            "识别管理要求",
+            "评估重点事项",
+            "制定保障措施",
+            "落实跟踪管理",
+            "复核并持续改进"
+          ],
+          "pngFile": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p19_timeline_2026-08-13T13-04-39-122Z.png",
+          "svgFile": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p19_timeline_2026-08-13T13-04-39-122Z.svg",
+          "reviewed": false
+        },
+        "planFile": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\hiesg-api-artifact-plan.json"
+      },
+      "operation": {
+        "id": "batch_flowchart_773b4f1da16c9cec2c",
+        "enabled": true,
+        "pageIndex": 19,
+        "sectionContains": "创新驱动",
+        "disclosureItemContains": "【指标与目标】公司在创新驱动方面设定的目标及相关指标。",
+        "type": "flowchart_upload",
+        "title": "员工权益管理简洁流程",
+        "file": "C:\\Users\\51329\\Documents\\Codex\\2026-08-12\\wo-r\\outputs\\hiesg-content-agent\\flowcharts\\flow_p19_timeline_2026-08-13T13-04-39-122Z.png",
+        "reviewStatus": "已审核",
+        "evidence": "用户在批量任务确认框中授权；API草案已通过结构、占位词、数字和未经核验结论拦截。",
+        "notes": "批量生成的简洁流程图；实时发现该披露项已有流程图时自动跳过；程序不提交、不发布报告。"
+      }
+    }
+  ]
+}

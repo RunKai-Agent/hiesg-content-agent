@@ -1,0 +1,27 @@
+{
+  "name": "hiesg-content-agent",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Guarded HiESG agent for text, management tables and reviewed flowchart uploads",
+  "scripts": {
+    "doctor": "node hiesg-content-agent.mjs doctor",
+    "validate": "node hiesg-content-agent.mjs validate",
+    "preflight": "node hiesg-content-agent.mjs preflight",
+    "inspect": "node hiesg-content-agent.mjs inspect",
+    "api-plan": "node openai-plan-generator.mjs",
+    "merge-api-chunks": "node api-chunk-plan-merger.mjs",
+    "scan-case-styles": "node case-style-corpus-scanner.mjs",
+    "api-assistant": "node openai-assistant.mjs",
+    "analyze-site": "node site-feasibility-analyzer.mjs",
+    "flowchart": "node flowchart-generator.mjs",
+    "scan-cases": "node case-reference-scanner.mjs",
+    "case-plan": "node case-reference-generator.mjs",
+    "batch-artifacts": "node api-batch-artifact-generator.mjs",
+    "plan": "node hiesg-content-agent.mjs run",
+    "apply": "node hiesg-content-agent.mjs run --apply --save"
+  },
+  "dependencies": {
+    "playwright": "^1.55.0"
+  }
+}

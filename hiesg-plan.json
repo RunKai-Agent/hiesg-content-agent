@@ -1,0 +1,68 @@
+{
+  "$schema": "./hiesg-plan.schema.json",
+  "version": 1,
+  "description": "HiESG 文本与管理表执行计划。示例默认全部关闭；完成资料核验后复制并启用需要的项目。",
+  "operations": [
+    {
+      "id": "example_governance_roles",
+      "enabled": false,
+      "pageIndex": 0,
+      "sectionContains": "公司ESG治理安排",
+      "disclosureItemContains": "ESG治理",
+      "type": "management_table",
+      "title": "ESG治理职责分工",
+      "headers": ["治理层级", "责任主体", "主要职责", "汇报与监督机制"],
+      "rows": [
+        ["董事会/最高治理机构", "请替换为经确认的责任主体", "请替换为经制度确认的职责", "请替换为实际机制"],
+        ["管理层", "请替换为经确认的责任主体", "请替换为经制度确认的职责", "请替换为实际机制"]
+      ],
+      "reviewStatus": "待审核",
+      "evidence": "请填写制度名称、版本、条款或责任人",
+      "notes": "先运行 inspect，将 pageIndex 改为 hiesg-pages.json 中的准确页码。"
+    },
+    {
+      "id": "example_environment_targets",
+      "enabled": false,
+      "pageIndex": 0,
+      "sectionContains": "环境维度议题",
+      "disclosureItemContains": "目标",
+      "type": "management_table",
+      "title": "环境目标及年度进展",
+      "headers": ["指标", "单位", "基准年/基准值", "2026年目标", "2026年绩效", "进展说明"],
+      "rows": [
+        ["请替换为经确认的指标", "请填写单位", "请填写经核验数据", "请填写经批准目标", "请填写经核验绩效", "请填写客观进展"]
+      ],
+      "reviewStatus": "待审核",
+      "evidence": "请填写环境台账、目标审批文件和数据责任人",
+      "notes": "只在同一口径下具有多项可比指标时建表。"
+    },
+    {
+      "id": "example_employee_structure",
+      "enabled": false,
+      "pageIndex": 0,
+      "sectionContains": "社会维度议题",
+      "disclosureItemContains": "员工",
+      "type": "management_table",
+      "title": "员工结构",
+      "headers": ["分类维度", "类别", "单位", "2025年", "2026年"],
+      "rows": [
+        ["用工类型", "请替换为实际类别", "人", "请填写经核验数据", "请填写经核验数据"]
+      ],
+      "reviewStatus": "待审核",
+      "evidence": "请填写人力资源台账名称、统计日期和责任人",
+      "notes": "员工口径须与HiESG填报指引一致。"
+    },
+    {
+      "id": "example_append_method_text",
+      "enabled": false,
+      "pageIndex": 0,
+      "sectionContains": "议题重要性评估",
+      "disclosureItemContains": "评估",
+      "type": "append_text",
+      "content": "请替换为经审核的补充段落；不得保留待核验、待补充或示例文字。",
+      "reviewStatus": "待审核",
+      "evidence": "请填写评估记录、会议纪要或审批文件",
+      "notes": "append_text 会点击页面中的“新建文本”并追加一个段落。"
+    }
+  ]
+}

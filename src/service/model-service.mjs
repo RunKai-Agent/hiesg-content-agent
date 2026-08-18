@@ -1,0 +1,56 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import { createProvider } from "../adapter/provider-factory.mjs";
+
+const CONFIG_FILE = path.join(path.dirname(path.dirname(path.dirname(new URL(import.meta.url).pathname))), "src/config/model-providers.json");
+
+let providers = null;
+let taskMap = null;
+let config = null;
+
+export async function loadModelConfig() {
+  const raw = await fs.readFile(CONFIG_FILE, "utf8");
+  config = JSON.parse(raw.replace(/^\uFEFF/, ""));
+  taskMap = config.taskModelMap || {};
+  providers = {};
+  for (const p of config.providers || []) {
+    providers[p.id] = createProvider(p);
+  }
+  return config;
+}
+
+export function getProvider(taskType) {
+  const mapping = taskMap[taskType];
+  if (!mapping) throw new Error(`未知的任务类型: ${taskType}`);
+  const provider = providers[mapping.provider];
+  if (!provider) throw new Error(`Provider 未找到: ${mapping.provider}`);
+  return { provider, model: mapping.model, imageModel: mapping.imageModel };
+}
+
+export async function generate(taskType, messages, options = {}) {
+  const { provider, model } = getProvider(taskType);
+  const result = await provider.generate(messages, { model, ...options });
+  return result;
+}
+
+export async function generateImage(taskType, prompt, options = {}) {
+  const { provider, imageModel } = getProvider(taskType);
+  const result = await provider.generateImage(prompt, { model: imageModel, ...options });
+  return result;
+}
+
+export async function editImage(taskType, imageBase64, prompt, options = {}) {
+  const { provider, imageModel } = getProvider(taskType);
+  const result = await provider.editImage(imageBase64, prompt, { model: imageModel, ...options });
+  return result;
+}
+
+export async function testProvider(taskType) {
+  const { provider } = getProvider(taskType);
+  return provider.testConnection();
+}
+
+export function getPricing(taskType) {
+  const { provider } = getProvider(taskType);
+  return provider.pricing;
+}

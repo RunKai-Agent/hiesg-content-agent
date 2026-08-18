@@ -1,0 +1,19 @@
+{
+  "taskModelMap": {
+    "chat": { "provider": "responses", "model": "gpt-5.6-terra" },
+    "draft": { "provider": "responses", "model": "gpt-5.5" },
+    "rewrite": { "provider": "responses", "model": "gpt-5.6-terra" },
+    "image": { "provider": "responses", "imageModel": "gpt-image-2" },
+    "image_edit": { "provider": "responses", "imageModel": "gpt-image-2" }
+  },
+  "providers": [
+    {
+      "id": "responses",
+      "protocol": "responses",
+      "baseUrl": "https://api.kensoft.top/v1",
+      "apiKey": "",
+      "model": "gpt-5.5",
+      "pricing": { "input": 0.003, "output": 0.012 }
+    }
+  ]
+}

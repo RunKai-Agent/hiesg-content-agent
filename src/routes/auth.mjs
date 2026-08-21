@@ -27,7 +27,8 @@ router.post("/verify-token", async (req, res) => {
   const { token } = req.body;
   try {
     const jwt = await import("jsonwebtoken");
-    const JWT_SECRET = process.env.JWT_SECRET || "hiesg-default-secret-change-in-production";
+    const JWT_SECRET = process.env.JWT_SECRET || (process.env.NODE_ENV === "production" ? "" : "hiesg-local-development-only");
+    if (!JWT_SECRET) throw new Error("服务端未配置 JWT_SECRET");
     const decoded = jwt.verify(token, JWT_SECRET);
     res.json({ ok: true, userId: decoded.userId, username: decoded.username });
   } catch {

@@ -11,7 +11,7 @@
       "id": "responses",
       "protocol": "responses",
       "baseUrl": "https://api.kensoft.top/v1",
-      "apiKey": "",
+      "apiKeyEnv": "RESPONSES_API_KEY",
       "model": "gpt-5.5",
       "pricing": { "input": 0.003, "output": 0.012 }
     }

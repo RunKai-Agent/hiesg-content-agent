@@ -6,7 +6,8 @@ const POOL = new pg.Pool({
   database: process.env.PG_DATABASE || "hiesg",
   user: process.env.PG_USER || "hiesg",
   password: process.env.PG_PASSWORD || "",
-  max: 20,
+  // 2GB Demo host: keep the connection footprint bounded.
+  max: Number(process.env.PG_POOL_MAX || 5),
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 5000,
 });

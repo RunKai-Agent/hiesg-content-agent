@@ -14,7 +14,8 @@ export async function loadModelConfig() {
   taskMap = config.taskModelMap || {};
   providers = {};
   for (const p of config.providers || []) {
-    providers[p.id] = createProvider(p);
+    const envKey = p.apiKeyEnv || `MODEL_${String(p.id).toUpperCase().replace(/[^A-Z0-9]/g, "_")}_API_KEY`;
+    providers[p.id] = createProvider({ ...p, apiKey: process.env[envKey] || p.apiKey || "" });
   }
   return config;
 }

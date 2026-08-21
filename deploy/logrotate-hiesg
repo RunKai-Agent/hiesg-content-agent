@@ -1,0 +1,10 @@
+/var/log/hiesg/*.log {
+    weekly
+    rotate 3
+    maxsize 10M
+    missingok
+    notifempty
+    compress
+    delaycompress
+    copytruncate
+}

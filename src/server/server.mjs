@@ -12,18 +12,24 @@ const ROOT = path.resolve(__dirname, "..", "..");
 const app = express();
 const server = http.createServer(app);
 
-app.use(cors({
-  origin: true,
+const allowedOrigins = (process.env.APP_ORIGIN || "").split(",").map(value => value.trim()).filter(Boolean);
+app.use(cors(allowedOrigins.length ? {
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+    return callback(new Error("不受信任的来源"));
+  },
   credentials: true,
-}));
+} : { origin: false }));
 app.use(express.json({ limit: "10mb" }));
 
 app.use("/api/auth", (await import("../routes/auth.mjs")).default);
 app.use("/api/filing", (await import("../routes/filing.mjs")).default);
-app.use("/api/autofill", (await import("../routes/autofill.mjs")).default);
 app.use("/admin", (await import("../routes/admin.mjs")).default);
 
 app.use(express.static(path.join(ROOT, "outputs")));
+app.get("/about", (_, res) => {
+  res.sendFile(path.join(ROOT, "hiesg-autofill-tech-doc", "hiesg-autofill-tech-doc.html"));
+});
 app.get("/", (_, res) => {
   res.sendFile(path.join(ROOT, "outputs", "esg-report-static-view.html"));
 });
@@ -32,15 +38,17 @@ initWSS(server);
 
 const PORT = process.env.PORT || 3000;
 
-loadModelConfig().then(() => {
-  console.log("[MODEL] 模型配置已加载");
-}).catch(e => {
-  console.error("[MODEL] 模型配置加载失败:", e.message);
-});
-
-server.listen(PORT, () => {
-  console.log(`[SERVER] ESG 报告填报服务已启动: http://localhost:${PORT}`);
-  console.log(`[WS] WebSocket 端点: ws://localhost:${PORT}/ws`);
-});
+async function start() {
+  try {
+    await loadModelConfig();
+    console.log("[MODEL] 模型配置已加载");
+  } catch (e) {
+    console.error("[MODEL] 模型配置加载失败:", e.message);
+    process.exitCode = 1;
+    return;
+  }
+  server.listen(PORT, () => console.log(`[SERVER] ESG 报告填报服务已启动: http://localhost:${PORT}`));
+}
+start();
 
 export { server, app };

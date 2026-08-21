@@ -3,11 +3,12 @@ import jwt from "jsonwebtoken";
 import crypto from "node:crypto";
 import POOL from "../db/pool.mjs";
 
-const JWT_SECRET = process.env.JWT_SECRET || "hiesg-default-secret-change-in-production";
+const JWT_SECRET = process.env.JWT_SECRET || (process.env.NODE_ENV === "production" ? "" : "hiesg-local-development-only");
 const JWT_EXPIRE = process.env.JWT_EXPIRE || "24h";
 const SALT_ROUNDS = 10;
 
 export async function register(username, password) {
+  if (!JWT_SECRET) throw new Error("服务端未配置 JWT_SECRET");
   if (!username || !password) throw new Error("用户名和密码不能为空");
   if (username.length < 2 || username.length > 50) throw new Error("用户名长度需在2-50之间");
   if (password.length < 6) throw new Error("密码长度需至少6位");
@@ -31,6 +32,7 @@ export async function register(username, password) {
 }
 
 export async function login(username, password) {
+  if (!JWT_SECRET) throw new Error("服务端未配置 JWT_SECRET");
   if (!username || !password) throw new Error("用户名和密码不能为空");
 
   const result = await POOL.query("SELECT id, username, password_hash FROM users WHERE username = $1", [username]);

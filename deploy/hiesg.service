@@ -1,0 +1,23 @@
+[Unit]
+Description=HiESG intelligent reporting web application
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=hiesg
+Group=hiesg
+WorkingDirectory=/opt/hiesg/current
+Environment=NODE_ENV=production
+Environment=NODE_OPTIONS=--max-old-space-size=512
+EnvironmentFile=/etc/hiesg/hiesg.env
+ExecStart=/usr/bin/node src/server/server.mjs
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/hiesg /var/log/hiesg
+
+[Install]
+WantedBy=multi-user.target

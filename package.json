@@ -21,7 +21,8 @@
     "plan": "node hiesg-content-agent.mjs run",
     "apply": "node hiesg-content-agent.mjs run --apply --save",
     "serve": "node src/server/server.mjs",
-    "migrate": "node src/db/migrate.mjs"
+    "migrate": "node src/db/migrate.mjs",
+    "build:web": "node generate-static-view.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

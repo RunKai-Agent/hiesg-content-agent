@@ -26,11 +26,27 @@ async function migrateLegacyFilingData() {
   await POOL.query("CREATE INDEX IF NOT EXISTS idx_filing_report_page ON filing_data(report_id, page_index, id)");
 }
 
+async function addColumnIfMissing(table, column, definition) {
+  const result = await POOL.query("SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1 AND column_name = $2", [table, column]);
+  if (!result.rows[0]) await POOL.query(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+}
+
+async function migrateCurrentSchema() {
+  await addColumnIfMissing("users", "last_login_at", "TIMESTAMP");
+  await addColumnIfMissing("reports", "report_year", "VARCHAR(12) NOT NULL DEFAULT '2026'");
+  await addColumnIfMissing("reports", "report_period", "VARCHAR(100) NOT NULL DEFAULT ''");
+  await addColumnIfMissing("reports", "template_id", "VARCHAR(80) NOT NULL DEFAULT 'chengjian-esg-general'");
+  await addColumnIfMissing("reports", "template_version", "VARCHAR(32) NOT NULL DEFAULT 'v0.1'");
+  await addColumnIfMissing("draft_versions", "instruction", "TEXT NOT NULL DEFAULT ''");
+  await addColumnIfMissing("draft_versions", "rejection_reason", "TEXT NOT NULL DEFAULT ''");
+}
+
 async function run() {
   try {
     const sql = await fs.readFile(SCHEMA_FILE, "utf8");
     await POOL.query(sql);
     await migrateLegacyFilingData();
+    await migrateCurrentSchema();
     console.log("[MIGRATE] 数据库表结构已初始化");
 
     const result = await POOL.query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'");

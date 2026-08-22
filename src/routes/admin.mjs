@@ -68,9 +68,10 @@ router.get("/daily", adminMiddleware, async (req, res) => {
 router.get("/users", adminMiddleware, async (req, res) => {
   try {
     const result = await POOL.query(
-      `SELECT u.id, u.username, u.created_at,
+      `SELECT u.id, u.username, u.created_at, u.last_login_at,
         (SELECT SUM(cost)::DECIMAL(10,4) FROM usage_logs WHERE user_id = u.id) as total_cost,
-        (SELECT COUNT(*)::INT FROM usage_logs WHERE user_id = u.id) as total_requests
+        (SELECT COUNT(*)::INT FROM usage_logs WHERE user_id = u.id) as total_requests,
+        (SELECT COUNT(*)::INT FROM reports WHERE user_id = u.id AND status <> 'archived') as report_count
        FROM users u ORDER BY u.created_at DESC LIMIT 100`
     );
     res.json({ ok: true, data: result.rows });

@@ -4,7 +4,8 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash VARCHAR(255) NOT NULL,
   api_key VARCHAR(64) UNIQUE,
   balance DECIMAL(10,4) DEFAULT 0,
-  created_at TIMESTAMP DEFAULT NOW()
+  created_at TIMESTAMP DEFAULT NOW(),
+  last_login_at TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS reports (
@@ -12,6 +13,10 @@ CREATE TABLE IF NOT EXISTS reports (
   user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   name VARCHAR(200) NOT NULL,
   company_name VARCHAR(200) NOT NULL DEFAULT '',
+  report_year VARCHAR(12) NOT NULL DEFAULT '2026',
+  report_period VARCHAR(100) NOT NULL DEFAULT '',
+  template_id VARCHAR(80) NOT NULL DEFAULT 'chengjian-esg-general',
+  template_version VARCHAR(32) NOT NULL DEFAULT 'v0.1',
   status VARCHAR(24) NOT NULL DEFAULT 'draft',
   created_at TIMESTAMP NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMP NOT NULL DEFAULT NOW()
@@ -41,12 +46,50 @@ CREATE TABLE IF NOT EXISTS draft_versions (
   item_id VARCHAR(64) NOT NULL,
   user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   content TEXT NOT NULL,
+  instruction TEXT NOT NULL DEFAULT '',
   source VARCHAR(32) NOT NULL DEFAULT 'ai',
   status VARCHAR(24) NOT NULL DEFAULT 'pending_review',
+  rejection_reason TEXT NOT NULL DEFAULT '',
   created_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX IF NOT EXISTS idx_drafts_item ON draft_versions(report_id, item_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS report_inputs (
+  id BIGSERIAL PRIMARY KEY,
+  report_id UUID NOT NULL REFERENCES reports(id) ON DELETE CASCADE,
+  item_id VARCHAR(64) NOT NULL,
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  question_key VARCHAR(100) NOT NULL,
+  question_label TEXT NOT NULL,
+  answer TEXT NOT NULL DEFAULT '',
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  UNIQUE(report_id, item_id, question_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_report_inputs_item ON report_inputs(report_id, item_id);
+
+CREATE TABLE IF NOT EXISTS report_tables (
+  id BIGSERIAL PRIMARY KEY,
+  report_id UUID NOT NULL REFERENCES reports(id) ON DELETE CASCADE,
+  item_id VARCHAR(64) NOT NULL,
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  table_data JSONB NOT NULL DEFAULT '[]'::jsonb,
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  UNIQUE(report_id, item_id)
+);
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id BIGSERIAL PRIMARY KEY,
+  report_id UUID NOT NULL REFERENCES reports(id) ON DELETE CASCADE,
+  item_id VARCHAR(64) NOT NULL,
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role VARCHAR(16) NOT NULL CHECK (role IN ('user', 'assistant', 'system')),
+  content TEXT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_chat_messages_item ON chat_messages(report_id, item_id, created_at ASC);
 
 CREATE TABLE IF NOT EXISTS usage_logs (
   id SERIAL PRIMARY KEY,

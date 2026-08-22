@@ -14,11 +14,19 @@ const items = data.cards.filter(card => lookup.has(card.pageIndex)).map((card, i
   id: String(index), pageIndex: card.pageIndex, item: card.item, guidance: card.guidance,
   templates: card.templates || [], ...lookup.get(card.pageIndex)
 }));
-const serialized = JSON.stringify(items).replace(/</g, "\\u003c");
+const normalizedItems = items.map(item => ({
+  ...item,
+  templates: item.templates.map(template => ({
+    ...template,
+    source: String(template.source || "澄见 ESG 通用模板参考").replace(/HiESG/gi, "澄见 ESG"),
+    text: String(template.text || template.note || "").replace(/HiESG/gi, "澄见 ESG"),
+  })),
+}));
+const serialized = JSON.stringify(normalizedItems).replace(/</g, "\\u003c");
 const html = `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>澄见 ESG · 智能填报工作台</title><meta name="description" content="澄见 ESG 智能填报工作台，支持 AI 草稿、审核与安全填报。"><link rel="stylesheet" href="/app.css"></head>
-<body><div id="app"></div><script>window.HIESG_ITEMS=${serialized};</script><script src="/app.js" defer></script></body></html>`;
+<body><div id="app"></div><script>window.CHENGJIAN_ITEMS=${serialized};</script><script src="/app.js" defer></script></body></html>`;
 await fs.mkdir(OUT, { recursive: true });
 await fs.writeFile(path.join(OUT, "esg-report-static-view.html"), html);
 console.log(`Generated ${items.length} filing items.`);

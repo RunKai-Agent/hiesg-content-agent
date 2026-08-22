@@ -42,6 +42,8 @@ export async function login(username, password) {
   const valid = await bcrypt.compare(password, user.password_hash);
   if (!valid) throw new Error("用户名或密码错误");
 
+  await POOL.query("UPDATE users SET last_login_at = NOW() WHERE id = $1", [user.id]);
+
   const token = jwt.sign({ userId: user.id, username: user.username }, JWT_SECRET, { expiresIn: JWT_EXPIRE });
   return { token, user: { id: user.id, username: user.username } };
 }

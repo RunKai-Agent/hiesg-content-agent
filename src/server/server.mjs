@@ -30,6 +30,9 @@ app.use(express.static(path.join(ROOT, "outputs")));
 app.get("/about", (_, res) => {
   res.sendFile(path.join(ROOT, "hiesg-autofill-tech-doc", "hiesg-autofill-tech-doc.html"));
 });
+app.get("/ops", (_, res) => {
+  res.sendFile(path.join(ROOT, "outputs", "ops.html"));
+});
 app.get("/", (_, res) => {
   res.sendFile(path.join(ROOT, "outputs", "esg-report-static-view.html"));
 });

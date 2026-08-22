@@ -52,11 +52,9 @@ ENV
   chmod 0640 "$ENV_ROOT/hiesg.env"
   chown root:hiesg "$ENV_ROOT/hiesg.env"
 fi
-sudo -u postgres psql -v ON_ERROR_STOP=1 <<SQL
-DO \$\$ BEGIN
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'hiesg') THEN CREATE ROLE hiesg LOGIN PASSWORD '$DB_PASSWORD'; END IF;
-END \$\$;
-SQL
+if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_roles WHERE rolname = 'hiesg'" | grep -q 1; then
+  sudo -u postgres psql -v ON_ERROR_STOP=1 -c "CREATE ROLE hiesg LOGIN PASSWORD '$DB_PASSWORD';"
+fi
 if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname = 'hiesg'" | grep -q 1; then
   sudo -u postgres createdb -O hiesg hiesg
 fi

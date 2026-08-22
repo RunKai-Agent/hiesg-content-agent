@@ -17,7 +17,7 @@ const items = data.cards.filter(card => lookup.has(card.pageIndex)).map((card, i
 const serialized = JSON.stringify(items).replace(/</g, "\\u003c");
 const html = `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>HiESG · 智能填报工作台</title><meta name="description" content="HiESG 智能填报工作台，支持 AI 草稿、审核与本地安全填报。"><link rel="stylesheet" href="/app.css"></head>
+<title>澄见 ESG · 智能填报工作台</title><meta name="description" content="澄见 ESG 智能填报工作台，支持 AI 草稿、审核与安全填报。"><link rel="stylesheet" href="/app.css"></head>
 <body><div id="app"></div><script>window.HIESG_ITEMS=${serialized};</script><script src="/app.js" defer></script></body></html>`;
 await fs.mkdir(OUT, { recursive: true });
 await fs.writeFile(path.join(OUT, "esg-report-static-view.html"), html);

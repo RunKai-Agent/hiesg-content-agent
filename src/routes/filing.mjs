@@ -10,6 +10,7 @@ router.use(authMiddleware);
 
 const TEMPLATE_ID = "chengjian-esg-general";
 const TEMPLATE_VERSION = "v0.1";
+const MAX_VISUAL_BYTES = 3 * 1024 * 1024;
 const cleanText = (value, max = 12000) => String(value ?? "").trim().slice(0, max);
 const cleanInputs = (rows) => Array.isArray(rows) ? rows.slice(0, 8).map((row, index) => ({
   key: cleanText(row.key || row.questionKey || `q-${index + 1}`, 100),
@@ -21,6 +22,27 @@ const cleanTable = (rows) => Array.isArray(rows) ? rows.slice(0, 80).map(row => 
   value: cleanText(row.value, 300),
   unit: cleanText(row.unit, 100),
 })).filter(row => row.metric || row.value || row.unit) : [];
+
+async function visualDataUrl(result) {
+  const raw = String(result.base64 || "").trim();
+  if (raw && !/^https?:\/\//i.test(raw)) {
+    if (!/^[A-Za-z0-9+/=]+$/.test(raw) || Buffer.byteLength(raw, "base64") > MAX_VISUAL_BYTES) {
+      throw new Error("生成图片数据无效或超过 3MB 限制。");
+    }
+    return `data:image/png;base64,${raw}`;
+  }
+  const source = String(result.url || raw || "").trim();
+  if (!/^https:\/\//i.test(source)) throw new Error("图片服务未返回可保存的图片数据。");
+  const response = await fetch(source, { redirect: "error", signal: AbortSignal.timeout(20000) });
+  if (!response.ok) throw new Error(`图片下载失败（HTTP ${response.status}）。`);
+  const contentType = String(response.headers.get("content-type") || "").toLowerCase();
+  if (!contentType.startsWith("image/")) throw new Error("图片服务返回了非图片内容。");
+  const contentLength = Number(response.headers.get("content-length") || 0);
+  if (contentLength > MAX_VISUAL_BYTES) throw new Error("生成图片超过 3MB 限制。");
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (!bytes.length || bytes.length > MAX_VISUAL_BYTES) throw new Error("生成图片数据无效或超过 3MB 限制。");
+  return `data:${contentType.split(";")[0] || "image/png"};base64,${bytes.toString("base64")}`;
+}
 
 async function ensureDefaultReport(userId) {
   const existing = await POOL.query(
@@ -240,12 +262,9 @@ router.post("/generate-image", async (req, res) => {
     const item = await ensureFilingItem(report, req.userId, { itemId, itemTitle, guidance, pageIndex, l1, l2 });
     const stored = await POOL.query("SELECT question_label, answer FROM report_inputs WHERE report_id = $1 AND item_id = $2 ORDER BY id", [report.id, item.itemId]);
     const prompt = visualPrompt(item, stored.rows.map(row => ({ label: row.question_label, answer: row.answer })), cleanText(instruction, 2000));
-    const result = await generateImage("image", prompt, { size: "1536x1024", quality: "low" });
-    const raw = String(result.base64 || "");
-    if (!raw || /^https?:\/\//i.test(raw)) throw new Error("图片服务未返回可保存的图片数据，请将图片服务设置为返回 base64 图片。");
-    if (!/^[A-Za-z0-9+/=]+$/.test(raw) || Buffer.byteLength(raw, "base64") > 3 * 1024 * 1024) throw new Error("生成图片数据无效或超过 3MB 限制。");
+    const result = await generateImage("image", prompt, { size: "1344*768", quality: "low" });
+    const dataUrl = await visualDataUrl(result);
     const id = crypto.randomUUID();
-    const dataUrl = `data:image/png;base64,${raw}`;
     await POOL.query("INSERT INTO report_assets (id, report_id, item_id, user_id, asset_type, prompt, data_url) VALUES ($1,$2,$3,$4,'visual',$5,$6)", [id, report.id, item.itemId, req.userId, prompt, dataUrl]);
     await recordUsage(req.userId, "image", result.usage);
     res.json({ ok: true, asset: { id, assetType: "visual", prompt, dataUrl, status: "pending_review" }, usage: result.usage });

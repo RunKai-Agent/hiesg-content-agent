@@ -25,6 +25,7 @@ export async function loadModelConfig() {
     const isImage = p.id === "images";
     providers[p.id] = createProvider({
       ...p,
+      protocol: (isText && process.env.TEXT_PROVIDER_PROTOCOL) || (isImage && process.env.IMAGE_PROVIDER_PROTOCOL) || p.protocol,
       baseUrl: (isText && process.env.TEXT_API_BASE_URL) || (isImage && process.env.IMAGE_API_BASE_URL) || p.baseUrl,
       model: (isText && process.env.TEXT_MODEL) || (isImage && process.env.IMAGE_MODEL) || p.model,
       apiKey: process.env[envKey] || p.apiKey || "",

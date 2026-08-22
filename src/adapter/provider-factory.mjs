@@ -1,9 +1,11 @@
 import { ResponsesProvider } from "./providers/responses.mjs";
 import { ChatProvider } from "./providers/chat.mjs";
+import { DashScopeImageProvider } from "./providers/dashscope-image.mjs";
 
 const PROTOCOL_MAP = {
   responses: ResponsesProvider,
   chat: ChatProvider,
+  "dashscope-image": DashScopeImageProvider,
 };
 
 export function createProvider(config) {

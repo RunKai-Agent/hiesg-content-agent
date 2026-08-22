@@ -88,12 +88,12 @@ export class ChatProvider extends ModelAdapter {
     throw new Error(`editImage not supported by ${this.id} (Chat Completions protocol)`);
   }
 
-  async testConnection() {
+  async testConnection(options = {}) {
     try {
       await this._fetch(this.apiKey, this._chatUrl, {
         method: "POST",
         body: JSON.stringify({
-          model: this.model || "deepseek-chat",
+          model: options.model || this.model || "deepseek-chat",
           messages: [{ role: "user", content: "回复数字 1" }],
           max_tokens: 10,
         }),

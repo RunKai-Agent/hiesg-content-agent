@@ -101,10 +101,10 @@ export class ResponsesProvider extends ModelAdapter {
     };
   }
 
-  async testConnection() {
+  async testConnection(options = {}) {
     const endpoint = this._responsesUrl;
     const body = JSON.stringify({
-      model: this.model || "gpt-5.5",
+      model: options.model || this.model || "gpt-5.5",
       input: "回复一个数字 1",
       store: false,
       max_output_tokens: 10,

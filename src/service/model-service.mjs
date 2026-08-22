@@ -61,8 +61,8 @@ export async function editImage(taskType, imageBase64, prompt, options = {}) {
 }
 
 export async function testProvider(taskType) {
-  const { provider } = getProvider(taskType);
-  return provider.testConnection();
+  const { provider, model, imageModel } = getProvider(taskType);
+  return provider.testConnection({ model: model || imageModel });
 }
 
 export function getPricing(taskType) {

@@ -2,7 +2,7 @@ import { Router } from "express";
 import crypto from "node:crypto";
 import POOL from "../db/pool.mjs";
 import { authMiddleware } from "../middleware/auth.mjs";
-import { generate, generateImage } from "../service/model-service.mjs";
+import { generate, generateImage, getProvider } from "../service/model-service.mjs";
 import { recordUsage } from "../service/accounting-service.mjs";
 
 const router = Router();
@@ -234,7 +234,7 @@ router.get("/reports/:reportId/items/:itemId/assets", async (req, res) => {
 
 router.post("/generate-image", async (req, res) => {
   try {
-    if (!process.env.IMAGE_API_KEY) throw new Error("图片模型尚未配置。请由运营人员设置 IMAGE_API_KEY 后再生成视觉配图。");
+    if (!getProvider("image").provider.apiKey) throw new Error("图片模型尚未配置。请由运营人员设置图片模型 Key 后再生成视觉配图。");
     const { reportId, itemId, itemTitle, guidance, pageIndex, l1, l2, instruction = "" } = req.body;
     const report = await ownedReport(reportId, req.userId);
     const item = await ensureFilingItem(report, req.userId, { itemId, itemTitle, guidance, pageIndex, l1, l2 });
@@ -334,7 +334,7 @@ router.post("/generate", async (req, res) => {
     if (process.env.DEMO_MOCK_AI === "1") {
       result = { text: mockDraft(item.itemTitle, inputs, tableRows), usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } };
     } else {
-      if (!process.env.RESPONSES_API_KEY) throw new Error("模型服务尚未配置。请由运营人员在服务器配置 RESPONSES_API_KEY 后再生成候选稿。");
+      if (!getProvider("draft").provider.apiKey) throw new Error("文本模型尚未配置。请由运营人员设置文本模型 Key 后再生成候选稿。");
       result = await generate("draft", [
         { role: "system", content: "你是澄见 ESG 的模板驱动填报助手。严格依据模板、填报人员输入和当前报告资料撰写候选正文。不得编造数字、制度、认证、处罚、事故、目标或结论。缺少关键事实时，用【待补充：具体需要的信息】标记；不要声称已核验资料。避免空泛套话，使用正式、克制、具体的企业报告语气。输出仅为可供人工确认的正文，不要输出解释。" },
         { role: "user", content: `模板版本：${report.template_id} ${report.template_version}\n披露项：${item.itemTitle}\n填报指引：${item.guidance}\n\n本项建议询问：\n${questionText || "请围绕披露项收集必要事实。"}\n\n本项已填写资料：\n${facts}\n\n本项数据表：\n${tableText}\n\n对话上下文：\n${history || "（暂无）"}\n\n当前要求：${userInstruction}\n\n${reference}` }

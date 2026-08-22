@@ -1,7 +1,7 @@
 {
   "taskModelMap": {
     "chat": { "provider": "responses", "model": "gpt-5.6-terra" },
-    "draft": { "provider": "responses", "model": "gpt-5.5" },
+    "draft": { "provider": "responses", "model": "gpt-5.6-terra" },
     "rewrite": { "provider": "responses", "model": "gpt-5.6-terra" },
     "image": { "provider": "images", "imageModel": "gpt-image-2" },
     "image_edit": { "provider": "images", "imageModel": "gpt-image-2" }
@@ -10,18 +10,18 @@
     {
       "id": "responses",
       "protocol": "responses",
-      "baseUrl": "https://api.kensoft.top/v1",
+      "baseUrl": "https://api.openai.com/v1",
       "apiKeyEnv": "RESPONSES_API_KEY",
-      "model": "gpt-5.5",
-      "pricing": { "input": 0.003, "output": 0.012 }
+      "model": "gpt-5.6-terra",
+      "pricing": { "input": 0.0000025, "output": 0.000015 }
     },
     {
       "id": "images",
       "protocol": "responses",
-      "baseUrl": "https://api.kensoft.top/v1",
+      "baseUrl": "https://api.openai.com/v1",
       "apiKeyEnv": "IMAGE_API_KEY",
       "model": "gpt-image-2",
-      "pricing": { "input": 0, "output": 0 }
+      "pricing": { "input": 0.000005, "output": 0.00003 }
     }
   ]
 }

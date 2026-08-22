@@ -11,11 +11,24 @@ let config = null;
 export async function loadModelConfig() {
   const raw = await fs.readFile(CONFIG_FILE, "utf8");
   config = JSON.parse(raw.replace(/^\uFEFF/, ""));
-  taskMap = config.taskModelMap || {};
+  taskMap = structuredClone(config.taskModelMap || {});
+  if (process.env.TEXT_MODEL) {
+    for (const task of ["chat", "draft", "rewrite"]) if (taskMap[task]) taskMap[task].model = process.env.TEXT_MODEL;
+  }
+  if (process.env.IMAGE_MODEL) {
+    for (const task of ["image", "image_edit"]) if (taskMap[task]) taskMap[task].imageModel = process.env.IMAGE_MODEL;
+  }
   providers = {};
   for (const p of config.providers || []) {
     const envKey = p.apiKeyEnv || `MODEL_${String(p.id).toUpperCase().replace(/[^A-Z0-9]/g, "_")}_API_KEY`;
-    providers[p.id] = createProvider({ ...p, apiKey: process.env[envKey] || p.apiKey || "" });
+    const isText = p.id === "responses";
+    const isImage = p.id === "images";
+    providers[p.id] = createProvider({
+      ...p,
+      baseUrl: (isText && process.env.TEXT_API_BASE_URL) || (isImage && process.env.IMAGE_API_BASE_URL) || p.baseUrl,
+      model: (isText && process.env.TEXT_MODEL) || (isImage && process.env.IMAGE_MODEL) || p.model,
+      apiKey: process.env[envKey] || p.apiKey || "",
+    });
   }
   return config;
 }

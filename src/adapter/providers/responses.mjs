@@ -107,7 +107,7 @@ export class ResponsesProvider extends ModelAdapter {
       model: options.model || this.model || "gpt-5.5",
       input: "回复一个数字 1",
       store: false,
-      max_output_tokens: 10,
+      max_output_tokens: 16,
     });
 
     try {

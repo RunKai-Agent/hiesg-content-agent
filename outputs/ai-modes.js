@@ -27,6 +27,24 @@
       anchor.insertAdjacentElement("afterend", box);
     }).catch(() => {});
   }
+  async function reportDocument() {
+    const reportId = Number($("#reportSelect")?.value); const token = localStorage.getItem("chengjian_token") || "";
+    const filing = await fetch(`/api/filing/?reportId=${reportId}`, { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json());
+    if (!filing.ok) throw new Error(filing.error || "无法读取报告");
+    const blocks = await Promise.all(filing.data.filter(row => row.content?.trim()).map(async row => {
+      const assets = await fetch(`/api/filing/reports/${reportId}/items/${encodeURIComponent(row.item_id)}/assets`, { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json()).catch(() => ({ data: [] }));
+      const images = (assets.data || []).filter(asset => asset.status === "adopted").map(asset => `<figure><img src="${asset.data_url}" alt="${asset.asset_type === "chart" ? "数据图表" : "视觉配图"}"><figcaption>${asset.asset_type === "chart" ? "数据图表" : "视觉配图"}</figcaption></figure>`).join("");
+      return `<h2>${row.l1} · ${row.l2}</h2><h3>${row.item_title}</h3><p>${String(row.content).replace(/[&<>]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;" })[c])}</p>${images}`;
+    }));
+    return `<!doctype html><html><head><meta charset="utf-8"><title>${filing.report.name}</title><style>body{font-family:"PingFang SC",Arial,sans-serif;color:#17332f;max-width:820px;margin:48px auto;line-height:1.8}h1{font-size:28px;border-bottom:2px solid #126b63;padding-bottom:14px}h2{font-size:20px;margin-top:34px;color:#126b63}h3{font-size:16px;margin-top:22px}p{white-space:pre-wrap}figure{margin:18px 0}img{max-width:100%;max-height:520px;border:1px solid #d9e7e1;border-radius:8px}figcaption{font-size:12px;color:#6e817c}</style></head><body><h1>${filing.report.name}</h1><p>企业：${filing.report.company_name || "未填写"}　年度：${filing.report.report_year || "2026"}　期间：${filing.report.report_period || ""}</p>${blocks.join("") || "<p>尚未填写正文。</p>"}</body></html>`;
+  }
+  function wireExport() {
+    const preview = $("#preview"), word = $("#exportWord"), print = $("#printPdf"); if (!preview || preview.dataset.assets) return;
+    [preview, word, print].forEach(node => node.dataset.assets = "1");
+    preview.onclick = async () => { try { const w = window.open("", "_blank"); if (!w) throw new Error("浏览器阻止了预览窗口"); w.document.write(await reportDocument()); w.document.close(); } catch (e) { toast(e.message); } };
+    word.onclick = async () => { try { const blob = new Blob([await reportDocument()], { type: "application/msword;charset=utf-8" }); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `${$("#reportName")?.value || "澄见ESG报告"}.doc`; a.click(); URL.revokeObjectURL(url); } catch (e) { toast(e.message); } };
+    print.onclick = async () => { try { const w = window.open("", "_blank"); if (!w) throw new Error("浏览器阻止了打印窗口"); w.document.write(await reportDocument()); w.document.close(); w.onload = () => w.print(); } catch (e) { toast(e.message); } };
+  }
   async function generate(kind) {
     const { reportId, item } = current(); if (!reportId || !item) return toast("请先选择一个披露项");
     const prompt = $("#prompt"); const instruction = prompt?.value.trim() || "";
@@ -60,7 +78,7 @@
     quick.dataset.modes = "1"; const originalSend = send.onclick;
     quick.innerHTML = `<div class="ai-mode-tabs"><button class="ai-mode active" data-mode="text">文本候选稿</button><button class="ai-mode" data-mode="chart">数据图表</button><button class="ai-mode" data-mode="image">视觉配图</button></div><p class="ai-mode-hint">文本依据资料与模板生成；图表只使用数据表数值；配图为无文字的章节视觉插图，均需确认后插入。</p>`;
     quick.querySelectorAll(".ai-mode").forEach(button => button.onclick = () => setMode(button.dataset.mode, originalSend));
-    setMode(mode, originalSend); renderAssets();
+    setMode(mode, originalSend); renderAssets(); wireExport();
   }
   new MutationObserver(() => install()).observe(document.body, { childList: true, subtree: true });
   window.addEventListener("load", () => setTimeout(install, 50));

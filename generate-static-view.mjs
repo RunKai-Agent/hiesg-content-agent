@@ -25,8 +25,8 @@ const normalizedItems = items.map(item => ({
 const serialized = JSON.stringify(normalizedItems).replace(/</g, "\\u003c");
 const html = `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>澄见 ESG · 智能填报工作台</title><meta name="description" content="澄见 ESG 智能填报工作台，支持 AI 草稿、审核与安全填报。"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/ui-fixes.css"></head>
-<body><div id="app"></div><script>window.CHENGJIAN_ITEMS=${serialized};</script><script src="/app.js" defer></script></body></html>`;
+<title>澄见 ESG · 智能填报工作台</title><meta name="description" content="澄见 ESG 智能填报工作台，支持 AI 草稿、审核与安全填报。"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/ui-fixes.css"><link rel="stylesheet" href="/ai-modes.css"></head>
+<body><div id="app"></div><script>window.CHENGJIAN_ITEMS=${serialized};</script><script src="/app.js" defer></script><script src="/ai-modes.js" defer></script></body></html>`;
 await fs.mkdir(OUT, { recursive: true });
 await fs.writeFile(path.join(OUT, "esg-report-static-view.html"), html);
 console.log(`Generated ${items.length} filing items.`);

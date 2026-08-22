@@ -2,7 +2,7 @@ import { Router } from "express";
 import crypto from "node:crypto";
 import POOL from "../db/pool.mjs";
 import { authMiddleware } from "../middleware/auth.mjs";
-import { generate } from "../service/model-service.mjs";
+import { generate, generateImage } from "../service/model-service.mjs";
 import { recordUsage } from "../service/accounting-service.mjs";
 
 const router = Router();
@@ -70,6 +70,11 @@ function mockDraft(itemTitle, inputs, tableRows) {
   const evidence = [...facts, ...tableFacts];
   if (!evidence.length) return `【待补充】请先补充与“${itemTitle}”直接相关的企业事实、数据或制度信息。系统不会在缺少事实依据时编造内容。`;
   return `本报告期内，企业围绕“${itemTitle}”开展相关工作。\n\n${evidence.map(text => `- ${text}`).join("\n")}\n\n以上内容依据填报人员录入的信息形成，建议结合原始资料进一步核验和完善。`;
+}
+
+function visualPrompt(item, inputs, instruction) {
+  const facts = inputs.filter(row => row.answer).map(row => `${row.label}：${row.answer}`).join("；") || "未提供企业事实";
+  return `为 ESG 报告的“${item.itemTitle}”章节创作一张商务、克制、现代的横向信息插图。主题应体现：${facts}。风格：企业可持续发展报告、低饱和青绿色、简洁几何图形、留白充分、无文字、无数字、无商标、无人物肖像。此图仅作章节视觉配图，不得表达未经提供的企业事实。补充要求：${instruction || "无"}`;
 }
 
 router.get("/reports", async (req, res) => {
@@ -213,6 +218,84 @@ router.get("/reports/:reportId/items/:itemId/chat", async (req, res) => {
       [report.id, req.params.itemId, req.userId]
     );
     res.json({ ok: true, data: result.rows });
+  } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
+});
+
+router.get("/reports/:reportId/items/:itemId/assets", async (req, res) => {
+  try {
+    const report = await ownedReport(req.params.reportId, req.userId);
+    const result = await POOL.query(
+      "SELECT id, asset_type, prompt, data_url, status, created_at FROM report_assets WHERE report_id = $1 AND item_id = $2 AND user_id = $3 ORDER BY created_at DESC LIMIT 12",
+      [report.id, req.params.itemId, req.userId]
+    );
+    res.json({ ok: true, data: result.rows });
+  } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
+});
+
+router.post("/generate-image", async (req, res) => {
+  try {
+    if (!process.env.IMAGE_API_KEY) throw new Error("图片模型尚未配置。请由运营人员设置 IMAGE_API_KEY 后再生成视觉配图。");
+    const { reportId, itemId, itemTitle, guidance, pageIndex, l1, l2, instruction = "" } = req.body;
+    const report = await ownedReport(reportId, req.userId);
+    const item = await ensureFilingItem(report, req.userId, { itemId, itemTitle, guidance, pageIndex, l1, l2 });
+    const stored = await POOL.query("SELECT question_label, answer FROM report_inputs WHERE report_id = $1 AND item_id = $2 ORDER BY id", [report.id, item.itemId]);
+    const prompt = visualPrompt(item, stored.rows.map(row => ({ label: row.question_label, answer: row.answer })), cleanText(instruction, 2000));
+    const result = await generateImage("image", prompt, { size: "1536x1024", quality: "low" });
+    const raw = String(result.base64 || "");
+    if (!raw || /^https?:\/\//i.test(raw)) throw new Error("图片服务未返回可保存的图片数据，请将图片服务设置为返回 base64 图片。");
+    if (!/^[A-Za-z0-9+/=]+$/.test(raw) || Buffer.byteLength(raw, "base64") > 3 * 1024 * 1024) throw new Error("生成图片数据无效或超过 3MB 限制。");
+    const id = crypto.randomUUID();
+    const dataUrl = `data:image/png;base64,${raw}`;
+    await POOL.query("INSERT INTO report_assets (id, report_id, item_id, user_id, asset_type, prompt, data_url) VALUES ($1,$2,$3,$4,'visual',$5,$6)", [id, report.id, item.itemId, req.userId, prompt, dataUrl]);
+    await recordUsage(req.userId, "image", result.usage);
+    res.json({ ok: true, asset: { id, assetType: "visual", prompt, dataUrl, status: "pending_review" }, usage: result.usage });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
+router.post("/generate-chart", async (req, res) => {
+  try {
+    const { reportId, itemId, itemTitle, guidance, pageIndex, l1, l2, rows } = req.body;
+    const report = await ownedReport(reportId, req.userId);
+    const item = await ensureFilingItem(report, req.userId, { itemId, itemTitle, guidance, pageIndex, l1, l2 });
+    const values = cleanTable(rows).map(row => ({ label: row.metric || "未命名指标", value: Number(String(row.value).replace(/,/g, "")) })).filter(row => Number.isFinite(row.value) && row.value >= 0).slice(0, 8);
+    if (!values.length) throw new Error("请先在本项数据表中填写至少一项有效数值，再生成图表。");
+    const max = Math.max(...values.map(row => row.value), 1);
+    const bars = values.map((row, index) => {
+      const height = Math.max(8, Math.round(row.value / max * 160));
+      const x = 56 + index * 92;
+      const label = row.label.replace(/[<>&"']/g, "").slice(0, 10);
+      return `<rect x="${x}" y="${202 - height}" width="48" height="${height}" rx="6" fill="#167c6d"/><text x="${x + 24}" y="222" text-anchor="middle" font-size="11" fill="#46645e">${label}</text><text x="${x + 24}" y="${194 - height}" text-anchor="middle" font-size="11" fill="#17332f">${row.value}</text>`;
+    }).join("");
+    const width = Math.max(360, values.length * 92 + 70);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="250" viewBox="0 0 ${width} 250"><rect width="100%" height="100%" rx="16" fill="#f6faf8"/><text x="28" y="32" font-family="Arial" font-size="15" font-weight="700" fill="#17332f">${item.itemTitle.replace(/[<>&"']/g, "").slice(0, 26)}</text><line x1="42" y1="203" x2="${width - 28}" y2="203" stroke="#bdd7cf"/>${bars}</svg>`;
+    const dataUrl = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+    const id = crypto.randomUUID();
+    await POOL.query("INSERT INTO report_assets (id, report_id, item_id, user_id, asset_type, prompt, data_url) VALUES ($1,$2,$3,$4,'chart',$5,$6)", [id, report.id, item.itemId, req.userId, "依据本项数据表绘制的柱状图", dataUrl]);
+    res.json({ ok: true, asset: { id, assetType: "chart", prompt: "依据本项数据表绘制的柱状图", dataUrl, status: "pending_review" } });
+  } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
+});
+
+router.post("/reports/:reportId/items/:itemId/assets/:assetId/adopt", async (req, res) => {
+  try {
+    const report = await ownedReport(req.params.reportId, req.userId);
+    const result = await POOL.query(
+      "UPDATE report_assets SET status = 'adopted' WHERE id = $1 AND report_id = $2 AND item_id = $3 AND user_id = $4 AND status = 'pending_review' RETURNING id, status",
+      [req.params.assetId, report.id, req.params.itemId, req.userId]
+    );
+    if (!result.rows[0]) throw new Error("候选配图不存在或已处理");
+    res.json({ ok: true, data: result.rows[0] });
+  } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
+});
+
+router.post("/reports/:reportId/items/:itemId/assets/:assetId/reject", async (req, res) => {
+  try {
+    const report = await ownedReport(req.params.reportId, req.userId);
+    const result = await POOL.query(
+      "UPDATE report_assets SET status = 'rejected' WHERE id = $1 AND report_id = $2 AND item_id = $3 AND user_id = $4 AND status = 'pending_review' RETURNING id, status",
+      [req.params.assetId, report.id, req.params.itemId, req.userId]
+    );
+    if (!result.rows[0]) throw new Error("候选配图不存在或已处理");
+    res.json({ ok: true, data: result.rows[0] });
   } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
 });
 

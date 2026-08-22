@@ -91,6 +91,20 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 
 CREATE INDEX IF NOT EXISTS idx_chat_messages_item ON chat_messages(report_id, item_id, created_at ASC);
 
+CREATE TABLE IF NOT EXISTS report_assets (
+  id UUID PRIMARY KEY,
+  report_id UUID NOT NULL REFERENCES reports(id) ON DELETE CASCADE,
+  item_id VARCHAR(64) NOT NULL,
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  asset_type VARCHAR(24) NOT NULL DEFAULT 'visual',
+  prompt TEXT NOT NULL DEFAULT '',
+  data_url TEXT NOT NULL,
+  status VARCHAR(24) NOT NULL DEFAULT 'pending_review',
+  created_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_report_assets_item ON report_assets(report_id, item_id, created_at DESC);
+
 CREATE TABLE IF NOT EXISTS usage_logs (
   id SERIAL PRIMARY KEY,
   user_id INT NOT NULL REFERENCES users(id),

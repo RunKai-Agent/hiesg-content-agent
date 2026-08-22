@@ -1,0 +1,16 @@
+/* Fixed desktop workbench: navigation owns its own scroll surface. */
+@media (min-width:901px){
+  .workspace{height:calc(100vh - 74px);min-height:0;overflow:hidden}
+  .side{height:calc(100vh - 74px);min-height:0;padding-bottom:0;display:flex;flex-direction:column;overflow:hidden}
+  .side nav{min-height:0;flex:1;overflow-y:auto;padding:0 16px 22px;margin:0 -16px;scrollbar-width:thin;scrollbar-color:#8eb9ad transparent}
+  .side nav::-webkit-scrollbar{width:8px}.side nav::-webkit-scrollbar-thumb{background:#a8cbbf;border:2px solid #fafcf9;border-radius:99px}
+  .main{height:calc(100vh - 74px);min-height:0;overflow-y:auto;margin:0;padding-top:32px;scrollbar-width:thin;scrollbar-color:#b7cec7 transparent}
+  .main::-webkit-scrollbar{width:9px}.main::-webkit-scrollbar-thumb{background:#c2d8d1;border:2px solid #f3f6f3;border-radius:99px}
+}
+.tree-item.active{position:relative;box-shadow:inset 3px 0 0 var(--brand);font-weight:700}.tree-item.active b{color:var(--brand)}
+.report-switch label{font-size:0}.report-switch label:after{content:"正在编辑";font-size:12px;color:var(--muted)}
+.mark{width:40px;height:40px;transform:none;border-radius:14px 14px 14px 3px;background:linear-gradient(145deg,#2bb495 0%,#157b6c 54%,#0b4c46 100%);box-shadow:0 7px 15px rgba(15,100,87,.22)}
+.mark:before{content:"";position:absolute;left:9px;top:9px;width:19px;height:19px;border:3px solid #fff;border-left-color:transparent;border-bottom-color:transparent;border-radius:50%;transform:rotate(20deg)}
+.mark:after{inset:auto;left:20px;top:23px;width:13px;height:3px;border:0;border-radius:3px;background:#fff;transform:rotate(-45deg);box-shadow:none}
+.brand{gap:13px}.brand span{line-height:1.08}.brand small{margin-top:5px;font-weight:650;letter-spacing:.2em}.login-mark .mark{width:32px;height:32px}.login-mark .mark:before{left:7px;top:7px;width:15px;height:15px}.login-mark .mark:after{left:16px;top:19px;width:11px}
+@media(max-width:900px){.workspace{min-height:unset}.main{min-height:auto}}

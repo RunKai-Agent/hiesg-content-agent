@@ -8,6 +8,14 @@
     if (!r.ok || !data.ok) throw new Error(data.error || "请求失败");
     return data;
   };
+  const request = async (url, method = "GET", body) => {
+    const token = localStorage.getItem("chengjian_token") || "";
+    const r = await fetch(url, { method, headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    const data = await r.json().catch(() => ({ ok: false, error: "服务返回无效数据" }));
+    if (!r.ok || !data.ok) throw new Error(data.error || "请求失败");
+    return data;
+  };
+  const escape = value => String(value || "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[char]);
   const toast = (text, type = "info") => { const n = document.createElement("div"); n.className = `toast ${type}`; n.textContent = text; document.body.append(n); const timer = setTimeout(() => n.remove(), type === "error" ? 6000 : type === "success" ? 3000 : 2600); n.onclick = () => { clearTimeout(timer); n.remove(); }; };
   const getItem = () => window.CHENGJIAN_ITEMS?.find(item => String(item.id) === $(".tree-item.active")?.dataset.id);
   const current = () => ({ reportId: $("#reportSelect")?.value, item: getItem() });
@@ -76,9 +84,22 @@
     if (next === "chart") { prompt.placeholder = "图表将严格依据本项数据表中的数值绘制；填写“系列”可生成带图例的对比图。"; send.textContent = "生成数据图表"; send.onclick = () => generate("chart"); }
     if (next === "image") { prompt.placeholder = "例如：绿色制造、水资源管理，商务简洁的信息图风格…"; send.textContent = "生成视觉配图"; send.onclick = () => generate("image"); }
   }
+  async function openCompilation() {
+    const reportId = $("#reportSelect")?.value; if (!reportId) return toast("请先选择报告");
+    try {
+      const result = await request(`/api/filing/reports/${reportId}/compilation`);
+      const mask = document.createElement("div"); mask.className = "report-preview-mask compilation-mask";
+      mask.innerHTML = `<section class="report-preview compilation-dialog" role="dialog" aria-modal="true"><header><div><b>报告编制说明</b><span>17 项前置资料，不计入 192 个披露项</span></div><div><button class="btn" data-save>保存</button><button class="btn" data-close>关闭</button></div></header><div class="compilation-fields">${result.data.map(field => `<label><b>${escape(field.label)}</b><textarea data-key="${escape(field.key)}" placeholder="${escape(field.placeholder)}">${escape(field.content)}</textarea></label>`).join("")}</div></section>`;
+      document.body.append(mask);
+      const close = () => mask.remove(); mask.onclick = event => { if (event.target === mask) close(); }; $("[data-close]", mask).onclick = close;
+      $("[data-save]", mask).onclick = async () => { const button = $("[data-save]", mask); button.disabled = true; try { const fields = [...mask.querySelectorAll("textarea")].map(node => ({ key: node.dataset.key, content: node.value.trim() })); await request(`/api/filing/reports/${reportId}/compilation`, "PUT", { fields }); toast("报告编制说明已保存", "success"); close(); } catch (e) { button.disabled = false; toast(e.message, "error"); } };
+    } catch (e) { toast(e.message, "error"); }
+  }
   function install() {
     const quick = $(".quick"), send = $("#send"); if (!quick || !send || quick.dataset.modes) return;
     quick.dataset.modes = "1"; const originalSend = send.onclick; const templateTag = $(".template-tag"); if (templateTag) templateTag.textContent = `澄见 ESG 2026 通用填报模板 ${window.CHENGJIAN_TEMPLATE_VERSION || "v0.2"}`;
+    if (!$("#compilationStyles")) { const style = document.createElement("style"); style.id = "compilationStyles"; style.textContent = `.compilation-button{width:100%;margin-top:10px}.compilation-dialog{width:min(760px,94vw);max-height:88vh}.compilation-fields{overflow:auto;padding:18px 24px 24px}.compilation-fields label{display:block;margin:0 0 14px;color:#31544d;font-size:13px}.compilation-fields b{display:block;margin-bottom:6px}.compilation-fields textarea{width:100%;min-height:92px;box-sizing:border-box;padding:10px;border:1px solid #d5e5df;border-radius:8px;resize:vertical;font:13px/1.6 inherit}`; document.head.append(style); }
+    const reportCard = $(".report-card"); if (reportCard && !$("#compilationButton")) { const button = document.createElement("button"); button.className = "btn compilation-button"; button.id = "compilationButton"; button.textContent = "报告编制说明 · 17 项"; button.onclick = openCompilation; reportCard.insertAdjacentElement("beforeend", button); }
     quick.insertAdjacentHTML("afterbegin", `<style>.table-note{margin:10px 0 0;color:#4a5d58;font-size:11px}.source-badge{display:inline-flex;align-items:center;width:max-content;margin:5px 0;padding:2px 7px;border-radius:999px;background:#edf4f1;color:#40655d;font-size:10px;line-height:1.5}.asset-copy{display:flex;flex-direction:column;gap:2px}.visual-options{display:flex;gap:8px;align-items:end;margin:0 0 9px;padding:9px;border:1px solid #e3eae8;border-radius:9px;background:#f8fbfa}.visual-options.hidden{display:none}.visual-options label{display:flex;flex:1;flex-direction:column;gap:3px;color:#4a5d58;font-size:10px}.visual-options select{padding:5px 6px;font-size:11px}.visual-options small{color:#4a5d58;font-size:10px;line-height:1.5}</style><div class="ai-mode-tabs"><button class="ai-mode active" data-mode="text">文本候选稿</button><button class="ai-mode" data-mode="chart">数据图表</button><button class="ai-mode" data-mode="image">视觉配图</button></div><p class="ai-mode-hint">文本依据资料与模板生成；图表只使用数据表数值；配图为无文字的章节视觉插图，均需确认后插入。</p><div class="visual-options hidden" id="chartOptions"><label>图表主题<select id="chartTheme"><option value="jade">澄见青绿</option><option value="ocean">深海蓝</option><option value="earth">大地棕</option></select></label><small>单位自动显示；填写数据表“系列”后自动生成图例与多系列对比。</small></div><div class="visual-options hidden" id="imageOptions"><label>版式<select id="imageSize"><option value="landscape">横版报告插图</option><option value="square">方版信息插图</option></select></label><label>风格<select id="imageStyle"><option value="report">报告图形</option><option value="process">流程信息图</option><option value="scene">业务场景插画</option></select></label></div>`);
     const textOptions = document.createElement("div"); textOptions.className = "visual-options"; textOptions.id = "textOptions"; textOptions.innerHTML = `<label>文本生成方式<select id="textMode"><option value="quick">快速模式 · 模板生成</option><option value="deep">深度生成 · 调用文本模型</option></select></label><small id="textModeHint">快速模式只依据当前填写资料与固定模板生成，不调用外部 API。</small>`; quick.querySelector(".ai-mode-tabs").insertAdjacentElement("afterend", textOptions);
     $("#textMode").onchange = event => { const deep = event.target.value === "deep"; $("#textModeHint").textContent = deep ? "深度生成会调用已配置的文本模型，生成结果仍需人工确认后写入。" : "快速模式只依据当前填写资料与固定模板生成，不调用外部 API。"; setMode("text", originalSend); };

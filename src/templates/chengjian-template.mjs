@@ -5,6 +5,11 @@ import { fileURLToPath } from "node:url";
 export const TEMPLATE_ID = "chengjian-esg-general";
 export const TEMPLATE_VERSION = "v0.2";
 
+export const REPORT_COMPILATION_FIELDS = [
+  ["report-overview", "报告编制说明（总述）"], ["report-scope", "报告范围"], ["report-period", "报告期间"], ["report-basis", "编制依据"], ["data-note", "数据说明"], ["report-access", "报告获取方式"], ["contact", "联系我们"],
+  ["principles-overview", "报告编制原则（总述）"], ["sustainability-context", "可持续发展背景"], ["accuracy", "准确性"], ["balance", "平衡性"], ["clarity", "清晰性"], ["quantification", "量化性"], ["comparability", "可比性"], ["completeness", "完整性"], ["timeliness", "时效性"], ["verifiability", "可验证性"],
+].map(([key, label]) => ({ key, label, placeholder: `请依据企业已核实资料填写“${label}”。未确认的信息请明确标记待补充。` }));
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 const table = (rows) => rows.map(([metric, unit, value = ""]) => ({ metric, unit, value, series: "" }));

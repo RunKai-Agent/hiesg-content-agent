@@ -5,7 +5,7 @@ import POOL from "../db/pool.mjs";
 import { authMiddleware } from "../middleware/auth.mjs";
 import { generate, generateImage, getProvider } from "../service/model-service.mjs";
 import { recordUsage } from "../service/accounting-service.mjs";
-import { TEMPLATE_ID, TEMPLATE_VERSION, findTemplateItem, getTemplateItems } from "../templates/chengjian-template.mjs";
+import { REPORT_COMPILATION_FIELDS, TEMPLATE_ID, TEMPLATE_VERSION, findTemplateItem, getTemplateItems } from "../templates/chengjian-template.mjs";
 
 const router = Router();
 router.use(authMiddleware);
@@ -15,6 +15,36 @@ router.get("/template", async (_req, res) => {
     const items = await getTemplateItems();
     res.json({ ok: true, templateId: TEMPLATE_ID, templateVersion: TEMPLATE_VERSION, itemCount: items.length, data: items });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
+router.get("/reports/:reportId/compilation", async (req, res) => {
+  try {
+    const report = await ownedReport(req.params.reportId, req.userId);
+    const saved = await POOL.query("SELECT field_key, content FROM report_compilation WHERE report_id = $1 AND user_id = $2", [report.id, req.userId]);
+    const values = new Map(saved.rows.map(row => [row.field_key, row.content]));
+    res.json({ ok: true, data: REPORT_COMPILATION_FIELDS.map(field => ({ ...field, content: values.get(field.key) || "" })) });
+  } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
+});
+
+router.put("/reports/:reportId/compilation", async (req, res) => {
+  const client = await POOL.connect();
+  try {
+    const report = await ownedReport(req.params.reportId, req.userId);
+    const submitted = new Map((Array.isArray(req.body.fields) ? req.body.fields : []).map(row => [cleanText(row.key, 100), cleanText(row.content, 8000)]));
+    await client.query("BEGIN");
+    for (const field of REPORT_COMPILATION_FIELDS) {
+      await client.query(
+        `INSERT INTO report_compilation (report_id, user_id, field_key, field_label, content)
+         VALUES ($1,$2,$3,$4,$5)
+         ON CONFLICT (report_id, field_key) DO UPDATE SET field_label = EXCLUDED.field_label, content = EXCLUDED.content, updated_at = NOW()`,
+        [report.id, req.userId, field.key, field.label, submitted.get(field.key) || ""]
+      );
+    }
+    await client.query("UPDATE reports SET updated_at = NOW() WHERE id = $1", [report.id]);
+    await client.query("COMMIT");
+    res.json({ ok: true });
+  } catch (e) { await client.query("ROLLBACK").catch(() => {}); res.status(400).json({ ok: false, error: e.message }); }
+  finally { client.release(); }
 });
 
 const MAX_VISUAL_BYTES = 3 * 1024 * 1024;
@@ -204,10 +234,11 @@ router.post("/reports/:reportId/archive", async (req, res) => {
 router.get("/reports/:reportId/export", async (req, res) => {
   try {
     const report = await ownedReport(req.params.reportId, req.userId);
-    const [filing, tables, assets] = await Promise.all([
+    const [filing, tables, assets, compilation] = await Promise.all([
       POOL.query("SELECT item_id, l1, l2, item_title, content FROM filing_data WHERE report_id = $1 AND length(trim(content)) > 0 ORDER BY page_index, id", [report.id]),
       POOL.query("SELECT item_id, table_data FROM report_tables WHERE report_id = $1", [report.id]),
       POOL.query("SELECT item_id, asset_type, data_url FROM report_assets WHERE report_id = $1 AND user_id = $2 AND status = 'adopted' ORDER BY created_at", [report.id, req.userId]),
+      POOL.query("SELECT field_label, content FROM report_compilation WHERE report_id = $1 AND user_id = $2 AND length(trim(content)) > 0 ORDER BY id", [report.id, req.userId]),
     ]);
     const tableByItem = new Map(tables.rows.map(row => [row.item_id, cleanTable(row.table_data)]));
     const assetsByItem = new Map();
@@ -216,8 +247,12 @@ router.get("/reports/:reportId/export", async (req, res) => {
       new Paragraph({ text: report.name, heading: HeadingLevel.TITLE, alignment: AlignmentType.CENTER }),
       new Paragraph({ text: `企业：${report.company_name || "未填写"}` }),
       new Paragraph({ text: `报告年度：${report.report_year}　期间：${report.report_period}` }),
-      new Paragraph({ text: "", pageBreakBefore: true }),
     ];
+    if (compilation.rows.length) {
+      children.push(new Paragraph({ text: "报告编制说明", heading: HeadingLevel.HEADING_1 }));
+      for (const row of compilation.rows) children.push(new Paragraph({ text: row.field_label, heading: HeadingLevel.HEADING_2 }), ...docxParagraphs(row.content));
+    }
+    children.push(new Paragraph({ text: "", pageBreakBefore: true }));
     let previousL1 = "", previousL2 = "";
     for (const row of filing.rows) {
       if (row.l1 !== previousL1) { children.push(new Paragraph({ text: row.l1, heading: HeadingLevel.HEADING_1 })); previousL1 = row.l1; previousL2 = ""; }

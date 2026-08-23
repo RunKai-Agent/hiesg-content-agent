@@ -24,6 +24,19 @@ CREATE TABLE IF NOT EXISTS reports (
 
 CREATE INDEX IF NOT EXISTS idx_reports_user ON reports(user_id, updated_at DESC);
 
+CREATE TABLE IF NOT EXISTS report_compilation (
+  id BIGSERIAL PRIMARY KEY,
+  report_id UUID NOT NULL REFERENCES reports(id) ON DELETE CASCADE,
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  field_key VARCHAR(100) NOT NULL,
+  field_label TEXT NOT NULL,
+  content TEXT NOT NULL DEFAULT '',
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  UNIQUE(report_id, field_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_report_compilation_report ON report_compilation(report_id, updated_at DESC);
+
 CREATE TABLE IF NOT EXISTS filing_data (
   id BIGSERIAL PRIMARY KEY,
   user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

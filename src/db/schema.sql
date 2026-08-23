@@ -48,6 +48,9 @@ CREATE TABLE IF NOT EXISTS draft_versions (
   content TEXT NOT NULL,
   instruction TEXT NOT NULL DEFAULT '',
   source VARCHAR(32) NOT NULL DEFAULT 'ai',
+  source_type VARCHAR(32) NOT NULL DEFAULT 'ai',
+  provider_id VARCHAR(64) NOT NULL DEFAULT '',
+  model VARCHAR(128) NOT NULL DEFAULT '',
   status VARCHAR(24) NOT NULL DEFAULT 'pending_review',
   rejection_reason TEXT NOT NULL DEFAULT '',
   created_at TIMESTAMP NOT NULL DEFAULT NOW()
@@ -98,6 +101,9 @@ CREATE TABLE IF NOT EXISTS report_assets (
   user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   asset_type VARCHAR(24) NOT NULL DEFAULT 'visual',
   prompt TEXT NOT NULL DEFAULT '',
+  source_type VARCHAR(32) NOT NULL DEFAULT 'ai',
+  provider_id VARCHAR(64) NOT NULL DEFAULT '',
+  model VARCHAR(128) NOT NULL DEFAULT '',
   data_url TEXT NOT NULL,
   status VARCHAR(24) NOT NULL DEFAULT 'pending_review',
   created_at TIMESTAMP NOT NULL DEFAULT NOW()

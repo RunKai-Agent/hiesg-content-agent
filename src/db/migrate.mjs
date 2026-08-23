@@ -39,6 +39,12 @@ async function migrateCurrentSchema() {
   await addColumnIfMissing("reports", "template_version", "VARCHAR(32) NOT NULL DEFAULT 'v0.1'");
   await addColumnIfMissing("draft_versions", "instruction", "TEXT NOT NULL DEFAULT ''");
   await addColumnIfMissing("draft_versions", "rejection_reason", "TEXT NOT NULL DEFAULT ''");
+  await addColumnIfMissing("draft_versions", "source_type", "VARCHAR(32) NOT NULL DEFAULT 'ai'");
+  await addColumnIfMissing("draft_versions", "provider_id", "VARCHAR(64) NOT NULL DEFAULT ''");
+  await addColumnIfMissing("draft_versions", "model", "VARCHAR(128) NOT NULL DEFAULT ''");
+  await addColumnIfMissing("report_assets", "source_type", "VARCHAR(32) NOT NULL DEFAULT 'ai'");
+  await addColumnIfMissing("report_assets", "provider_id", "VARCHAR(64) NOT NULL DEFAULT ''");
+  await addColumnIfMissing("report_assets", "model", "VARCHAR(128) NOT NULL DEFAULT ''");
 }
 
 async function run() {

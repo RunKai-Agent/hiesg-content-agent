@@ -32,11 +32,29 @@ const cleanInputs = (rows) => Array.isArray(rows) ? rows.slice(0, 8).map((row, i
   label: cleanText(row.label || row.questionLabel, 500),
   answer: cleanText(row.answer, 4000),
 })).filter(row => row.label) : [];
+const tableValue = (row, aliases, max) => {
+  const normalized = Object.fromEntries(Object.entries(row || {}).map(([key, value]) => [String(key).replace(/[\s_\-（）()]/g, "").toLowerCase(), value]));
+  for (const alias of aliases) {
+    const value = normalized[String(alias).replace(/[\s_\-（）()]/g, "").toLowerCase()];
+    if (value !== undefined && value !== null && String(value).trim()) return cleanText(value, max);
+  }
+  return "";
+};
 const cleanTable = (rows) => Array.isArray(rows) ? rows.slice(0, 80).map(row => ({
-  metric: cleanText(row.metric, 300),
-  value: cleanText(row.value, 300),
-  unit: cleanText(row.unit, 100),
-})).filter(row => row.metric || row.value || row.unit) : [];
+  metric: tableValue(row, ["metric", "indicator", "name", "指标", "指标名称", "事项", "项目"], 300),
+  value: tableValue(row, ["value", "number", "amount", "数值", "指标值", "数量", "数据"], 300),
+  unit: tableValue(row, ["unit", "单位", "计量单位"], 100),
+  series: tableValue(row, ["series", "group", "category", "系列", "分组", "类别", "期间"], 120),
+})).filter(row => row.metric || row.value || row.unit || row.series) : [];
+
+const sourceMeta = (taskType, sourceType = "ai") => {
+  const configured = getProvider(taskType);
+  return {
+    sourceType,
+    providerId: sourceType === "system" ? "local" : configured.provider.id,
+    model: sourceType === "system" ? "svg-chart-v1" : (configured.model || configured.imageModel || "configured-model"),
+  };
+};
 
 async function visualDataUrl(result) {
   const raw = String(result.base64 || "").trim();
@@ -109,9 +127,14 @@ function mockDraft(itemTitle, inputs, tableRows) {
   return `本报告期内，企业围绕“${itemTitle}”开展相关工作。\n\n${evidence.map(text => `- ${text}`).join("\n")}\n\n以上内容依据填报人员录入的信息形成，建议结合原始资料进一步核验和完善。`;
 }
 
-function visualPrompt(item, inputs, instruction) {
+function visualPrompt(item, inputs, instruction, style = "report") {
   const facts = inputs.filter(row => row.answer).map(row => `${row.label}：${row.answer}`).join("；") || "未提供企业事实";
-  return `为 ESG 报告的“${item.itemTitle}”章节创作一张商务、克制、现代的横向信息插图。主题应体现：${facts}。风格：企业可持续发展报告、低饱和青绿色、简洁几何图形、留白充分、无文字、无数字、无商标、无人物肖像。此图仅作章节视觉配图，不得表达未经提供的企业事实。补充要求：${instruction || "无"}`;
+  const styles = {
+    report: "企业可持续发展报告、低饱和青绿色、简洁几何图形、留白充分",
+    process: "企业流程信息图、模块化结构、克制线条、低饱和青绿色",
+    scene: "现代企业可持续发展场景、简洁扁平插画、低饱和青绿色",
+  };
+  return `为 ESG 报告的“${item.itemTitle}”章节创作一张商务、克制、现代的视觉配图。主题应体现：${facts}。风格：${styles[style] || styles.report}、无文字、无数字、无商标、无人物肖像。此图仅作章节视觉配图，不得表达未经提供的企业事实。补充要求：${instruction || "无"}`;
 }
 
 router.get("/reports", async (req, res) => {
@@ -299,7 +322,7 @@ router.get("/reports/:reportId/items/:itemId/assets", async (req, res) => {
   try {
     const report = await ownedReport(req.params.reportId, req.userId);
     const result = await POOL.query(
-      "SELECT id, asset_type, prompt, data_url, status, created_at FROM report_assets WHERE report_id = $1 AND item_id = $2 AND user_id = $3 ORDER BY created_at DESC LIMIT 12",
+      "SELECT id, asset_type, prompt, source_type, provider_id, model, data_url, status, created_at FROM report_assets WHERE report_id = $1 AND item_id = $2 AND user_id = $3 ORDER BY created_at DESC LIMIT 12",
       [report.id, req.params.itemId, req.userId]
     );
     res.json({ ok: true, data: result.rows });
@@ -309,40 +332,48 @@ router.get("/reports/:reportId/items/:itemId/assets", async (req, res) => {
 router.post("/generate-image", async (req, res) => {
   try {
     if (!getProvider("image").provider.apiKey) throw new Error("图片模型尚未配置。请由运营人员设置图片模型 Key 后再生成视觉配图。");
-    const { reportId, itemId, itemTitle, guidance, pageIndex, l1, l2, instruction = "" } = req.body;
+    const { reportId, itemId, itemTitle, guidance, pageIndex, l1, l2, instruction = "", imageSize = "landscape", imageStyle = "report" } = req.body;
     const report = await ownedReport(reportId, req.userId);
     const item = await ensureFilingItem(report, req.userId, { itemId, itemTitle, guidance, pageIndex, l1, l2 });
     const stored = await POOL.query("SELECT question_label, answer FROM report_inputs WHERE report_id = $1 AND item_id = $2 ORDER BY id", [report.id, item.itemId]);
-    const prompt = visualPrompt(item, stored.rows.map(row => ({ label: row.question_label, answer: row.answer })), cleanText(instruction, 2000));
-    const result = await generateImage("image", prompt, { size: "1344*768", quality: "low" });
+    const size = { landscape: "1344*768", square: "1024*1024" }[imageSize] || "1344*768";
+    const prompt = visualPrompt(item, stored.rows.map(row => ({ label: row.question_label, answer: row.answer })), cleanText(instruction, 2000), cleanText(imageStyle, 32));
+    const result = await generateImage("image", prompt, { size, quality: "low" });
     const dataUrl = await visualDataUrl(result);
     const id = crypto.randomUUID();
-    await POOL.query("INSERT INTO report_assets (id, report_id, item_id, user_id, asset_type, prompt, data_url) VALUES ($1,$2,$3,$4,'visual',$5,$6)", [id, report.id, item.itemId, req.userId, prompt, dataUrl]);
+    const meta = sourceMeta("image");
+    await POOL.query("INSERT INTO report_assets (id, report_id, item_id, user_id, asset_type, prompt, source_type, provider_id, model, data_url) VALUES ($1,$2,$3,$4,'visual',$5,$6,$7,$8,$9)", [id, report.id, item.itemId, req.userId, prompt, meta.sourceType, meta.providerId, meta.model, dataUrl]);
     await recordUsage(req.userId, "image", result.usage);
-    res.json({ ok: true, asset: { id, assetType: "visual", prompt, dataUrl, status: "pending_review" }, usage: result.usage });
+    res.json({ ok: true, asset: { id, reportId: report.id, itemId: item.itemId, assetType: "visual", prompt, dataUrl, status: "pending_review", ...meta }, usage: result.usage });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
 router.post("/generate-chart", async (req, res) => {
   try {
-    const { reportId, itemId, itemTitle, guidance, pageIndex, l1, l2, rows } = req.body;
+    const { reportId, itemId, itemTitle, guidance, pageIndex, l1, l2, rows, chartTheme = "jade" } = req.body;
     const report = await ownedReport(reportId, req.userId);
     const item = await ensureFilingItem(report, req.userId, { itemId, itemTitle, guidance, pageIndex, l1, l2 });
-    const values = cleanTable(rows).map(row => ({ label: row.metric || "未命名指标", value: Number(String(row.value).replace(/,/g, "")) })).filter(row => Number.isFinite(row.value) && row.value >= 0).slice(0, 8);
+    const values = cleanTable(rows).map(row => ({ label: row.metric || "未命名指标", value: Number(String(row.value).replace(/,/g, "")), unit: row.unit, series: row.series || "本期" })).filter(row => Number.isFinite(row.value) && row.value >= 0).slice(0, 24);
     if (!values.length) throw new Error("请先在本项数据表中填写至少一项有效数值，再生成图表。");
+    const palette = { jade: ["#167c6d", "#4fae9c", "#9bd4c8"], ocean: ["#2463a6", "#4f91cf", "#9fc7e7"], earth: ["#a36f38", "#cf9a5c", "#ead0a6"] }[chartTheme] || ["#167c6d", "#4fae9c", "#9bd4c8"];
+    const metrics = [...new Set(values.map(row => row.label))].slice(0, 8);
+    const series = [...new Set(values.map(row => row.series))].slice(0, 3);
     const max = Math.max(...values.map(row => row.value), 1);
-    const bars = values.map((row, index) => {
-      const height = Math.max(8, Math.round(row.value / max * 160));
-      const x = 56 + index * 92;
-      const label = row.label.replace(/[<>&"']/g, "").slice(0, 10);
-      return `<rect x="${x}" y="${202 - height}" width="48" height="${height}" rx="6" fill="#167c6d"/><text x="${x + 24}" y="222" text-anchor="middle" font-size="11" fill="#46645e">${label}</text><text x="${x + 24}" y="${194 - height}" text-anchor="middle" font-size="11" fill="#17332f">${row.value}</text>`;
-    }).join("");
-    const width = Math.max(360, values.length * 92 + 70);
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="250" viewBox="0 0 ${width} 250"><rect width="100%" height="100%" rx="16" fill="#f6faf8"/><text x="28" y="32" font-family="Arial" font-size="15" font-weight="700" fill="#17332f">${item.itemTitle.replace(/[<>&"']/g, "").slice(0, 26)}</text><line x1="42" y1="203" x2="${width - 28}" y2="203" stroke="#bdd7cf"/>${bars}</svg>`;
+    const groupWidth = Math.max(78, series.length * 32 + 24), width = Math.max(420, metrics.length * groupWidth + 86);
+    const safe = value => String(value || "").replace(/[<>&"']/g, "").slice(0, 12);
+    const bars = metrics.flatMap((metric, metricIndex) => series.map((seriesName, seriesIndex) => {
+      const row = values.find(value => value.label === metric && value.series === seriesName); if (!row) return "";
+      const height = Math.max(8, Math.round(row.value / max * 148)), x = 58 + metricIndex * groupWidth + seriesIndex * 30;
+      return `<rect x="${x}" y="${204 - height}" width="22" height="${height}" rx="4" fill="${palette[seriesIndex]}"/><text x="${x + 11}" y="${196 - height}" text-anchor="middle" font-size="10" fill="#17332f">${row.value}</text>`;
+    })).join("");
+    const labels = metrics.map((metric, index) => `<text x="${58 + index * groupWidth + (series.length * 30 - 8) / 2}" y="224" text-anchor="middle" font-size="10" fill="#46645e">${safe(metric)}</text>`).join("");
+    const legend = series.map((name, index) => `<rect x="${width - 28 - (series.length - index) * 74}" y="47" width="10" height="10" rx="2" fill="${palette[index]}"/><text x="${width - 14 - (series.length - index) * 74}" y="56" font-size="10" fill="#46645e">${safe(name)}</text>`).join("");
+    const units = [...new Set(values.map(row => row.unit).filter(Boolean))];
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="250" viewBox="0 0 ${width} 250"><rect width="100%" height="100%" rx="16" fill="#f6faf8"/><text x="28" y="32" font-family="Arial" font-size="15" font-weight="700" fill="#17332f">${safe(item.itemTitle).slice(0, 26)}</text><text x="28" y="53" font-size="10" fill="#6d857f">${units.length === 1 ? `单位：${safe(units[0])}` : "单位见数据表"}</text>${legend}<line x1="42" y1="205" x2="${width - 28}" y2="205" stroke="#bdd7cf"/>${bars}${labels}</svg>`;
     const dataUrl = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
-    const id = crypto.randomUUID();
-    await POOL.query("INSERT INTO report_assets (id, report_id, item_id, user_id, asset_type, prompt, data_url) VALUES ($1,$2,$3,$4,'chart',$5,$6)", [id, report.id, item.itemId, req.userId, "依据本项数据表绘制的柱状图", dataUrl]);
-    res.json({ ok: true, asset: { id, assetType: "chart", prompt: "依据本项数据表绘制的柱状图", dataUrl, status: "pending_review" } });
+    const id = crypto.randomUUID(), meta = sourceMeta("draft", "system"), prompt = `依据本项数据表绘制的${series.length > 1 ? "多系列" : "单系列"}柱状图（${chartTheme}主题）`;
+    await POOL.query("INSERT INTO report_assets (id, report_id, item_id, user_id, asset_type, prompt, source_type, provider_id, model, data_url) VALUES ($1,$2,$3,$4,'chart',$5,$6,$7,$8,$9)", [id, report.id, item.itemId, req.userId, prompt, meta.sourceType, meta.providerId, meta.model, dataUrl]);
+    res.json({ ok: true, asset: { id, reportId: report.id, itemId: item.itemId, assetType: "chart", prompt, dataUrl, status: "pending_review", ...meta } });
   } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
 });
 
@@ -374,7 +405,7 @@ router.get("/:itemId/drafts", async (req, res) => {
   try {
     const report = await ownedReport(req.query.reportId, req.userId);
     const result = await POOL.query(
-      "SELECT id, content, instruction, source, status, rejection_reason, created_at FROM draft_versions WHERE report_id = $1 AND item_id = $2 AND user_id = $3 ORDER BY created_at DESC LIMIT 20",
+      "SELECT id, content, instruction, source, source_type, provider_id, model, status, rejection_reason, created_at FROM draft_versions WHERE report_id = $1 AND item_id = $2 AND user_id = $3 ORDER BY created_at DESC LIMIT 20",
       [report.id, req.params.itemId, req.userId]
     );
     res.json({ ok: true, data: result.rows });
@@ -413,12 +444,13 @@ router.post("/generate", async (req, res) => {
       await recordUsage(req.userId, "draft", result.usage);
     }
     const id = crypto.randomUUID();
+    const meta = process.env.DEMO_MOCK_AI === "1" ? { sourceType: "system", providerId: "local", model: "demo-template-v1" } : sourceMeta("draft");
     await POOL.query(
-      "INSERT INTO draft_versions (id, report_id, item_id, user_id, content, instruction, status) VALUES ($1,$2,$3,$4,$5,$6,'pending_review')",
-      [id, report.id, item.itemId, req.userId, result.text, userInstruction]
+      "INSERT INTO draft_versions (id, report_id, item_id, user_id, content, instruction, source_type, provider_id, model, status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'pending_review')",
+      [id, report.id, item.itemId, req.userId, result.text, userInstruction, meta.sourceType, meta.providerId, meta.model]
     );
     await POOL.query("INSERT INTO chat_messages (report_id, item_id, user_id, role, content) VALUES ($1,$2,$3,'assistant',$4)", [report.id, item.itemId, req.userId, "已生成候选草稿，请确认写入或拒绝后补充信息。"]);
-    res.json({ ok: true, draft: { id, content: result.text, status: "pending_review" }, usage: result.usage });
+    res.json({ ok: true, draft: { id, reportId: report.id, itemId: item.itemId, content: result.text, status: "pending_review", ...meta }, usage: result.usage });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 

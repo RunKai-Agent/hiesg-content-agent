@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS reports (
   report_year VARCHAR(12) NOT NULL DEFAULT '2026',
   report_period VARCHAR(100) NOT NULL DEFAULT '',
   template_id VARCHAR(80) NOT NULL DEFAULT 'chengjian-esg-general',
-  template_version VARCHAR(32) NOT NULL DEFAULT 'v0.1',
+  template_version VARCHAR(32) NOT NULL DEFAULT 'v0.2',
   status VARCHAR(24) NOT NULL DEFAULT 'draft',
   created_at TIMESTAMP NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMP NOT NULL DEFAULT NOW()

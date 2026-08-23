@@ -5,12 +5,18 @@ import POOL from "../db/pool.mjs";
 import { authMiddleware } from "../middleware/auth.mjs";
 import { generate, generateImage, getProvider } from "../service/model-service.mjs";
 import { recordUsage } from "../service/accounting-service.mjs";
+import { TEMPLATE_ID, TEMPLATE_VERSION, findTemplateItem, getTemplateItems } from "../templates/chengjian-template.mjs";
 
 const router = Router();
 router.use(authMiddleware);
 
-const TEMPLATE_ID = "chengjian-esg-general";
-const TEMPLATE_VERSION = "v0.1";
+router.get("/template", async (_req, res) => {
+  try {
+    const items = await getTemplateItems();
+    res.json({ ok: true, templateId: TEMPLATE_ID, templateVersion: TEMPLATE_VERSION, itemCount: items.length, data: items });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
 const MAX_VISUAL_BYTES = 3 * 1024 * 1024;
 const cleanText = (value, max = 12000) => String(value ?? "").trim().slice(0, max);
 const REPORT_PERIODS = new Set(["年度", "半年度", "第一季度", "第二季度", "第三季度", "第四季度"]);
@@ -101,22 +107,15 @@ async function ownedReport(reportId, userId) {
 }
 
 async function ensureFilingItem(report, userId, raw) {
-  const item = {
-    itemId: cleanText(raw.itemId, 64),
-    pageIndex: Number(raw.pageIndex),
-    l1: cleanText(raw.l1, 64),
-    l2: cleanText(raw.l2, 64),
-    itemTitle: cleanText(raw.itemTitle, 1000),
-    guidance: cleanText(raw.guidance, 12000),
-  };
-  if (!item.itemId || !Number.isInteger(item.pageIndex) || !item.l1 || !item.l2 || !item.itemTitle) throw new Error("当前披露项信息不完整");
+  const item = await findTemplateItem(cleanText(raw.itemId, 64));
+  if (!item) throw new Error("当前披露项不属于澄见 ESG v0.2 模板");
   await POOL.query(
     `INSERT INTO filing_data (user_id, report_id, item_id, page_index, l1, l2, item_title, guidance, content, review_status)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'','draft')
      ON CONFLICT (report_id, item_id) DO NOTHING`,
-    [userId, report.id, item.itemId, item.pageIndex, item.l1, item.l2, item.itemTitle, item.guidance]
+    [userId, report.id, item.id, item.pageIndex, item.l1, item.l2, item.item, item.guidance]
   );
-  return item;
+  return { ...item, itemId: item.id, itemTitle: item.item };
 }
 
 function mockDraft(itemTitle, inputs, tableRows) {
@@ -125,6 +124,20 @@ function mockDraft(itemTitle, inputs, tableRows) {
   const evidence = [...facts, ...tableFacts];
   if (!evidence.length) return `【待补充】请先补充与“${itemTitle}”直接相关的企业事实、数据或制度信息。系统不会在缺少事实依据时编造内容。`;
   return `本报告期内，企业围绕“${itemTitle}”开展相关工作。\n\n${evidence.map(text => `- ${text}`).join("\n")}\n\n以上内容依据填报人员录入的信息形成，建议结合原始资料进一步核验和完善。`;
+}
+
+function quickTemplateDraft(item, inputs, tableRows, instruction) {
+  const facts = inputs.filter(row => row.answer).map(row => `- ${row.label}：${row.answer}`);
+  const data = tableRows.filter(row => row.metric || row.value || row.unit).map(row => `- ${row.metric || "未命名指标"}：${row.value || "【待补充】"}${row.unit ? ` ${row.unit}` : ""}`);
+  const body = [
+    `围绕“${item.itemTitle}”，本报告依据填报人员已录入的事实与模板要求进行说明。`,
+    facts.length ? `\n已填写资料：\n${facts.join("\n")}` : "\n【待补充：请填写企业实际情况、适用范围和报告期。】",
+    data.length ? `\n数据与口径：\n${data.join("\n")}` : "\n【待补充：如涉及定量披露，请补充数据、单位、统计期间和计算口径。】",
+    `\n制度与措施：${inputs.find(row => /制度|措施/.test(row.label))?.answer || "【待补充：请说明已实施的制度、措施、项目或成果。】"}`,
+    instruction ? `\n填报补充要求：${instruction}` : "",
+    "\n以上为模板快速生成的候选稿，只反映当前已填写资料；请在确认事实准确后写入正文。",
+  ];
+  return body.join("\n");
 }
 
 function visualPrompt(item, inputs, instruction, style = "report") {
@@ -246,12 +259,13 @@ router.post("/", async (req, res) => {
     const report = await ownedReport(reportId, req.userId);
     await client.query("BEGIN");
     for (const raw of items) {
+      const template = await findTemplateItem(cleanText(raw.itemId, 64));
+      if (!template) throw new Error("存在不属于澄见 ESG v0.2 模板的披露项");
       const item = {
-        itemId: cleanText(raw.itemId, 64), pageIndex: Number(raw.pageIndex), l1: cleanText(raw.l1, 64), l2: cleanText(raw.l2, 64),
-        itemTitle: cleanText(raw.itemTitle, 1000), guidance: cleanText(raw.guidance, 12000), content: cleanText(raw.content, 12000),
+        itemId: template.id, pageIndex: template.pageIndex, l1: template.l1, l2: template.l2,
+        itemTitle: template.item, guidance: template.guidance, content: cleanText(raw.content, 12000),
         reviewStatus: ["draft", "pending_review", "approved"].includes(raw.reviewStatus) ? raw.reviewStatus : "draft",
       };
-      if (!item.itemId || !Number.isInteger(item.pageIndex) || !item.l1 || !item.l2 || !item.itemTitle) throw new Error("存在不完整的披露项数据");
       await client.query(
         `INSERT INTO filing_data (user_id, report_id, item_id, page_index, l1, l2, item_title, guidance, content, review_status)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
@@ -414,7 +428,8 @@ router.get("/:itemId/drafts", async (req, res) => {
 
 router.post("/generate", async (req, res) => {
   try {
-    const { itemId, itemTitle, guidance, templates, questions, reportId, instruction = "", pageIndex, l1, l2 } = req.body;
+    const { itemId, itemTitle, guidance, questions, reportId, instruction = "", pageIndex, l1, l2 } = req.body;
+    const generationMode = req.body.mode === "quick" ? "quick" : "deep";
     if (!cleanText(itemId, 64) || !cleanText(itemTitle, 1000)) throw new Error("缺少 itemId 或 itemTitle");
     const report = await ownedReport(reportId, req.userId);
     const item = await ensureFilingItem(report, req.userId, { itemId, itemTitle, guidance, pageIndex, l1, l2 });
@@ -428,12 +443,14 @@ router.post("/generate", async (req, res) => {
     const inputs = storedInputs.rows.map(row => ({ label: row.question_label, answer: row.answer }));
     const tableRows = cleanTable(storedTable.rows[0]?.table_data || []);
     const questionText = cleanInputs(questions).map(row => `- ${row.label}`).join("\n");
-    const reference = Array.isArray(templates) ? templates.slice(0, 6).map(t => `模板参考（${cleanText(t.source, 80)}）：\n${cleanText(t.text || t.note, 3000)}`).join("\n\n") : "";
+    const reference = Array.isArray(item.templates) ? item.templates.slice(0, 6).map(t => `模板参考（${cleanText(t.source, 80)}）：\n${cleanText(t.text || t.note, 3000)}`).join("\n\n") : "";
     const facts = inputs.filter(row => row.answer).map(row => `- ${row.label}：${row.answer}`).join("\n") || "（尚未填写本项资料）";
     const tableText = tableRows.map(row => `- ${row.metric}：${row.value} ${row.unit}`.trim()).join("\n") || "（无结构化数据表）";
     const history = recentChat.rows.reverse().map(row => `${row.role === "user" ? "填报人员" : "助手"}：${cleanText(row.content, 1200)}`).join("\n");
     let result;
-    if (process.env.DEMO_MOCK_AI === "1") {
+    if (generationMode === "quick") {
+      result = { text: quickTemplateDraft(item, inputs, tableRows, userInstruction), usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } };
+    } else if (process.env.DEMO_MOCK_AI === "1") {
       result = { text: mockDraft(item.itemTitle, inputs, tableRows), usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } };
     } else {
       if (!getProvider("draft").provider.apiKey) throw new Error("文本模型尚未配置。请由运营人员设置文本模型 Key 后再生成候选稿。");
@@ -444,13 +461,13 @@ router.post("/generate", async (req, res) => {
       await recordUsage(req.userId, "draft", result.usage);
     }
     const id = crypto.randomUUID();
-    const meta = process.env.DEMO_MOCK_AI === "1" ? { sourceType: "system", providerId: "local", model: "demo-template-v1" } : sourceMeta("draft");
+    const meta = generationMode === "quick" ? { sourceType: "system", providerId: "chengjian-template", model: "chengjian-template-v0.2" } : process.env.DEMO_MOCK_AI === "1" ? { sourceType: "system", providerId: "local", model: "demo-template-v1" } : sourceMeta("draft");
     await POOL.query(
       "INSERT INTO draft_versions (id, report_id, item_id, user_id, content, instruction, source_type, provider_id, model, status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'pending_review')",
       [id, report.id, item.itemId, req.userId, result.text, userInstruction, meta.sourceType, meta.providerId, meta.model]
     );
-    await POOL.query("INSERT INTO chat_messages (report_id, item_id, user_id, role, content) VALUES ($1,$2,$3,'assistant',$4)", [report.id, item.itemId, req.userId, "已生成候选草稿，请确认写入或拒绝后补充信息。"]);
-    res.json({ ok: true, draft: { id, reportId: report.id, itemId: item.itemId, content: result.text, status: "pending_review", ...meta }, usage: result.usage });
+    await POOL.query("INSERT INTO chat_messages (report_id, item_id, user_id, role, content) VALUES ($1,$2,$3,'assistant',$4)", [report.id, item.itemId, req.userId, generationMode === "quick" ? "已按模板快速生成候选稿；其中待补充项需要你核实后再确认写入。" : "已通过深度生成创建候选草稿，请确认写入或拒绝后补充信息。"]);
+    res.json({ ok: true, draft: { id, reportId: report.id, itemId: item.itemId, content: result.text, status: "pending_review", mode: generationMode, ...meta }, usage: result.usage });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 

@@ -45,6 +45,7 @@ async function migrateCurrentSchema() {
   await addColumnIfMissing("report_assets", "source_type", "VARCHAR(32) NOT NULL DEFAULT 'ai'");
   await addColumnIfMissing("report_assets", "provider_id", "VARCHAR(64) NOT NULL DEFAULT ''");
   await addColumnIfMissing("report_assets", "model", "VARCHAR(128) NOT NULL DEFAULT ''");
+  await POOL.query("UPDATE reports SET template_id = 'chengjian-esg-general', template_version = 'v0.2' WHERE template_id = 'chengjian-esg-general' AND template_version <> 'v0.2'");
 }
 
 async function run() {

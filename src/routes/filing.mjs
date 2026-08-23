@@ -48,6 +48,7 @@ router.put("/reports/:reportId/compilation", async (req, res) => {
 });
 
 const MAX_VISUAL_BYTES = 3 * 1024 * 1024;
+let imageGenerationBusy = false;
 const cleanText = (value, max = 12000) => String(value ?? "").trim().slice(0, max);
 const REPORT_PERIODS = new Set(["年度", "半年度", "第一季度", "第二季度", "第三季度", "第四季度"]);
 function cleanReportMeta(body, fallback = {}) {
@@ -58,10 +59,14 @@ function cleanReportMeta(body, fallback = {}) {
   return { reportYear, reportPeriod };
 }
 const docxParagraphs = text => String(text || "").split(/\r?\n/).filter(Boolean).map(line => new Paragraph({ children: [new TextRun(line)] }));
+const DOCX_SVG_FALLBACK = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL35wAAAABJRU5ErkJggg==", "base64");
 function imageRunFromDataUrl(dataUrl) {
-  const match = String(dataUrl || "").match(/^data:image\/(png|jpeg|jpg);base64,([A-Za-z0-9+/=]+)$/i);
+  const match = String(dataUrl || "").match(/^data:image\/(png|jpeg|jpg|svg\+xml);base64,([A-Za-z0-9+/=]+)$/i);
   if (!match) return null;
-  return new ImageRun({ data: Buffer.from(match[2], "base64"), type: match[1].toLowerCase() === "jpg" ? "jpeg" : match[1].toLowerCase(), transformation: { width: 520, height: 297 } });
+  const type = match[1].toLowerCase() === "jpg" ? "jpeg" : match[1].toLowerCase() === "svg+xml" ? "svg" : match[1].toLowerCase();
+  const options = { data: Buffer.from(match[2], "base64"), type, transformation: { width: 520, height: 297 } };
+  if (type === "svg") options.fallback = { data: DOCX_SVG_FALLBACK, type: "png" };
+  return new ImageRun(options);
 }
 const cleanInputs = (rows) => Array.isArray(rows) ? rows.slice(0, 8).map((row, index) => ({
   key: cleanText(row.key || row.questionKey || `q-${index + 1}`, 100),
@@ -91,6 +96,56 @@ const sourceMeta = (taskType, sourceType = "ai") => {
     model: sourceType === "system" ? "svg-chart-v1" : (configured.model || configured.imageModel || "configured-model"),
   };
 };
+
+async function recordUsageSafely(userId, taskType, usage) {
+  try { return { recorded: true, data: await recordUsage(userId, taskType, usage) }; }
+  catch (error) {
+    // Accounting must not turn a successfully persisted candidate into a false 500 response.
+    console.error(`Usage log failed for ${taskType}:`, error.message);
+    return { recorded: false, data: null };
+  }
+}
+
+async function runSingleImageGeneration(work) {
+  if (imageGenerationBusy) {
+    const error = new Error("图片生成任务进行中，请等待候选结果后再继续。");
+    error.statusCode = 429;
+    throw error;
+  }
+  imageGenerationBusy = true;
+  try { return await work(); }
+  finally { imageGenerationBusy = false; }
+}
+
+const escapeSvg = value => String(value || "").replace(/[<>&"']/g, "").slice(0, 42);
+const localFlowSteps = (item, inputs) => {
+  const title = cleanText(item.itemTitle, 36) || "本项工作";
+  const supplied = inputs.filter(row => cleanText(row.answer)).slice(0, 2).map(row => cleanText(row.label, 24));
+  return [
+    `识别${title}要求`,
+    supplied.length ? `收集${supplied.join("、")}资料` : "收集本项事实与数据",
+    "执行管理措施并留存记录",
+    "复核结果并持续改进",
+  ];
+};
+const parseFlowSteps = (text, fallback) => {
+  const steps = String(text || "").split(/\r?\n|[；;]/).map(line => line.replace(/^\s*(?:\d+[.、)]|[-•])\s*/, "").trim()).filter(Boolean).map(line => cleanText(line, 42)).slice(0, 6);
+  return steps.length >= 3 ? steps : fallback;
+};
+function flowchartSvg(title, steps, theme = "jade", layout = "horizontal") {
+  const palette = { jade: ["#167c6d", "#e8f4f0", "#c6e1d8"], ocean: ["#2463a6", "#eaf3fb", "#c8ddf0"], earth: ["#9a6735", "#faf2e7", "#ead3b5"] }[theme] || ["#167c6d", "#e8f4f0", "#c6e1d8"];
+  const vertical = layout === "vertical";
+  const width = vertical ? 820 : Math.max(820, steps.length * 210 + 72);
+  const height = vertical ? Math.max(460, steps.length * 108 + 100) : 310;
+  const boxes = steps.map((step, index) => {
+    const x = vertical ? 160 : 36 + index * 210, y = vertical ? 72 + index * 108 : 112;
+    const arrow = index === steps.length - 1 ? "" : vertical
+      ? `<path d="M244 ${y + 66} v28" stroke="${palette[0]}" stroke-width="3" marker-end="url(#arrow)"/>`
+      : `<path d="M${x + 168} 145 h38" stroke="${palette[0]}" stroke-width="3" marker-end="url(#arrow)"/>`;
+    return `<rect x="${x}" y="${y}" width="168" height="66" rx="13" fill="${palette[1]}" stroke="${palette[2]}"/><text x="${x + 84}" y="${y + 30}" text-anchor="middle" font-family="Arial, PingFang SC, sans-serif" font-size="13" font-weight="700" fill="#17332f">${escapeSvg(step).slice(0, 18)}</text><text x="${x + 84}" y="${y + 49}" text-anchor="middle" font-family="Arial, PingFang SC, sans-serif" font-size="11" fill="#48645e">步骤 ${index + 1}</text>${arrow}`;
+  }).join("");
+  return `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="${palette[0]}"/></marker></defs><rect width="100%" height="100%" rx="18" fill="#fbfdfc"/><text x="36" y="48" font-family="Arial, PingFang SC, sans-serif" font-size="18" font-weight="700" fill="#17332f">${escapeSvg(title)}</text><text x="36" y="73" font-family="Arial, PingFang SC, sans-serif" font-size="12" fill="#607a73">基于当前填报资料生成的逻辑流程</text>${boxes}</svg>`).toString("base64")}`;
+}
 
 async function visualDataUrl(result) {
   const raw = String(result.base64 || "").trim();
@@ -278,7 +333,7 @@ router.get("/reports/:reportId/export", async (req, res) => {
         const header = new TableRow({ children: ["指标 / 事项", "数值 / 描述", "单位"].map(text => new TableCell({ children: [new Paragraph({ children: [new TextRun({ text, bold: true })] })] })) });
         children.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [header, ...rows.map(value => new TableRow({ children: [cell(value.metric), cell(value.value), cell(value.unit)] }))] }));
       }
-      for (const asset of assetsByItem.get(row.item_id) || []) { const image = imageRunFromDataUrl(asset.data_url); if (image) children.push(new Paragraph({ children: [image], alignment: AlignmentType.CENTER }), new Paragraph({ text: asset.asset_type === "chart" ? "数据图表" : "视觉配图", alignment: AlignmentType.CENTER })); }
+      for (const asset of assetsByItem.get(row.item_id) || []) { const image = imageRunFromDataUrl(asset.data_url); if (image) children.push(new Paragraph({ children: [image], alignment: AlignmentType.CENTER }), new Paragraph({ text: asset.asset_type === "chart" ? "统计图" : asset.asset_type === "flowchart" ? "流程图" : "章节配图", alignment: AlignmentType.CENTER })); }
     }
     if (filing.rows.length === 0) children.push(new Paragraph("尚未填写正文。"));
     const buffer = await Packer.toBuffer(new Document({ sections: [{ children }] }));
@@ -401,14 +456,46 @@ router.post("/generate-image", async (req, res) => {
     const stored = await POOL.query("SELECT question_label, answer FROM report_inputs WHERE report_id = $1 AND item_id = $2 ORDER BY id", [report.id, item.itemId]);
     const size = { landscape: "1344*768", square: "1024*1024" }[imageSize] || "1344*768";
     const prompt = visualPrompt(item, stored.rows.map(row => ({ label: row.question_label, answer: row.answer })), cleanText(instruction, 2000), cleanText(imageStyle, 32));
-    const result = await generateImage("image", prompt, { size, quality: "low" });
-    const dataUrl = await visualDataUrl(result);
+    const response = await runSingleImageGeneration(async () => {
+      const result = await generateImage("image", prompt, { size, quality: "low" });
+      const dataUrl = await visualDataUrl(result);
+      const id = crypto.randomUUID();
+      const meta = sourceMeta("image");
+      await POOL.query("INSERT INTO report_assets (id, report_id, item_id, user_id, asset_type, prompt, source_type, provider_id, model, data_url) VALUES ($1,$2,$3,$4,'visual',$5,$6,$7,$8,$9)", [id, report.id, item.itemId, req.userId, prompt, meta.sourceType, meta.providerId, meta.model, dataUrl]);
+      const usage = await recordUsageSafely(req.userId, "image", result.usage);
+      return { ok: true, asset: { id, reportId: report.id, itemId: item.itemId, assetType: "visual", prompt, dataUrl, status: "pending_review", ...meta }, usage: result.usage, usageRecorded: usage.recorded };
+    });
+    res.json(response);
+  } catch (e) { res.status(e.statusCode || 500).json({ ok: false, error: e.message }); }
+});
+
+router.post("/generate-flowchart", async (req, res) => {
+  try {
+    const { reportId, itemId, itemTitle, guidance, pageIndex, l1, l2, instruction = "", mode = "quick", flowTheme = "jade", flowLayout = "horizontal" } = req.body;
+    const report = await ownedReport(reportId, req.userId);
+    const item = await ensureFilingItem(report, req.userId, { itemId, itemTitle, guidance, pageIndex, l1, l2 });
+    const stored = await POOL.query("SELECT question_label, answer FROM report_inputs WHERE report_id = $1 AND item_id = $2 ORDER BY id", [report.id, item.itemId]);
+    const inputs = stored.rows.map(row => ({ label: row.question_label, answer: row.answer }));
+    const fallback = localFlowSteps(item, inputs);
+    const deep = mode === "deep";
+    let steps = fallback, meta = { sourceType: "system", providerId: "local", model: "flowchart-svg-v1" }, usage = null, usageRecorded = true;
+    if (deep) {
+      if (!getProvider("draft").provider.apiKey) throw new Error("文本模型尚未配置。请由运营人员设置文本模型 Key 后再生成流程图。");
+      const facts = inputs.filter(row => cleanText(row.answer)).map(row => `- ${row.label}：${row.answer}`).join("\n") || "（尚未填写本项资料）";
+      const result = await generate("draft", [
+        { role: "system", content: "你是 ESG 填报流程设计助手。严格根据给定披露项和事实，输出 3 到 6 个简短的流程步骤，每行一个。不得编造事实、数字、制度或结论；资料不足时使用‘待补充资料’。不要输出标题、说明或 Markdown。" },
+        { role: "user", content: `披露项：${item.itemTitle}\n填报指引：${item.guidance}\n已填写资料：\n${facts}\n补充要求：${cleanText(instruction, 1200) || "按本项通用逻辑生成。"}` },
+      ]);
+      steps = parseFlowSteps(result.text, fallback);
+      meta = sourceMeta("draft"); usage = result.usage;
+      usageRecorded = (await recordUsageSafely(req.userId, "draft", result.usage)).recorded;
+    }
+    const prompt = `${deep ? "深度" : "快速"}流程图：${steps.join(" → ")}（${flowLayout === "vertical" ? "纵向" : "横向"}，${flowTheme}主题）`;
+    const dataUrl = flowchartSvg(item.itemTitle, steps, flowTheme, flowLayout);
     const id = crypto.randomUUID();
-    const meta = sourceMeta("image");
-    await POOL.query("INSERT INTO report_assets (id, report_id, item_id, user_id, asset_type, prompt, source_type, provider_id, model, data_url) VALUES ($1,$2,$3,$4,'visual',$5,$6,$7,$8,$9)", [id, report.id, item.itemId, req.userId, prompt, meta.sourceType, meta.providerId, meta.model, dataUrl]);
-    await recordUsage(req.userId, "image", result.usage);
-    res.json({ ok: true, asset: { id, reportId: report.id, itemId: item.itemId, assetType: "visual", prompt, dataUrl, status: "pending_review", ...meta }, usage: result.usage });
-  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+    await POOL.query("INSERT INTO report_assets (id, report_id, item_id, user_id, asset_type, prompt, source_type, provider_id, model, data_url) VALUES ($1,$2,$3,$4,'flowchart',$5,$6,$7,$8,$9)", [id, report.id, item.itemId, req.userId, prompt, meta.sourceType, meta.providerId, meta.model, dataUrl]);
+    res.json({ ok: true, asset: { id, reportId: report.id, itemId: item.itemId, assetType: "flowchart", prompt, dataUrl, status: "pending_review", ...meta }, usage, usageRecorded });
+  } catch (e) { res.status(e.statusCode || 500).json({ ok: false, error: e.message }); }
 });
 
 router.post("/generate-chart", async (req, res) => {
@@ -507,7 +594,7 @@ router.post("/generate", async (req, res) => {
         { role: "system", content: "你是澄见 ESG 的模板驱动填报助手。严格依据模板、填报人员输入和当前报告资料撰写候选正文。不得编造数字、制度、认证、处罚、事故、目标或结论。缺少关键事实时，用【待补充：具体需要的信息】标记；不要声称已核验资料。避免空泛套话，使用正式、克制、具体的企业报告语气。输出仅为可供人工确认的正文，不要输出解释。" },
         { role: "user", content: `模板版本：${report.template_id} ${report.template_version}\n披露项：${item.itemTitle}\n填报指引：${item.guidance}\n\n本项建议询问：\n${questionText || "请围绕披露项收集必要事实。"}\n\n本项已填写资料：\n${facts}\n\n本项数据表：\n${tableText}\n\n对话上下文：\n${history || "（暂无）"}\n\n当前要求：${userInstruction}\n\n${reference}` }
       ]);
-      await recordUsage(req.userId, "draft", result.usage);
+      await recordUsageSafely(req.userId, "draft", result.usage);
     }
     const id = crypto.randomUUID();
     const meta = generationMode === "quick" ? { sourceType: "system", providerId: "chengjian-template", model: "chengjian-template-v0.2" } : process.env.DEMO_MOCK_AI === "1" ? { sourceType: "system", providerId: "local", model: "demo-template-v1" } : sourceMeta("draft");

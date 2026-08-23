@@ -1,18 +1,23 @@
 import POOL from "../db/pool.mjs";
-import { getProvider, getPricing } from "./model-service.mjs";
+import { getProvider } from "./model-service.mjs";
 
 export async function recordUsage(userId, taskType, usage) {
-  const { provider, model } = getProvider(taskType);
-  const pricing = getPricing(taskType);
-  const cost = provider.calculateCost(usage);
+  const { provider, model, imageModel } = getProvider(taskType);
+  const normalized = {
+    inputTokens: Math.max(0, Number(usage?.inputTokens ?? usage?.input_tokens) || 0),
+    outputTokens: Math.max(0, Number(usage?.outputTokens ?? usage?.output_tokens) || 0),
+    totalTokens: Math.max(0, Number(usage?.totalTokens ?? usage?.total_tokens) || 0),
+  };
+  const actualModel = String(model || imageModel || provider.model || "configured-model").trim();
+  const cost = Number(provider.calculateCost(normalized)) || 0;
 
   await POOL.query(
     `INSERT INTO usage_logs (user_id, task_type, provider_id, model, input_tokens, output_tokens, cost)
      VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-    [userId, taskType, provider.id, model, usage.inputTokens, usage.outputTokens, cost]
+    [userId, taskType, provider.id, actualModel, normalized.inputTokens, normalized.outputTokens, cost]
   );
 
-  return { cost, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens };
+  return { cost, model: actualModel, ...normalized };
 }
 
 export async function getUserStats(userId) {

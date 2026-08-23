@@ -8,7 +8,7 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(ROOT, "outputs");
 const normalizedItems = await getTemplateItems();
 const serialized = JSON.stringify(normalizedItems).replace(/</g, "\\u003c");
-const inlineStyles = (await Promise.all(["app.css", "ui-fixes.css", "ai-modes.css"].map(file => fs.readFile(path.join(OUT, file), "utf8")))).map(style => style.trim()).join("\n");
+const inlineStyles = (await Promise.all(["app.css", "ui-fixes.css", "ai-modes.css", "login.css"].map(file => fs.readFile(path.join(OUT, file), "utf8")))).map(style => style.trim()).join("\n");
 const html = `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>澄见 ESG · 智能填报工作台</title><meta name="description" content="澄见 ESG 智能填报工作台，支持 AI 草稿、审核与安全填报。"><style>${inlineStyles}</style></head>

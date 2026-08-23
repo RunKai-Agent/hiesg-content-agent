@@ -1,0 +1,7 @@
+.login{min-height:100vh;display:grid;place-items:center;padding:32px;background:radial-gradient(circle at 18% 12%,#dff3ed 0,transparent 33%),radial-gradient(circle at 82% 88%,#e0edf0 0,transparent 31%),#f6f9f8}
+.login-box{width:min(440px,100%);padding:38px;border:1px solid rgba(211,228,222,.9);border-radius:22px;background:rgba(255,255,255,.94);box-shadow:0 20px 55px rgba(20,70,62,.13)}
+.login-mark{display:flex;align-items:center;gap:12px;color:#17463f;font-size:20px;font-weight:800;letter-spacing:.02em}.login-mark .mark{display:block;flex:none}
+.login-box h1{margin:28px 0 8px;color:#17332f;font-size:28px;letter-spacing:.02em}.login-box p{margin:0 0 26px;color:#667c76;font-size:13px;line-height:1.75}
+.login-box .field{display:block;margin:14px 0 6px;color:#45635d;font-size:12px;font-weight:700}.login-box .input{width:100%;padding:12px 13px;border-color:#d4e4df;border-radius:10px;outline:none}.login-box .input:focus{border-color:#16816f;box-shadow:0 0 0 3px rgba(22,129,111,.12)}
+.login-box .full{width:100%;margin-top:22px;padding:12px;border-radius:10px;font-size:15px;font-weight:700}.auth-switch{margin-top:20px;color:#738781;font-size:12px;text-align:center}.login-box .link{margin-left:5px;padding:0;border:0;background:transparent;color:#147664;font:inherit;font-weight:700;cursor:pointer}
+@media(max-width:560px){.login{padding:18px;place-items:start center}.login-box{margin-top:54px;padding:28px 22px;border-radius:18px}.login-box h1{font-size:24px}}

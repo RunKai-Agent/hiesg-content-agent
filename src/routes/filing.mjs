@@ -1,5 +1,6 @@
 import { Router } from "express";
 import crypto from "node:crypto";
+import { AlignmentType, Document, HeadingLevel, ImageRun, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType } from "docx";
 import POOL from "../db/pool.mjs";
 import { authMiddleware } from "../middleware/auth.mjs";
 import { generate, generateImage, getProvider } from "../service/model-service.mjs";
@@ -12,6 +13,20 @@ const TEMPLATE_ID = "chengjian-esg-general";
 const TEMPLATE_VERSION = "v0.1";
 const MAX_VISUAL_BYTES = 3 * 1024 * 1024;
 const cleanText = (value, max = 12000) => String(value ?? "").trim().slice(0, max);
+const REPORT_PERIODS = new Set(["年度", "半年度", "第一季度", "第二季度", "第三季度", "第四季度"]);
+function cleanReportMeta(body, fallback = {}) {
+  const reportYear = cleanText(body.reportYear ?? fallback.report_year, 12) || "2026";
+  const reportPeriod = cleanText(body.reportPeriod ?? fallback.report_period, 100) || "年度";
+  if (!/^(19|20)\d{2}$/.test(reportYear)) throw new Error("年度需为 4 位数字，例如 2026");
+  if (!REPORT_PERIODS.has(reportPeriod)) throw new Error("期间仅支持年度、半年度或各季度");
+  return { reportYear, reportPeriod };
+}
+const docxParagraphs = text => String(text || "").split(/\r?\n/).filter(Boolean).map(line => new Paragraph({ children: [new TextRun(line)] }));
+function imageRunFromDataUrl(dataUrl) {
+  const match = String(dataUrl || "").match(/^data:image\/(png|jpeg|jpg);base64,([A-Za-z0-9+/=]+)$/i);
+  if (!match) return null;
+  return new ImageRun({ data: Buffer.from(match[2], "base64"), type: match[1].toLowerCase() === "jpg" ? "jpeg" : match[1].toLowerCase(), transformation: { width: 520, height: 297 } });
+}
 const cleanInputs = (rows) => Array.isArray(rows) ? rows.slice(0, 8).map((row, index) => ({
   key: cleanText(row.key || row.questionKey || `q-${index + 1}`, 100),
   label: cleanText(row.label || row.questionLabel, 500),
@@ -116,8 +131,7 @@ router.post("/reports", async (req, res) => {
   try {
     const name = cleanText(req.body.name, 200) || "未命名 ESG 报告";
     const companyName = cleanText(req.body.companyName, 200);
-    const reportYear = cleanText(req.body.reportYear, 12) || "2026";
-    const reportPeriod = cleanText(req.body.reportPeriod, 100);
+    const { reportYear, reportPeriod } = cleanReportMeta(req.body);
     const result = await POOL.query(
       `INSERT INTO reports (id, user_id, name, company_name, report_year, report_period, template_id, template_version)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
@@ -133,8 +147,7 @@ router.patch("/reports/:reportId", async (req, res) => {
     const report = await ownedReport(req.params.reportId, req.userId);
     const name = cleanText(req.body.name ?? report.name, 200) || report.name;
     const companyName = cleanText(req.body.companyName ?? report.company_name, 200);
-    const reportYear = cleanText(req.body.reportYear ?? report.report_year, 12) || report.report_year;
-    const reportPeriod = cleanText(req.body.reportPeriod ?? report.report_period, 100);
+    const { reportYear, reportPeriod } = cleanReportMeta(req.body, report);
     const result = await POOL.query(
       `UPDATE reports SET name = $1, company_name = $2, report_year = $3, report_period = $4, updated_at = NOW()
        WHERE id = $5 RETURNING id, name, company_name, report_year, report_period, template_id, template_version, status, created_at, updated_at`,
@@ -149,6 +162,45 @@ router.post("/reports/:reportId/archive", async (req, res) => {
     const report = await ownedReport(req.params.reportId, req.userId);
     await POOL.query("UPDATE reports SET status = 'archived', updated_at = NOW() WHERE id = $1", [report.id]);
     res.json({ ok: true });
+  } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
+});
+
+router.get("/reports/:reportId/export", async (req, res) => {
+  try {
+    const report = await ownedReport(req.params.reportId, req.userId);
+    const [filing, tables, assets] = await Promise.all([
+      POOL.query("SELECT item_id, l1, l2, item_title, content FROM filing_data WHERE report_id = $1 AND length(trim(content)) > 0 ORDER BY page_index, id", [report.id]),
+      POOL.query("SELECT item_id, table_data FROM report_tables WHERE report_id = $1", [report.id]),
+      POOL.query("SELECT item_id, asset_type, data_url FROM report_assets WHERE report_id = $1 AND user_id = $2 AND status = 'adopted' ORDER BY created_at", [report.id, req.userId]),
+    ]);
+    const tableByItem = new Map(tables.rows.map(row => [row.item_id, cleanTable(row.table_data)]));
+    const assetsByItem = new Map();
+    for (const asset of assets.rows) (assetsByItem.get(asset.item_id) || assetsByItem.set(asset.item_id, []).get(asset.item_id)).push(asset);
+    const children = [
+      new Paragraph({ text: report.name, heading: HeadingLevel.TITLE, alignment: AlignmentType.CENTER }),
+      new Paragraph({ text: `企业：${report.company_name || "未填写"}` }),
+      new Paragraph({ text: `报告年度：${report.report_year}　期间：${report.report_period}` }),
+      new Paragraph({ text: "", pageBreakBefore: true }),
+    ];
+    let previousL1 = "", previousL2 = "";
+    for (const row of filing.rows) {
+      if (row.l1 !== previousL1) { children.push(new Paragraph({ text: row.l1, heading: HeadingLevel.HEADING_1 })); previousL1 = row.l1; previousL2 = ""; }
+      if (row.l2 !== previousL2) { children.push(new Paragraph({ text: row.l2, heading: HeadingLevel.HEADING_2 })); previousL2 = row.l2; }
+      children.push(new Paragraph({ text: row.item_title, heading: HeadingLevel.HEADING_3 }), ...docxParagraphs(row.content));
+      const rows = tableByItem.get(row.item_id) || [];
+      if (rows.length) {
+        const cell = text => new TableCell({ children: [new Paragraph(String(text || ""))] });
+        const header = new TableRow({ children: ["指标 / 事项", "数值 / 描述", "单位"].map(text => new TableCell({ children: [new Paragraph({ children: [new TextRun({ text, bold: true })] })] })) });
+        children.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [header, ...rows.map(value => new TableRow({ children: [cell(value.metric), cell(value.value), cell(value.unit)] }))] }));
+      }
+      for (const asset of assetsByItem.get(row.item_id) || []) { const image = imageRunFromDataUrl(asset.data_url); if (image) children.push(new Paragraph({ children: [image], alignment: AlignmentType.CENTER }), new Paragraph({ text: asset.asset_type === "chart" ? "数据图表" : "视觉配图", alignment: AlignmentType.CENTER })); }
+    }
+    if (filing.rows.length === 0) children.push(new Paragraph("尚未填写正文。"));
+    const buffer = await Packer.toBuffer(new Document({ sections: [{ children }] }));
+    const filename = `${report.name.replace(/[\\/:*?"<>|]/g, "_").slice(0, 80) || "澄见ESG报告"}.docx`;
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+    res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`);
+    res.send(buffer);
   } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
 });
 

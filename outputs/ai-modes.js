@@ -8,7 +8,7 @@
     if (!r.ok || !data.ok) throw new Error(data.error || "请求失败");
     return data;
   };
-  const toast = text => { const n = document.createElement("div"); n.className = "toast"; n.textContent = text; document.body.append(n); setTimeout(() => n.remove(), 2600); };
+  const toast = (text, type = "info") => { const n = document.createElement("div"); n.className = `toast ${type}`; n.textContent = text; document.body.append(n); const timer = setTimeout(() => n.remove(), type === "error" ? 6000 : type === "success" ? 3000 : 2600); n.onclick = () => { clearTimeout(timer); n.remove(); }; };
   const getItem = () => window.CHENGJIAN_ITEMS?.find(item => String(item.id) === $(".tree-item.active")?.dataset.id);
   const current = () => ({ reportId: $("#reportSelect")?.value, item: getItem() });
   const assetCard = asset => `<article class="asset-candidate" data-asset="${asset.id}"><img src="${asset.dataUrl}" alt="候选${asset.assetType === "chart" ? "图表" : "配图"}"><div class="asset-copy"><b>${asset.assetType === "chart" ? "数据图表候选" : "视觉配图候选"}</b><span>等待你确认插入当前报告项</span></div><div class="asset-actions"><button class="btn primary" data-adopt>确认插入</button><button class="btn reject" data-reject>拒绝</button></div></article>`;
@@ -49,7 +49,7 @@
     const { reportId, item } = current(); if (!reportId || !item) return toast("请先选择一个披露项");
     const prompt = $("#prompt"); const instruction = prompt?.value.trim() || "";
     const rows = [...document.querySelectorAll("#tableRows tr")].map(row => Object.fromEntries([...row.querySelectorAll("input")].map(input => [input.dataset.column, input.value.trim()])));
-    try {
+    const send = $("#send"); try { if (send) { send.disabled = true; send.textContent = "生成中…"; }
       const url = kind === "image" ? "/api/filing/generate-image" : "/api/filing/generate-chart";
       const result = await api(url, { reportId, itemId: item.id, itemTitle: item.item, guidance: item.guidance, pageIndex: item.pageIndex, l1: item.l1, l2: item.l2, instruction, rows });
       if (prompt) prompt.value = "";
@@ -62,7 +62,7 @@
         try { await api(`/api/filing/reports/${reportId}/items/${encodeURIComponent(item.id)}/assets/${result.asset.id}/reject`, {}); node.remove(); toast("已拒绝该候选内容"); } catch (e) { toast(e.message); }
       };
       chat.scrollTop = chat.scrollHeight;
-    } catch (e) { toast(e.message); }
+    } catch (e) { toast(e.message, "error"); } finally { if (send) { send.disabled = false; send.textContent = kind === "image" ? "生成视觉配图" : "生成数据图表"; } }
   }
   function setMode(next, originalSend) {
     mode = next;
@@ -80,6 +80,6 @@
     quick.querySelectorAll(".ai-mode").forEach(button => button.onclick = () => setMode(button.dataset.mode, originalSend));
     setMode(mode, originalSend); renderAssets(); wireExport();
   }
-  new MutationObserver(() => install()).observe(document.body, { childList: true, subtree: true });
+  let installTimer; const scheduleInstall = () => { clearTimeout(installTimer); installTimer = setTimeout(install, 120); }; new MutationObserver(scheduleInstall).observe($("#app"), { childList: true, subtree: true });
   window.addEventListener("load", () => setTimeout(install, 50));
 })();

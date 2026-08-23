@@ -1,0 +1,101 @@
+(() => {
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const escape = value => String(value || "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
+  const token = () => localStorage.getItem("chengjian_token") || "";
+  const request = async (url, options = {}) => {
+    const response = await fetch(url, { ...options, headers: { Authorization: `Bearer ${token()}`, ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.headers || {}) } });
+    const data = await response.json().catch(() => ({ ok: false, error: "服务返回无效数据" }));
+    if (!response.ok || !data.ok) throw new Error(data.error || "请求失败");
+    return data;
+  };
+  const toast = text => { const node = document.createElement("div"); node.className = "toast"; node.textContent = text; document.body.append(node); setTimeout(() => node.remove(), 3200); };
+  const activeItem = () => window.CHENGJIAN_ITEMS?.find(item => String(item.id) === $(".tree-item.active")?.dataset.id);
+  const statusOf = row => row.review_status === "approved" ? "done" : row.review_status === "pending_review" ? "review" : row.content?.trim() || row.inputs?.some(input => input.answer?.trim()) || row.table?.some(cell => cell.value?.trim()) ? "draft" : "todo";
+
+  function formatGuidance(value) {
+    return escape(value).replace(/【咨询顾问推荐表格模板】/g, '<button class="guidance-link" data-open-template="table">咨询顾问推荐表格模板</button>');
+  }
+  function legacyRows(item) {
+    if (item.tableTemplate?.length) return item.tableTemplate;
+    const templateText = item.templates?.find(template => template.source === "咨询顾问推荐表格模板")?.text || "";
+    const source = /表格名称\s*\d+\s*\/\s*\d+/.test(item.guidance || "") ? item.guidance : templateText;
+    const normalized = source.replace(/表格名称\s*\d+\s*\/\s*\d+/g, "").replace(/定量披露项\s*单位\s*年份/g, "").trim();
+    const units = "吨二氧化碳当量|兆瓦时|立方米|吨标煤|万元|人次|小时|千克|吨|人|次|项|%";
+    const rows = []; const matcher = new RegExp(`(.{2,}?)\\s+(${units})(?=\\s|$)`, "g"); let match;
+    while ((match = matcher.exec(normalized)) && rows.length < 40) {
+      const metric = match[1].replace(/(其中：按[^\s]+分类|披露项)$/g, "").trim();
+      if (metric && !/^(单位|年份|定量)$/.test(metric)) rows.push({ metric, value: "", unit: match[2], series: "" });
+    }
+    return rows;
+  }
+  function renderTemplate(item, type) {
+    const box = $("#templateBody"); if (!box || !item) return;
+    const tables = item.templates?.filter(template => template.source === "咨询顾问推荐表格模板") || [];
+    const cases = item.templates?.filter(template => /案例/.test(template.source || "") && !/暂无/.test(template.text || "")) || [];
+    if (type === "table") {
+      const rows = legacyRows(item); const raw = /表格名称\s*\d+\s*\/\s*\d+/.test(item.guidance || "") ? item.guidance : (tables[0]?.text || (rows.length ? rows.map(row => `${row.metric}　${row.unit}`).join("\n") : "本项暂无预设顾问表格模板。"));
+      box.innerHTML = `<p class="template-source">顾问表格模板仅用于建立数据表结构；套用不会自动填入企业数值。</p><pre class="template-preview">${escape(raw)}</pre>${rows.length ? '<div class="template-actions"><button class="btn" id="applyTemplate">套用到数据表</button><small>已有数据会先要求确认。</small></div>' : '<p class="template-empty">本项没有可套用的预设表格。</p>'}`;
+      $("#applyTemplate")?.addEventListener("click", () => applyTable(rows));
+    } else if (type === "case") {
+      const text = cases.map(template => `[${template.source || "优秀案例"}]\n${template.text || template.note || ""}`).join("\n\n") || "本项暂无可展示的优秀案例。";
+      box.innerHTML = `<p class="template-source">案例只用于理解表达结构；不得直接当作本企业事实写入报告。</p><pre class="template-preview">${escape(text)}</pre><p class="template-empty">使用“深度生成”时，系统会结合本项已填写资料生成候选稿，仍须人工确认。</p>`;
+    } else {
+      box.innerHTML = `<p class="template-source">上年填报仅显示当前企业同一报告模板的历史已确认内容。</p><p class="template-empty">当前演示账号尚无可引用的上年填报内容。</p>`;
+    }
+  }
+  function applyTable(rows) {
+    const target = $("#tableRows"); if (!target) return;
+    if (target.querySelector("tr") && !window.confirm("数据表已有内容。确定要用模板结构覆盖当前行吗？")) return;
+    target.innerHTML = rows.map((row, index) => `<tr><td><input data-column="metric" value="${escape(row.metric)}"></td><td><input data-column="value" value=""></td><td><input data-column="unit" value="${escape(row.unit)}"></td><td><input data-column="series" value=""></td><td><button class="icon-button" data-remove="${index}" title="删除">×</button></td></tr>`).join("");
+    $("#saveButton")?.click(); toast("已套用表格结构，请填写并核实企业数据");
+  }
+  function addTemplatePanel() {
+    const main = $("#main"), item = activeItem(); if (!main || !item || $("#templateCard")) return;
+    const guidance = $(".guidance"); if (guidance) guidance.innerHTML = formatGuidance(item.guidance);
+    const card = document.createElement("details"); card.className = "card template-card"; card.id = "templateCard";
+    card.innerHTML = '<summary>参考模板 <span class="chip">表格 / 案例 / 上年填报</span></summary><div class="template-tabs"><button class="active" data-template-tab="table">顾问表格模板</button><button data-template-tab="case">优秀案例</button><button data-template-tab="last">上年填报</button></div><div class="template-body" id="templateBody"></div>';
+    guidance?.closest("section")?.insertAdjacentElement("afterend", card);
+    const show = type => { card.querySelectorAll("[data-template-tab]").forEach(button => button.classList.toggle("active", button.dataset.templateTab === type)); renderTemplate(item, type); };
+    card.querySelectorAll("[data-template-tab]").forEach(button => button.onclick = () => show(button.dataset.templateTab));
+    main.querySelectorAll("[data-open-template]").forEach(button => button.onclick = () => { card.open = true; show(button.dataset.openTemplate); card.scrollIntoView({ behavior: "smooth", block: "start" }); });
+    show("table");
+  }
+  function compactReportCard() {
+    const old = $(".report-card"); if (!old || old.classList.contains("ux-report-card")) return;
+    const detail = document.createElement("details"); detail.className = "report-card ux-report-card";
+    detail.innerHTML = '<summary><span class="ux-report-name"></span><span class="ux-report-meta"></span></summary><div class="ux-report-body"></div>';
+    const body = $(".ux-report-body", detail); while (old.firstChild) body.append(old.firstChild); old.replaceWith(detail);
+    const update = () => { const select = $("#reportSelect"); const option = select?.selectedOptions?.[0]; $(".ux-report-name", detail).textContent = option?.textContent || $("#reportName")?.value || "当前报告"; $(".ux-report-meta", detail).textContent = `${$("#reportYear")?.value || ""} · ${$("#reportPeriod")?.value || ""}`; };
+    ["reportName", "reportYear", "reportPeriod", "reportSelect"].forEach(id => $("#" + id)?.addEventListener("change", update)); update();
+    const archive = $("#archiveReport"); if (archive) { archive.title = "归档后将从当前填报列表移出，可在“查看已归档报告”中恢复。"; archive.insertAdjacentHTML("afterend", '<p class="ux-archive-copy">归档会从当前填报列表移出，报告及内容不会删除。</p>'); }
+    const recover = document.createElement("button"); recover.className = "btn ux-restore"; recover.type = "button"; recover.textContent = "查看已归档报告"; recover.onclick = openArchiveDialog; body.append(recover);
+  }
+  async function openArchiveDialog() {
+    try {
+      const result = await request("/api/filing/reports?archived=1");
+      const mask = document.createElement("div"); mask.className = "report-preview-mask";
+      mask.innerHTML = `<section class="report-preview archive-dialog"><header><b>已归档报告</b><button class="btn" data-close>关闭</button></header><div class="archive-list">${result.data.length ? result.data.map(report => `<div class="archive-row"><div><b>${escape(report.name)}</b><span>${escape(report.report_year || "")} · ${escape(report.report_period || "")} · 已归档</span></div><button class="btn" data-restore="${escape(report.id)}">恢复填报</button></div>`).join("") : '<p class="template-empty">暂无已归档报告。</p>'}</div></section>`;
+      document.body.append(mask); mask.onclick = event => { if (event.target === mask || event.target.matches("[data-close]")) mask.remove(); };
+      mask.querySelectorAll("[data-restore]").forEach(button => button.onclick = async () => { button.disabled = true; try { await request(`/api/filing/reports/${button.dataset.restore}/restore`, { method: "POST" }); window.location.reload(); } catch (error) { button.disabled = false; toast(error.message); } });
+    } catch (error) { toast(error.message); }
+  }
+  function addResizers() {
+    const workspace = $(".workspace"), side = $(".side"), main = $(".main"), copilot = $(".copilot"); if (!workspace || workspace.classList.contains("ux-v4")) return;
+    workspace.classList.add("ux-v4"); const add = (panel, variable, min, max, invert) => { const bar = document.createElement("div"); bar.className = "resizer"; panel.insertAdjacentElement("afterend", bar); bar.addEventListener("pointerdown", event => { if (window.innerWidth < 1251) return; bar.setPointerCapture(event.pointerId); const startX = event.clientX, startWidth = panel.getBoundingClientRect().width; bar.classList.add("dragging"); const move = moveEvent => { const delta = (moveEvent.clientX - startX) * (invert ? -1 : 1); const width = Math.max(min, Math.min(max, startWidth + delta)); document.documentElement.style.setProperty(variable, `${width}px`); localStorage.setItem(variable, String(width)); }; const up = () => { bar.classList.remove("dragging"); bar.removeEventListener("pointermove", move); }; bar.addEventListener("pointermove", move); bar.addEventListener("pointerup", up, { once: true }); }); };
+    ["--cj-side-w", "--cj-ai-w"].forEach(variable => { const saved = Number(localStorage.getItem(variable)); if (saved) document.documentElement.style.setProperty(variable, `${saved}px`); }); add(side, "--cj-side-w", 240, 460, false); add(copilot, "--cj-ai-w", 300, 520, true); if (main) main.dataset.uxV4 = "1";
+  }
+  async function renderTreeState() {
+    const reportId = $("#reportSelect")?.value; const tree = $("#tree"); if (!reportId || !tree || tree.dataset.loading === reportId) return; tree.dataset.loading = reportId;
+    try {
+      const result = await request(`/api/filing/?reportId=${encodeURIComponent(reportId)}`); const rows = new Map((result.data || []).map(row => [String(row.item_id), row])); const topics = new Map(); let done = 0, review = 0, draft = 0;
+      tree.querySelectorAll(".tree-item").forEach(button => { const item = window.CHENGJIAN_ITEMS?.find(row => String(row.id) === button.dataset.id); const state = statusOf(rows.get(button.dataset.id) || {}); button.classList.remove("s-done", "s-review", "s-draft"); if (state !== "todo") button.classList.add(`s-${state}`); const serial = item ? (window.CHENGJIAN_ITEMS.filter(row => row.l1 === item.l1 && row.l2 === item.l2).findIndex(row => String(row.id) === String(item.id)) + 1) : ""; button.title = item ? `${item.item}（参考模板第 ${item.pageIndex} 页）` : ""; button.innerHTML = `<i class="dot"></i><span class="tree-index">${serial}</span><span class="tree-label">${escape(item?.item || button.textContent)}</span>`; const key = `${item?.l1}|${item?.l2}`; const value = topics.get(key) || { done: 0, total: 0 }; value.total += 1; value.done += state === "done" ? 1 : 0; topics.set(key, value); if (state === "done") done += 1; else if (state === "review") review += 1; else if (state === "draft") draft += 1; });
+      tree.querySelectorAll(".tree-topic").forEach(node => { const item = node.nextElementSibling && window.CHENGJIAN_ITEMS?.find(row => String(row.id) === node.nextElementSibling.dataset.id); const value = topics.get(`${item?.l1}|${item?.l2}`); if (value) node.innerHTML = `<span>${escape(item.l2)}</span><span class="topic-count">${value.done}/${value.total}</span>`; });
+      const count = $("#count"); if (count) count.className = "ux-count", count.innerHTML = `<b>完成 ${done} · 待确认 ${review}</b><span>填写中 ${draft} · 未填 ${window.CHENGJIAN_ITEMS.length - done - review - draft}</span>`;
+    } catch (_) { tree.dataset.loading = ""; }
+  }
+  function enhance() { if (!$(".workspace")) return; addResizers(); compactReportCard(); addTemplatePanel(); renderTreeState(); }
+  const refreshTree = () => { const tree = $("#tree"); if (tree) tree.dataset.loading = ""; setTimeout(renderTreeState, 180); };
+  document.addEventListener("change", event => { if (event.target.matches("#reportSelect, #drawerReportSelect")) refreshTree(); });
+  document.addEventListener("click", event => { if (event.target.closest("#saveButton, #completeButton, #send, [data-adopt], [data-reject]")) refreshTree(); });
+  const observer = new MutationObserver(() => requestAnimationFrame(enhance)); observer.observe(document.body, { childList: true, subtree: true }); window.addEventListener("load", () => setTimeout(enhance, 80));
+})();

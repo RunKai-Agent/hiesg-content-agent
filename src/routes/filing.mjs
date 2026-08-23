@@ -182,11 +182,12 @@ function visualPrompt(item, inputs, instruction, style = "report") {
 
 router.get("/reports", async (req, res) => {
   try {
-    await ensureDefaultReport(req.userId);
+    const archived = String(req.query.archived || "") === "1";
+    if (!archived) await ensureDefaultReport(req.userId);
     const result = await POOL.query(
       `SELECT r.id, r.name, r.company_name, r.report_year, r.report_period, r.template_id, r.template_version, r.status, r.created_at, r.updated_at,
         (SELECT COUNT(*)::INT FROM filing_data f WHERE f.report_id = r.id AND length(trim(f.content)) > 0) AS filled_items
-       FROM reports r WHERE r.user_id = $1 AND r.status <> 'archived' ORDER BY r.updated_at DESC`,
+       FROM reports r WHERE r.user_id = $1 AND r.status ${archived ? "=" : "<>"} 'archived' ORDER BY r.updated_at DESC`,
       [req.userId]
     );
     res.json({ ok: true, data: result.rows });
@@ -228,6 +229,19 @@ router.post("/reports/:reportId/archive", async (req, res) => {
     const report = await ownedReport(req.params.reportId, req.userId);
     await POOL.query("UPDATE reports SET status = 'archived', updated_at = NOW() WHERE id = $1", [report.id]);
     res.json({ ok: true });
+  } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
+});
+
+router.post("/reports/:reportId/restore", async (req, res) => {
+  try {
+    const result = await POOL.query(
+      `UPDATE reports SET status = 'draft', updated_at = NOW()
+       WHERE id = $1 AND user_id = $2 AND status = 'archived'
+       RETURNING id, name, company_name, report_year, report_period, template_id, template_version, status, created_at, updated_at`,
+      [req.params.reportId, req.userId]
+    );
+    if (!result.rows[0]) throw new Error("归档报告不存在或无访问权限");
+    res.json({ ok: true, data: result.rows[0] });
   } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
 });
 

@@ -47,6 +47,7 @@
   function applyTable(rows) {
     const target = $("#tableRows"); if (!target) return;
     if (target.querySelector("tr") && !window.confirm("数据表已有内容。确定要用模板结构覆盖当前行吗？")) return;
+    if (typeof window.chengjianApplyTable === "function") { window.chengjianApplyTable(rows); toast("已套用表格结构，请填写并核实企业数据"); return; }
     target.innerHTML = rows.map((row, index) => `<tr><td><input data-column="metric" value="${escape(row.metric)}"></td><td><input data-column="value" value=""></td><td><input data-column="unit" value="${escape(row.unit)}"></td><td><input data-column="series" value=""></td><td><button class="icon-button" data-remove="${index}" title="删除">×</button></td></tr>`).join("");
     $("#saveButton")?.click(); toast("已套用表格结构，请填写并核实企业数据");
   }
@@ -92,6 +93,21 @@
     workspace.classList.add("ux-v4"); const add = (panel, variable, min, max, invert) => { const bar = document.createElement("div"); bar.className = "resizer"; panel.insertAdjacentElement("afterend", bar); bar.addEventListener("pointerdown", event => { if (window.innerWidth < 1251) return; bar.setPointerCapture(event.pointerId); const startX = event.clientX, startWidth = panel.getBoundingClientRect().width; bar.classList.add("dragging"); const move = moveEvent => { const delta = (moveEvent.clientX - startX) * (invert ? -1 : 1); const width = Math.max(min, Math.min(max, startWidth + delta)); document.documentElement.style.setProperty(variable, `${width}px`); localStorage.setItem(variable, String(width)); }; const up = () => { bar.classList.remove("dragging"); bar.removeEventListener("pointermove", move); }; bar.addEventListener("pointermove", move); bar.addEventListener("pointerup", up, { once: true }); }); };
     [["--cj-side-w", 240, 460], ["--cj-ai-w", 300, 520]].forEach(([variable, min, max]) => { const saved = Number(localStorage.getItem(variable)); if (saved >= min && saved <= max) document.documentElement.style.setProperty(variable, `${saved}px`); else localStorage.removeItem(variable); }); add(side, "--cj-side-w", 240, 460, false); add(copilot, "--cj-ai-w", 300, 520, true); if (main) main.dataset.uxV4 = "1";
   }
+  function stabilizeAssistantPanel() {
+    const workspace = $(".workspace"), copilot = $(".copilot"), title = $(".copilot-title");
+    if (!workspace || !copilot || !title || $("#assistantCollapse")) return;
+    const button = document.createElement("button"); button.className = "assistant-panel-toggle"; button.id = "assistantCollapse"; button.type = "button";
+    const sync = collapsed => { workspace.classList.toggle("assistant-collapsed", collapsed); button.textContent = collapsed ? "展开助手" : "收起"; button.setAttribute("aria-expanded", String(!collapsed)); localStorage.setItem("chengjian-ai-collapsed", collapsed ? "1" : "0"); };
+    sync(localStorage.getItem("chengjian-ai-collapsed") === "1"); button.onclick = () => sync(!workspace.classList.contains("assistant-collapsed")); title.append(button);
+  }
+  function openAssetPreview(image) {
+    if (!image?.src) return;
+    document.querySelector(".asset-preview-mask")?.remove();
+    const mask = document.createElement("div"); mask.className = "asset-preview-mask"; mask.innerHTML = `<section class="asset-preview" role="dialog" aria-modal="true" aria-label="内容预览"><header><b>${escape(image.alt || "内容预览")}</b><div><button class="btn" data-minus>－</button><button class="btn" data-plus>＋</button><button class="btn" data-reset>适配</button><button class="btn" data-close>关闭</button></div></header><div class="asset-preview-stage"><img src="${image.src}" alt="${escape(image.alt || "内容预览")}"></div></section>`;
+    document.body.append(mask); const preview = $("img", mask); let scale = 1; const setScale = () => preview.style.transform = `scale(${scale})`;
+    $("[data-plus]", mask).onclick = () => { scale = Math.min(3, +(scale + .2).toFixed(1)); setScale(); }; $("[data-minus]", mask).onclick = () => { scale = Math.max(.5, +(scale - .2).toFixed(1)); setScale(); }; $("[data-reset]", mask).onclick = () => { scale = 1; setScale(); }; $("[data-close]", mask).onclick = () => mask.remove(); mask.onclick = event => { if (event.target === mask) mask.remove(); };
+    $(".asset-preview-stage", mask).addEventListener("wheel", event => { event.preventDefault(); scale = Math.max(.5, Math.min(3, +(scale + (event.deltaY < 0 ? .15 : -.15)).toFixed(2))); setScale(); }, { passive: false });
+  }
   async function renderTreeState() {
     const reportId = $("#reportSelect")?.value; const tree = $("#tree"); if (!reportId || !tree || tree.dataset.loading === reportId) return; tree.dataset.loading = reportId;
     try {
@@ -107,10 +123,11 @@
     // children here: at browser zoom levels they can force the AI panel into a
     // narrow implicit column.
     workspace.classList.remove("ux-v4"); workspace.querySelectorAll(":scope > .resizer").forEach(node => node.remove());
-    compactReportCard(); addTemplatePanel(); renderTreeState();
+    compactReportCard(); addTemplatePanel(); stabilizeAssistantPanel(); renderTreeState();
   }
   const refreshTree = () => { const tree = $("#tree"); if (tree) tree.dataset.loading = ""; setTimeout(renderTreeState, 180); };
   document.addEventListener("change", event => { if (event.target.matches("#reportSelect, #drawerReportSelect")) refreshTree(); });
   document.addEventListener("click", event => { if (event.target.closest("#saveButton, #completeButton, #send, [data-adopt], [data-reject]")) refreshTree(); });
+  document.addEventListener("click", event => { const image = event.target.closest(".asset-candidate img, .asset-gallery img"); if (image) openAssetPreview(image); });
   const observer = new MutationObserver(() => requestAnimationFrame(enhance)); observer.observe(document.body, { childList: true, subtree: true }); window.addEventListener("load", () => setTimeout(enhance, 80));
 })();

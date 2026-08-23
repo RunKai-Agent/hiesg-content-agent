@@ -81,12 +81,32 @@ const tableValue = (row, aliases, max) => {
   }
   return "";
 };
-const cleanTable = (rows) => Array.isArray(rows) ? rows.slice(0, 80).map(row => ({
+const DEFAULT_TABLE_COLUMNS = [
+  { key: "metric", label: "指标 / 事项" }, { key: "value", label: "数值 / 描述" },
+  { key: "unit", label: "单位" }, { key: "series", label: "系列" },
+];
+const tableRowsOf = value => Array.isArray(value) ? value : (Array.isArray(value?.rows) ? value.rows : []);
+const cleanTableColumns = value => {
+  const columns = Array.isArray(value?.columns) ? value.columns : DEFAULT_TABLE_COLUMNS;
+  const used = new Set();
+  const cleaned = columns.slice(0, 8).map((column, index) => {
+    const base = cleanText(column?.key, 40).replace(/[^a-zA-Z0-9_]/g, "") || `column_${index + 1}`;
+    const key = used.has(base) ? `${base}_${index + 1}` : base; used.add(key);
+    return { key, label: cleanText(column?.label, 80) || `字段 ${index + 1}` };
+  }).filter(column => column.key);
+  return cleaned.length ? cleaned : DEFAULT_TABLE_COLUMNS;
+};
+const cleanTablePayload = value => {
+  const columns = cleanTableColumns(value);
+  const rows = tableRowsOf(value).slice(0, 80).map(row => Object.fromEntries(columns.map(column => [column.key, cleanText(row?.[column.key], 500)]))).filter(row => Object.values(row).some(Boolean));
+  return { columns, rows };
+};
+const cleanTable = (value) => tableRowsOf(value).slice(0, 80).map(row => ({
   metric: tableValue(row, ["metric", "indicator", "name", "指标", "指标名称", "事项", "项目"], 300),
   value: tableValue(row, ["value", "number", "amount", "数值", "指标值", "数量", "数据"], 300),
   unit: tableValue(row, ["unit", "单位", "计量单位"], 100),
   series: tableValue(row, ["series", "group", "category", "系列", "分组", "类别", "期间"], 120),
-})).filter(row => row.metric || row.value || row.unit || row.series) : [];
+})).filter(row => row.metric || row.value || row.unit || row.series);
 
 const sourceMeta = (taskType, sourceType = "ai") => {
   const configured = getProvider(taskType);
@@ -309,7 +329,7 @@ router.get("/reports/:reportId/export", async (req, res) => {
       POOL.query("SELECT item_id, asset_type, data_url FROM report_assets WHERE report_id = $1 AND user_id = $2 AND status = 'adopted' ORDER BY created_at", [report.id, req.userId]),
       POOL.query("SELECT field_label, content FROM report_compilation WHERE report_id = $1 AND user_id = $2 AND length(trim(content)) > 0 ORDER BY id", [report.id, req.userId]),
     ]);
-    const tableByItem = new Map(tables.rows.map(row => [row.item_id, cleanTable(row.table_data)]));
+    const tableByItem = new Map(tables.rows.map(row => [row.item_id, cleanTablePayload(row.table_data)]));
     const assetsByItem = new Map();
     for (const asset of assets.rows) (assetsByItem.get(asset.item_id) || assetsByItem.set(asset.item_id, []).get(asset.item_id)).push(asset);
     const children = [
@@ -327,11 +347,11 @@ router.get("/reports/:reportId/export", async (req, res) => {
       if (row.l1 !== previousL1) { children.push(new Paragraph({ text: row.l1, heading: HeadingLevel.HEADING_1 })); previousL1 = row.l1; previousL2 = ""; }
       if (row.l2 !== previousL2) { children.push(new Paragraph({ text: row.l2, heading: HeadingLevel.HEADING_2 })); previousL2 = row.l2; }
       children.push(new Paragraph({ text: row.item_title, heading: HeadingLevel.HEADING_3 }), ...docxParagraphs(row.content));
-      const rows = tableByItem.get(row.item_id) || [];
-      if (rows.length) {
+      const table = tableByItem.get(row.item_id) || { columns: DEFAULT_TABLE_COLUMNS, rows: [] };
+      if (table.rows.length) {
         const cell = text => new TableCell({ children: [new Paragraph(String(text || ""))] });
-        const header = new TableRow({ children: ["指标 / 事项", "数值 / 描述", "单位"].map(text => new TableCell({ children: [new Paragraph({ children: [new TextRun({ text, bold: true })] })] })) });
-        children.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [header, ...rows.map(value => new TableRow({ children: [cell(value.metric), cell(value.value), cell(value.unit)] }))] }));
+        const header = new TableRow({ children: table.columns.map(column => new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: column.label, bold: true })] })] })) });
+        children.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [header, ...table.rows.map(value => new TableRow({ children: table.columns.map(column => cell(value[column.key])) }))] }));
       }
       for (const asset of assetsByItem.get(row.item_id) || []) { const image = imageRunFromDataUrl(asset.data_url); if (image) children.push(new Paragraph({ children: [image], alignment: AlignmentType.CENTER }), new Paragraph({ text: asset.asset_type === "chart" ? "统计图" : asset.asset_type === "flowchart" ? "流程图" : "章节配图", alignment: AlignmentType.CENTER })); }
     }
@@ -402,7 +422,7 @@ router.put("/reports/:reportId/items/:itemId/context", async (req, res) => {
   try {
     const report = await ownedReport(req.params.reportId, req.userId);
     const inputs = cleanInputs(req.body.inputs);
-    const table = cleanTable(req.body.table);
+    const table = cleanTablePayload(req.body.table);
     await client.query("BEGIN");
     await client.query("DELETE FROM report_inputs WHERE report_id = $1 AND item_id = $2", [report.id, req.params.itemId]);
     for (const row of inputs) {

@@ -90,7 +90,7 @@
     const workspace = $(".workspace"), side = $(".side"), main = $(".main"), copilot = $(".copilot");
     if (!workspace || !window.matchMedia("(min-width: 1251px)").matches || workspace.classList.contains("ux-v4")) return;
     workspace.classList.add("ux-v4"); const add = (panel, variable, min, max, invert) => { const bar = document.createElement("div"); bar.className = "resizer"; panel.insertAdjacentElement("afterend", bar); bar.addEventListener("pointerdown", event => { if (window.innerWidth < 1251) return; bar.setPointerCapture(event.pointerId); const startX = event.clientX, startWidth = panel.getBoundingClientRect().width; bar.classList.add("dragging"); const move = moveEvent => { const delta = (moveEvent.clientX - startX) * (invert ? -1 : 1); const width = Math.max(min, Math.min(max, startWidth + delta)); document.documentElement.style.setProperty(variable, `${width}px`); localStorage.setItem(variable, String(width)); }; const up = () => { bar.classList.remove("dragging"); bar.removeEventListener("pointermove", move); }; bar.addEventListener("pointermove", move); bar.addEventListener("pointerup", up, { once: true }); }); };
-    ["--cj-side-w", "--cj-ai-w"].forEach(variable => { const saved = Number(localStorage.getItem(variable)); if (saved) document.documentElement.style.setProperty(variable, `${saved}px`); }); add(side, "--cj-side-w", 240, 460, false); add(copilot, "--cj-ai-w", 300, 520, true); if (main) main.dataset.uxV4 = "1";
+    [["--cj-side-w", 240, 460], ["--cj-ai-w", 300, 520]].forEach(([variable, min, max]) => { const saved = Number(localStorage.getItem(variable)); if (saved >= min && saved <= max) document.documentElement.style.setProperty(variable, `${saved}px`); else localStorage.removeItem(variable); }); add(side, "--cj-side-w", 240, 460, false); add(copilot, "--cj-ai-w", 300, 520, true); if (main) main.dataset.uxV4 = "1";
   }
   async function renderTreeState() {
     const reportId = $("#reportSelect")?.value; const tree = $("#tree"); if (!reportId || !tree || tree.dataset.loading === reportId) return; tree.dataset.loading = reportId;
@@ -101,7 +101,14 @@
       const count = $("#count"); if (count) count.className = "ux-count", count.innerHTML = `<b>完成 ${done} · 待确认 ${review}</b><span>填写中 ${draft} · 未填 ${window.CHENGJIAN_ITEMS.length - done - review - draft}</span>`;
     } catch (_) { tree.dataset.loading = ""; }
   }
-  function enhance() { if (!$(".workspace")) return; addResizers(); compactReportCard(); addTemplatePanel(); renderTreeState(); }
+  function enhance() {
+    const workspace = $(".workspace"); if (!workspace) return;
+    // The original responsive grid owns panel placement. Do not inject extra grid
+    // children here: at browser zoom levels they can force the AI panel into a
+    // narrow implicit column.
+    workspace.classList.remove("ux-v4"); workspace.querySelectorAll(":scope > .resizer").forEach(node => node.remove());
+    compactReportCard(); addTemplatePanel(); renderTreeState();
+  }
   const refreshTree = () => { const tree = $("#tree"); if (tree) tree.dataset.loading = ""; setTimeout(renderTreeState, 180); };
   document.addEventListener("change", event => { if (event.target.matches("#reportSelect, #drawerReportSelect")) refreshTree(); });
   document.addEventListener("click", event => { if (event.target.closest("#saveButton, #completeButton, #send, [data-adopt], [data-reject]")) refreshTree(); });

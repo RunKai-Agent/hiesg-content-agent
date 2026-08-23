@@ -1,6 +1,7 @@
 /* V4: compact, navigable filing workbench. */
 @media (min-width: 1251px) {
-  .workspace.ux-v4 { grid-template-columns: var(--cj-side-w, 276px) 6px minmax(480px, 1fr) 6px var(--cj-ai-w, 350px); }
+  .workspace.ux-v4 { grid-template-columns: minmax(240px, var(--cj-side-w, 276px)) 6px minmax(480px, 1fr) 6px minmax(300px, var(--cj-ai-w, 350px)); }
+  .workspace.ux-v4 .copilot { min-width: 300px; }
   .workspace.ux-v4 .resizer { cursor: col-resize; position: relative; z-index: 2; background: transparent; }
   .workspace.ux-v4 .resizer::after { content: ""; position: absolute; inset: 0 2px; border-radius: 99px; transition: background .15s; }
   .workspace.ux-v4 .resizer:hover::after, .workspace.ux-v4 .resizer.dragging::after { background: rgba(18,107,99,.32); }

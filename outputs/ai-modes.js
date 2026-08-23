@@ -10,7 +10,7 @@
   };
   const toast = text => { const n = document.createElement("div"); n.className = "toast"; n.textContent = text; document.body.append(n); setTimeout(() => n.remove(), 2600); };
   const getItem = () => window.CHENGJIAN_ITEMS?.find(item => String(item.id) === $(".tree-item.active")?.dataset.id);
-  const current = () => ({ reportId: Number($("#reportSelect")?.value), item: getItem() });
+  const current = () => ({ reportId: $("#reportSelect")?.value, item: getItem() });
   const assetCard = asset => `<article class="asset-candidate" data-asset="${asset.id}"><img src="${asset.dataUrl}" alt="候选${asset.assetType === "chart" ? "图表" : "配图"}"><div class="asset-copy"><b>${asset.assetType === "chart" ? "数据图表候选" : "视觉配图候选"}</b><span>等待你确认插入当前报告项</span></div><div class="asset-actions"><button class="btn primary" data-adopt>确认插入</button><button class="btn reject" data-reject>拒绝</button></div></article>`;
   function renderAssets() {
     const { reportId, item } = current(); if (!reportId || !item) return;
@@ -28,7 +28,7 @@
     }).catch(() => {});
   }
   async function reportDocument() {
-    const reportId = Number($("#reportSelect")?.value); const token = localStorage.getItem("chengjian_token") || "";
+    const reportId = $("#reportSelect")?.value; const token = localStorage.getItem("chengjian_token") || "";
     const filing = await fetch(`/api/filing/?reportId=${reportId}`, { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json());
     if (!filing.ok) throw new Error(filing.error || "无法读取报告");
     const blocks = await Promise.all(filing.data.filter(row => row.content?.trim()).map(async row => {
@@ -76,7 +76,7 @@
   function install() {
     const quick = $(".quick"), send = $("#send"); if (!quick || !send || quick.dataset.modes) return;
     quick.dataset.modes = "1"; const originalSend = send.onclick;
-    quick.innerHTML = `<div class="ai-mode-tabs"><button class="ai-mode active" data-mode="text">文本候选稿</button><button class="ai-mode" data-mode="chart">数据图表</button><button class="ai-mode" data-mode="image">视觉配图</button></div><p class="ai-mode-hint">文本依据资料与模板生成；图表只使用数据表数值；配图为无文字的章节视觉插图，均需确认后插入。</p>`;
+    quick.insertAdjacentHTML("afterbegin", `<div class="ai-mode-tabs"><button class="ai-mode active" data-mode="text">文本候选稿</button><button class="ai-mode" data-mode="chart">数据图表</button><button class="ai-mode" data-mode="image">视觉配图</button></div><p class="ai-mode-hint">文本依据资料与模板生成；图表只使用数据表数值；配图为无文字的章节视觉插图，均需确认后插入。</p>`);
     quick.querySelectorAll(".ai-mode").forEach(button => button.onclick = () => setMode(button.dataset.mode, originalSend));
     setMode(mode, originalSend); renderAssets(); wireExport();
   }

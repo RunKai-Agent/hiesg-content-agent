@@ -13,7 +13,8 @@
   const statusOf = row => row.review_status === "approved" ? "done" : row.review_status === "pending_review" ? "review" : row.content?.trim() || row.inputs?.some(input => input.answer?.trim()) || row.table?.some(cell => cell.value?.trim()) ? "draft" : "todo";
 
   function formatGuidance(value) {
-    return escape(value).replace(/【咨询顾问推荐表格模板】/g, '<button class="guidance-link" data-open-template="table">咨询顾问推荐表格模板</button>');
+    const concise = String(value || "").replace(/\s*表格名称\s*\d+\s*\/\s*\d+[\s\S]*$/u, "").trim();
+    return escape(concise).replace(/【咨询顾问推荐表格模板】/g, '<button class="guidance-link" data-open-template="table">咨询顾问推荐表格模板</button>');
   }
   function legacyRows(item) {
     if (item.tableTemplate?.length) return item.tableTemplate;
@@ -61,14 +62,20 @@
     show("table");
   }
   function compactReportCard() {
-    const old = $(".report-card"); if (!old || old.classList.contains("ux-report-card")) return;
+    const old = $(".report-card"); if (!old) return;
+    if (old.classList.contains("ux-report-card")) { updateCompactReportMeta(old); return; }
     const detail = document.createElement("details"); detail.className = "report-card ux-report-card";
     detail.innerHTML = '<summary><span class="ux-report-name"></span><span class="ux-report-meta"></span></summary><div class="ux-report-body"></div>';
     const body = $(".ux-report-body", detail); while (old.firstChild) body.append(old.firstChild); old.replaceWith(detail);
-    const update = () => { const select = $("#reportSelect"); const option = select?.selectedOptions?.[0]; $(".ux-report-name", detail).textContent = option?.textContent || $("#reportName")?.value || "当前报告"; $(".ux-report-meta", detail).textContent = `${$("#reportYear")?.value || ""} · ${$("#reportPeriod")?.value || ""}`; };
-    ["reportName", "reportYear", "reportPeriod", "reportSelect"].forEach(id => $("#" + id)?.addEventListener("change", update)); update();
+    ["reportName", "reportYear", "reportPeriod", "reportSelect"].forEach(id => $("#" + id)?.addEventListener("change", () => updateCompactReportMeta(detail))); updateCompactReportMeta(detail);
     const archive = $("#archiveReport"); if (archive) { archive.title = "归档后将从当前填报列表移出，可在“查看已归档报告”中恢复。"; archive.insertAdjacentHTML("afterend", '<p class="ux-archive-copy">归档会从当前填报列表移出，报告及内容不会删除。</p>'); }
     const recover = document.createElement("button"); recover.className = "btn ux-restore"; recover.type = "button"; recover.textContent = "查看已归档报告"; recover.onclick = openArchiveDialog; body.append(recover);
+  }
+  function updateCompactReportMeta(card) {
+    const select = $("#reportSelect"); const option = select?.selectedOptions?.[0];
+    const name = option?.textContent || $("#reportName")?.value || "当前报告";
+    const year = $("#reportYear")?.value || ""; const period = $("#reportPeriod")?.value || "";
+    $(".ux-report-name", card).textContent = name; $(".ux-report-meta", card).textContent = [year, period].filter(Boolean).join(" · ") || "报告设置";
   }
   async function openArchiveDialog() {
     try {
@@ -80,7 +87,8 @@
     } catch (error) { toast(error.message); }
   }
   function addResizers() {
-    const workspace = $(".workspace"), side = $(".side"), main = $(".main"), copilot = $(".copilot"); if (!workspace || workspace.classList.contains("ux-v4")) return;
+    const workspace = $(".workspace"), side = $(".side"), main = $(".main"), copilot = $(".copilot");
+    if (!workspace || !window.matchMedia("(min-width: 1251px)").matches || workspace.classList.contains("ux-v4")) return;
     workspace.classList.add("ux-v4"); const add = (panel, variable, min, max, invert) => { const bar = document.createElement("div"); bar.className = "resizer"; panel.insertAdjacentElement("afterend", bar); bar.addEventListener("pointerdown", event => { if (window.innerWidth < 1251) return; bar.setPointerCapture(event.pointerId); const startX = event.clientX, startWidth = panel.getBoundingClientRect().width; bar.classList.add("dragging"); const move = moveEvent => { const delta = (moveEvent.clientX - startX) * (invert ? -1 : 1); const width = Math.max(min, Math.min(max, startWidth + delta)); document.documentElement.style.setProperty(variable, `${width}px`); localStorage.setItem(variable, String(width)); }; const up = () => { bar.classList.remove("dragging"); bar.removeEventListener("pointermove", move); }; bar.addEventListener("pointermove", move); bar.addEventListener("pointerup", up, { once: true }); }); };
     ["--cj-side-w", "--cj-ai-w"].forEach(variable => { const saved = Number(localStorage.getItem(variable)); if (saved) document.documentElement.style.setProperty(variable, `${saved}px`); }); add(side, "--cj-side-w", 240, 460, false); add(copilot, "--cj-ai-w", 300, 520, true); if (main) main.dataset.uxV4 = "1";
   }

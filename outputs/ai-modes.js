@@ -77,6 +77,7 @@
   function setMode(next, originalSend) {
     mode = next; document.querySelectorAll(".ai-mode").forEach(button => button.classList.toggle("active", button.dataset.mode === next));
     const prompt = $("#prompt"), send = $("#send"); if (!prompt || !send) return;
+    if (next !== "flow") moveFlowControls(false);
     $("#flowOptions")?.classList.add("hidden");
     $("#textOptions")?.classList.toggle("hidden", next === "table"); $(".quick")?.querySelectorAll("button[data-q]").forEach(button => button.classList.toggle("context-hidden", next !== "text"));
     if (next === "text") { $("#textMode").disabled = false; const textMode = $("#textMode")?.value || "quick"; prompt.placeholder = ""; send.textContent = textMode === "quick" ? "生成候选稿" : "生成候选稿"; send.onclick = timedTextSend(originalSend); }
@@ -85,8 +86,13 @@
   }
   function syncFlowAction() {
     const prompt = $("#prompt"), send = $("#send"); if (!prompt || !send) return;
-    $("#flowOptions")?.classList.remove("hidden"); $("#textMode").disabled = false;
+    moveFlowControls(true); $("#flowOptions")?.classList.remove("hidden"); $("#textMode").disabled = false;
     prompt.placeholder = ""; send.textContent = "生成流程图"; send.onclick = () => generate("flowchart");
+  }
+  function moveFlowControls(flow) {
+    const tabs = $(".ai-mode-tabs"), options = $("#textOptions"), flowOptions = $("#flowOptions"); if (!tabs || !options || !flowOptions) return;
+    if (flow && options.parentElement !== flowOptions) flowOptions.prepend(options);
+    if (!flow && options.parentElement !== tabs.parentElement) tabs.insertAdjacentElement("afterend", options);
   }
   async function openCompilation() {
     const reportId = $("#reportSelect")?.value; if (!reportId) return toast("请先选择报告");

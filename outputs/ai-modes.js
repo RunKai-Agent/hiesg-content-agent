@@ -94,6 +94,17 @@
     if (flow && options.parentElement !== flowOptions) flowOptions.prepend(options);
     if (!flow && options.parentElement !== tabs.parentElement) tabs.insertAdjacentElement("afterend", options);
   }
+  function decorateChoice(selectId) {
+    const select = $(`#${selectId}`); if (!select || select.dataset.decorated) return;
+    select.dataset.decorated = "1"; select.classList.add("native-choice-source");
+    const control = document.createElement("div"); control.className = "choice-control";
+    const label = () => select.selectedOptions?.[0]?.textContent || "请选择";
+    control.innerHTML = `<button type="button" class="choice-trigger" aria-haspopup="listbox"><span>${escape(label())}</span><i>⌄</i></button><div class="choice-menu" role="listbox">${[...select.options].map(option => `<button type="button" role="option" data-value="${escape(option.value)}">${escape(option.textContent)}</button>`).join("")}</div>`;
+    const trigger = $(".choice-trigger", control), menu = $(".choice-menu", control), sync = () => { $("span", trigger).textContent = label(); menu.querySelectorAll("button").forEach(button => button.classList.toggle("selected", button.dataset.value === select.value)); };
+    trigger.onclick = event => { event.stopPropagation(); document.querySelectorAll(".choice-control.open").forEach(node => { if (node !== control) node.classList.remove("open"); }); control.classList.toggle("open"); };
+    menu.querySelectorAll("button").forEach(button => button.onclick = () => { select.value = button.dataset.value; sync(); control.classList.remove("open"); select.dispatchEvent(new Event("change")); });
+    select.insertAdjacentElement("afterend", control); sync();
+  }
   async function openCompilation() {
     const reportId = $("#reportSelect")?.value; if (!reportId) return toast("请先选择报告");
     try {
@@ -114,9 +125,10 @@
     $("#chartOptions")?.remove(); $("#imageOptions")?.remove(); $("#flowOptions small")?.remove();
     const tabs = quick.querySelector(".ai-mode-tabs"); tabs.innerHTML = '<button class="ai-mode active" data-mode="text">文本</button><button class="ai-mode" data-mode="table">表格</button><button class="ai-mode" data-mode="flow">流程图</button>';
     quick.querySelector(".ai-mode-hint")?.remove();
-    const textOptions = document.createElement("div"); textOptions.className = "visual-options"; textOptions.id = "textOptions"; textOptions.innerHTML = `<label class="mode-only"><select id="textMode" aria-label="生成模式"><option value="quick">快速生成</option><option value="deep">深度思考</option></select></label>`; tabs.insertAdjacentElement("afterend", textOptions);
+    const textOptions = document.createElement("div"); textOptions.className = "visual-options"; textOptions.id = "textOptions"; textOptions.innerHTML = `<div class="mode-segment" role="group" aria-label="生成模式"><button type="button" class="active" data-text-mode="quick">快速生成</button><button type="button" data-text-mode="deep">深度思考</button></div><input id="textMode" type="hidden" value="quick">`; tabs.insertAdjacentElement("afterend", textOptions);
     quick.querySelectorAll("button[data-q]").forEach(button => button.remove());
-    $("#textMode").onchange = () => { if (mode === "flow") syncFlowAction(); else setMode("text", originalSend); };
+    quick.querySelectorAll("[data-text-mode]").forEach(button => button.onclick = () => { $("#textMode").value = button.dataset.textMode; quick.querySelectorAll("[data-text-mode]").forEach(node => node.classList.toggle("active", node === button)); if (mode === "flow") syncFlowAction(); else setMode("text", originalSend); });
+    decorateChoice("flowLayout"); decorateChoice("flowTheme");
     quick.querySelectorAll(".ai-mode").forEach(button => button.onclick = () => setMode(button.dataset.mode, originalSend));
     setMode(mode, originalSend); renderAssets(); wireExport();
   }

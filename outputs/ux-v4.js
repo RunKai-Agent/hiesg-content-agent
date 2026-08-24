@@ -129,6 +129,13 @@
     const intro = chat.querySelector(".message.ai");
     if (intro?.textContent.includes("请先填写左侧的“本项资料”")) chat.replaceChildren();
   }
+  function simplifyAssistantHeader() {
+    const title = $(".copilot-title"); if (!title || title.dataset.simple) return;
+    title.dataset.simple = "1";
+    title.querySelector("div > span")?.remove();
+    title.querySelector(".state")?.remove();
+    $(".assistant-note")?.remove();
+  }
   function openAssetPreview(image) {
     if (!image?.src) return;
     document.querySelector(".asset-preview-mask")?.remove();
@@ -152,7 +159,7 @@
     // children here: at browser zoom levels they can force the AI panel into a
     // narrow implicit column.
     workspace.classList.remove("ux-v4"); workspace.querySelectorAll(":scope > .resizer").forEach(node => node.remove());
-    compactReportCard(); collapseContextCard(); addTemplatePanel(); stabilizeAssistantPanel(); removeDuplicateAssistantIntro(); compactChat(); renderTreeState();
+    compactReportCard(); collapseContextCard(); addTemplatePanel(); simplifyAssistantHeader(); stabilizeAssistantPanel(); removeDuplicateAssistantIntro(); compactChat(); renderTreeState();
   }
   const refreshTree = () => { const tree = $("#tree"); if (tree) tree.dataset.loading = ""; setTimeout(renderTreeState, 180); };
   document.addEventListener("change", event => { if (event.target.matches("#reportSelect, #drawerReportSelect")) refreshTree(); });

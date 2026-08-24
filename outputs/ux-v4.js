@@ -22,6 +22,7 @@
   function legacyRows(item) {
     if (item.tableTemplate?.length) return item.tableTemplate;
     const templateText = item.templates?.find(template => template.source === "咨询顾问推荐表格模板")?.text || "";
+    if (!templateText || /(?:暂无|无预设).*表格/.test(templateText)) return [];
     const source = /表格名称\s*\d+\s*\/\s*\d+/.test(item.guidance || "") ? item.guidance : templateText;
     const normalized = source.replace(/表格名称\s*\d+\s*\/\s*\d+/g, "").replace(/定量披露项\s*单位\s*年份/g, "").trim();
     const units = "吨二氧化碳当量|兆瓦时|立方米|吨标煤|万元|人次|小时|千克|吨|人|次|项|%";
@@ -31,7 +32,7 @@
       if (metric && !/^(单位|年份|定量)$/.test(metric)) rows.push({ metric, value: "", unit: match[2], series: "" });
     }
     if (rows.length) return rows;
-    const fields = source.replace(/表格名称\s*\d+\s*\/\s*\d+/g, "").split(/[\n　\t]+/).map(value => value.trim()).filter(value => value.length >= 2 && value.length <= 80 && !/^(单位|年份|定量披露项)$/.test(value));
+    const fields = templateText.replace(/表格名称\s*\d+\s*\/\s*\d+/g, "").split(/\s+/).map(value => value.trim()).filter(value => value.length >= 2 && value.length <= 80 && !/^(单位|年份|定量披露项)$/.test(value));
     return fields.slice(0, 40).map(metric => ({ metric, value: "", unit: "", series: "" }));
   }
   function renderTemplate(item, type) {

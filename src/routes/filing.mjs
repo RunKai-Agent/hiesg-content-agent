@@ -456,6 +456,14 @@ router.get("/reports/:reportId/items/:itemId/chat", async (req, res) => {
   } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
 });
 
+router.delete("/reports/:reportId/items/:itemId/chat", async (req, res) => {
+  try {
+    const report = await ownedReport(req.params.reportId, req.userId);
+    await POOL.query("DELETE FROM chat_messages WHERE report_id = $1 AND item_id = $2 AND user_id = $3", [report.id, req.params.itemId, req.userId]);
+    res.json({ ok: true });
+  } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
+});
+
 router.get("/reports/:reportId/items/:itemId/assets", async (req, res) => {
   try {
     const report = await ownedReport(req.params.reportId, req.userId);

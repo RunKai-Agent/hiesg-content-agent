@@ -10,7 +10,10 @@
   };
   const toast = text => { const node = document.createElement("div"); node.className = "toast"; node.textContent = text; document.body.append(node); setTimeout(() => node.remove(), 3200); };
   const activeItem = () => window.CHENGJIAN_ITEMS?.find(item => String(item.id) === $(".tree-item.active")?.dataset.id);
-  const statusOf = row => row.review_status === "approved" ? "done" : row.review_status === "pending_review" ? "review" : row.content?.trim() || row.inputs?.some(input => input.answer?.trim()) || row.table?.some(cell => cell.value?.trim()) ? "draft" : "todo";
+  const statusOf = row => {
+    const rows = Array.isArray(row.table) ? row.table : (Array.isArray(row.table?.rows) ? row.table.rows : []);
+    return row.review_status === "approved" ? "done" : row.review_status === "pending_review" ? "review" : row.content?.trim() || row.inputs?.some(input => input.answer?.trim()) || rows.some(cell => Object.values(cell || {}).some(value => String(value || "").trim())) ? "draft" : "todo";
+  };
 
   function formatGuidance(value) {
     const concise = String(value || "").replace(/\s*表格名称\s*\d+\s*\/\s*\d+[\s\S]*$/u, "").trim();
@@ -27,7 +30,9 @@
       const metric = match[1].replace(/(其中：按[^\s]+分类|披露项)$/g, "").trim();
       if (metric && !/^(单位|年份|定量)$/.test(metric)) rows.push({ metric, value: "", unit: match[2], series: "" });
     }
-    return rows;
+    if (rows.length) return rows;
+    const fields = source.replace(/表格名称\s*\d+\s*\/\s*\d+/g, "").split(/[\n　\t]+/).map(value => value.trim()).filter(value => value.length >= 2 && value.length <= 80 && !/^(单位|年份|定量披露项)$/.test(value));
+    return fields.slice(0, 40).map(metric => ({ metric, value: "", unit: "", series: "" }));
   }
   function renderTemplate(item, type) {
     const box = $("#templateBody"); if (!box || !item) return;
@@ -72,6 +77,16 @@
     const archive = $("#archiveReport"); if (archive) { archive.title = "归档后将从当前填报列表移出，可在“查看已归档报告”中恢复。"; archive.insertAdjacentHTML("afterend", '<p class="ux-archive-copy">归档会从当前填报列表移出，报告及内容不会删除。</p>'); }
     const recover = document.createElement("button"); recover.className = "btn ux-restore"; recover.type = "button"; recover.textContent = "查看已归档报告"; recover.onclick = openArchiveDialog; body.append(recover);
   }
+  function collapseContextCard() {
+    const main = $("#main"); if (!main) return;
+    const card = [...main.querySelectorAll("section.card")].find(node => node.querySelector(".card-head")?.textContent.includes("本项资料"));
+    if (!card || card.dataset.collapsible) return;
+    card.dataset.collapsible = "1";
+    const detail = document.createElement("details"); detail.className = "card context-card"; detail.dataset.collapsible = "1";
+    const body = card.querySelector(".card-body"); const filled = [...card.querySelectorAll(".contextInput")].filter(input => input.value.trim()).length;
+    detail.innerHTML = `<summary>本项资料 <span class="chip">${filled} / 3 已填写</span></summary>`;
+    if (body) detail.append(body); card.replaceWith(detail);
+  }
   function updateCompactReportMeta(card) {
     const select = $("#reportSelect"); const option = select?.selectedOptions?.[0];
     const name = option?.textContent || $("#reportName")?.value || "当前报告";
@@ -98,7 +113,15 @@
     if (!workspace || !copilot || !title || $("#assistantCollapse")) return;
     const button = document.createElement("button"); button.className = "assistant-panel-toggle"; button.id = "assistantCollapse"; button.type = "button";
     const sync = collapsed => { workspace.classList.toggle("assistant-collapsed", collapsed); button.textContent = collapsed ? "展开助手" : "收起"; button.setAttribute("aria-expanded", String(!collapsed)); localStorage.setItem("chengjian-ai-collapsed", collapsed ? "1" : "0"); };
-    sync(localStorage.getItem("chengjian-ai-collapsed") === "1"); button.onclick = () => sync(!workspace.classList.contains("assistant-collapsed")); title.append(button);
+    // Never inherit the old narrow-panel state: it made the assistant look like a
+    // broken vertical strip on return visits. The user can collapse it explicitly.
+    sync(false); button.onclick = () => sync(!workspace.classList.contains("assistant-collapsed")); title.append(button);
+  }
+  function compactChat() {
+    const chat = $("#chat"), copilot = $(".copilot"), item = activeItem(), reportId = $("#reportSelect")?.value; if (!chat || !copilot || !item || !reportId) return;
+    const messages = [...chat.querySelectorAll(".message")]; messages.slice(0, -5).forEach(node => node.hidden = true);
+    if (messages.length > 5 && !$("#chatHistoryToggle")) { const button = document.createElement("button"); button.className = "btn chat-history-toggle"; button.id = "chatHistoryToggle"; button.textContent = `展开较早消息（${messages.length - 5} 条）`; button.onclick = () => { const hidden = messages.filter(node => node.hidden); hidden.forEach(node => node.hidden = false); button.remove(); }; chat.insertAdjacentElement("afterbegin", button); }
+    if (!$("#clearChat")) { const clear = document.createElement("button"); clear.className = "assistant-clear"; clear.id = "clearChat"; clear.type = "button"; clear.textContent = "清空会话"; clear.onclick = async () => { const active = activeItem(), activeReportId = $("#reportSelect")?.value; if (!active || !activeReportId || !window.confirm("仅清空当前披露项的聊天记录，是否继续？")) return; try { await request(`/api/filing/reports/${activeReportId}/items/${encodeURIComponent(active.id)}/chat`, { method: "DELETE" }); $("#chat")?.querySelectorAll(".message,.chat-history-toggle").forEach(node => node.remove()); toast("当前项会话已清空"); } catch (error) { toast(error.message); } }; copilot.querySelector(".copilot-title")?.append(clear); }
   }
   function openAssetPreview(image) {
     if (!image?.src) return;
@@ -123,7 +146,7 @@
     // children here: at browser zoom levels they can force the AI panel into a
     // narrow implicit column.
     workspace.classList.remove("ux-v4"); workspace.querySelectorAll(":scope > .resizer").forEach(node => node.remove());
-    compactReportCard(); addTemplatePanel(); stabilizeAssistantPanel(); renderTreeState();
+    compactReportCard(); collapseContextCard(); addTemplatePanel(); stabilizeAssistantPanel(); compactChat(); renderTreeState();
   }
   const refreshTree = () => { const tree = $("#tree"); if (tree) tree.dataset.loading = ""; setTimeout(renderTreeState, 180); };
   document.addEventListener("change", event => { if (event.target.matches("#reportSelect, #drawerReportSelect")) refreshTree(); });

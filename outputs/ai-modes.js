@@ -79,14 +79,14 @@
     const prompt = $("#prompt"), send = $("#send"); if (!prompt || !send) return;
     $("#flowOptions")?.classList.add("hidden");
     $("#textOptions")?.classList.toggle("hidden", next === "table"); $(".quick")?.querySelectorAll("button[data-q]").forEach(button => button.classList.toggle("context-hidden", next !== "text"));
-    if (next === "text") { $("#textMode").disabled = false; const textMode = $("#textMode")?.value || "quick"; prompt.placeholder = textMode === "quick" ? "可补充本项资料；快速模式不会调用外部模型…" : "补充说明或告诉 AI 如何深度处理…"; send.textContent = textMode === "quick" ? "模板快速生成" : "深度生成候选稿"; send.onclick = timedTextSend(originalSend); }
-    if (next === "table") { prompt.placeholder = "表格按当前披露项的顾问模板套用；你可以再回到左侧数据表编辑列和内容。"; send.textContent = "打开表格模板"; send.onclick = () => { const card = $("#templateCard"), tab = card?.querySelector("[data-template-tab=table]"); if (card && tab) { card.open = true; tab.click(); card.scrollIntoView({ behavior: "smooth", block: "start" }); } else toast("当前项暂无可用的顾问表格模板"); }; }
+    if (next === "text") { $("#textMode").disabled = false; const textMode = $("#textMode")?.value || "quick"; prompt.placeholder = ""; send.textContent = textMode === "quick" ? "生成候选稿" : "生成候选稿"; send.onclick = timedTextSend(originalSend); }
+    if (next === "table") { prompt.placeholder = ""; send.textContent = "打开表格模板"; send.onclick = () => { const card = $("#templateCard"), tab = card?.querySelector("[data-template-tab=table]"); if (card && tab) { card.open = true; tab.click(); card.scrollIntoView({ behavior: "smooth", block: "start" }); } else toast("当前项暂无可用的顾问表格模板"); }; }
     if (next === "flow") syncFlowAction();
   }
   function syncFlowAction() {
     const prompt = $("#prompt"), send = $("#send"); if (!prompt || !send) return;
     $("#flowOptions")?.classList.remove("hidden"); $("#textMode").disabled = false;
-    prompt.placeholder = "补充说明（可选）"; send.textContent = "生成流程图"; send.onclick = () => generate("flowchart");
+    prompt.placeholder = ""; send.textContent = "生成流程图"; send.onclick = () => generate("flowchart");
   }
   async function openCompilation() {
     const reportId = $("#reportSelect")?.value; if (!reportId) return toast("请先选择报告");
@@ -108,8 +108,9 @@
     $("#chartOptions")?.remove(); $("#imageOptions")?.remove(); $("#flowOptions small")?.remove();
     const tabs = quick.querySelector(".ai-mode-tabs"); tabs.innerHTML = '<button class="ai-mode active" data-mode="text">文本</button><button class="ai-mode" data-mode="table">表格</button><button class="ai-mode" data-mode="flow">流程图</button>';
     quick.querySelector(".ai-mode-hint")?.remove();
-    const textOptions = document.createElement("div"); textOptions.className = "visual-options"; textOptions.id = "textOptions"; textOptions.innerHTML = `<label>生成方式<select id="textMode"><option value="quick">快速 · 模板生成</option><option value="deep">深度 · 调用文本模型</option></select></label><small id="textModeHint">快速 / 深度适用于文本和流程图。</small>`; tabs.insertAdjacentElement("afterend", textOptions);
-    $("#textMode").onchange = event => { const deep = event.target.value === "deep"; $("#textModeHint").textContent = deep ? "深度生成会调用已配置的文本模型，结果仍需人工确认。" : "快速模式只依据当前填写资料与固定模板生成，不调用外部 API。"; if (mode === "flow") syncFlowAction(); else setMode("text", originalSend); };
+    const textOptions = document.createElement("div"); textOptions.className = "visual-options"; textOptions.id = "textOptions"; textOptions.innerHTML = `<label class="mode-only"><select id="textMode" aria-label="生成模式"><option value="quick">快速生成</option><option value="deep">深度思考</option></select></label>`; tabs.insertAdjacentElement("afterend", textOptions);
+    quick.querySelectorAll("button[data-q]").forEach(button => button.remove());
+    $("#textMode").onchange = () => { if (mode === "flow") syncFlowAction(); else setMode("text", originalSend); };
     quick.querySelectorAll(".ai-mode").forEach(button => button.onclick = () => setMode(button.dataset.mode, originalSend));
     setMode(mode, originalSend); renderAssets(); wireExport();
   }

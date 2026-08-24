@@ -31,6 +31,16 @@
 @media(max-width:700px){.copilot{right:-100vw;width:100vw;padding:14px 16px}.main{padding:18px 14px}.prompt-actions .chip{display:none}}
 @media(max-width:460px){.quick #flowOptions:not(.hidden){grid-template-columns:1fr}.quick #flowOptions select{height:40px}}
 @media(max-width:900px){.workspace{min-height:unset}.main{min-height:auto}}
+
+/* The generation mode belongs directly above the conversation input.  Keep it
+   visible for text/flow and give the selected choice an unmistakable state. */
+.quick>#textOptions{display:flex;justify-content:flex-end;margin:8px 0 10px;padding:0;border:0;background:transparent;box-shadow:none}
+.quick>#textOptions.hidden{display:none!important}
+.quick>#textOptions .mode-segment{width:188px;min-height:46px;padding:4px;gap:4px;border-color:#bed7cf;border-radius:13px;background:#edf5f2;box-shadow:inset 0 1px 0 rgba(255,255,255,.9)}
+.quick>#textOptions .mode-segment button{min-height:36px;padding:5px 7px;border:1px solid #d0e1db;border-radius:9px;background:#fff;color:#365a53;font-size:13px;font-weight:750}
+.quick>#textOptions .mode-segment button.active{border-color:#126b63;background:#126b63;color:#fff;box-shadow:0 4px 10px rgba(18,107,99,.26);transform:translateY(-1px)}
+.copilot .prompt-actions{grid-template-columns:1fr;grid-template-areas:"status" "submit";gap:12px;padding-top:12px}
+.copilot .prompt-actions>#textOptions{display:none}
 .ai-mode-tabs{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;width:100%}.ai-mode{border:1px solid #d5e5df;border-radius:8px;background:#fff;padding:8px 4px;color:#365750;font-size:12px;cursor:pointer}.ai-mode.active{background:#167567;border-color:#167567;color:#fff;font-weight:700}.ai-mode-hint{margin:9px 2px 0;color:#3f5c56;font-size:12px;line-height:1.55}.asset-candidate{margin:10px 0;border:1px solid #c8e0d9;background:#fbfffd;border-radius:10px;overflow:hidden}.asset-candidate img{width:100%;max-height:210px;object-fit:cover;display:block;background:#edf5f2;cursor:zoom-in}.asset-copy{padding:9px 11px 2px;display:flex;flex-direction:column;font-size:12px;color:#1e645b}.asset-copy span{font-size:12px;color:#3f5c56;margin-top:2px}.asset-actions{padding:9px 11px;display:flex;gap:7px}.asset-gallery{display:flex;gap:12px;flex-wrap:wrap;padding:14px}.asset-gallery figure{margin:0;max-width:240px}.asset-gallery img{display:block;width:100%;border:1px solid #dbe8e3;border-radius:8px;cursor:zoom-in}.asset-gallery figcaption{font-size:12px;color:#3f5c56;margin-top:5px}
 .login{min-height:100vh;display:grid;place-items:center;padding:32px;background:radial-gradient(circle at 18% 12%,#dff3ed 0,transparent 33%),radial-gradient(circle at 82% 88%,#e0edf0 0,transparent 31%),#f6f9f8}
 .login-box{width:min(440px,100%);padding:38px;border:1px solid rgba(211,228,222,.9);border-radius:22px;background:rgba(255,255,255,.94);box-shadow:0 20px 55px rgba(20,70,62,.13)}

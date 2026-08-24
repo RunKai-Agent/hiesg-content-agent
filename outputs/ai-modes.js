@@ -90,8 +90,8 @@
     prompt.placeholder = ""; send.textContent = "生成流程图"; send.onclick = () => generate("flowchart");
   }
   function placeModeControl(visible) {
-    const options = $("#textOptions"), actions = $(".prompt-actions"), send = $("#send"); if (!options || !actions || !send) return;
-    if (options.parentElement !== actions) actions.insertBefore(options, send);
+    const options = $("#textOptions"), prompt = $(".prompt"); if (!options || !prompt) return;
+    if (options.parentElement !== prompt.parentElement) prompt.insertAdjacentElement("beforebegin", options);
     options.classList.toggle("hidden", !visible);
   }
   function decorateChoice(selectId) {
@@ -125,9 +125,9 @@
     $("#chartOptions")?.remove(); $("#imageOptions")?.remove(); $("#flowOptions small")?.remove();
     const tabs = quick.querySelector(".ai-mode-tabs"); tabs.innerHTML = '<button class="ai-mode active" data-mode="text">文本</button><button class="ai-mode" data-mode="table">表格</button><button class="ai-mode" data-mode="flow">流程图</button>';
     quick.querySelector(".ai-mode-hint")?.remove();
-    const textOptions = document.createElement("div"); textOptions.className = "visual-options"; textOptions.id = "textOptions"; textOptions.innerHTML = `<div class="mode-segment" role="group" aria-label="生成模式"><button type="button" class="active" data-text-mode="quick">快速生成</button><button type="button" data-text-mode="deep">深度思考</button></div><input id="textMode" type="hidden" value="quick">`; tabs.insertAdjacentElement("afterend", textOptions);
+    const textOptions = document.createElement("div"); textOptions.className = "visual-options"; textOptions.id = "textOptions"; textOptions.innerHTML = `<div class="mode-segment" role="group" aria-label="生成模式"><button type="button" class="active" aria-pressed="true" data-text-mode="quick">快速生成</button><button type="button" aria-pressed="false" data-text-mode="deep">深度思考</button></div><input id="textMode" type="hidden" value="quick">`; tabs.insertAdjacentElement("afterend", textOptions);
     quick.querySelectorAll("button[data-q]").forEach(button => button.remove());
-    quick.querySelectorAll("[data-text-mode]").forEach(button => button.onclick = () => { $("#textMode").value = button.dataset.textMode; quick.querySelectorAll("[data-text-mode]").forEach(node => node.classList.toggle("active", node === button)); if (mode === "flow") syncFlowAction(); else setMode("text", originalSend); });
+    quick.querySelectorAll("[data-text-mode]").forEach(button => button.onclick = () => { $("#textMode").value = button.dataset.textMode; quick.querySelectorAll("[data-text-mode]").forEach(node => { const active = node === button; node.classList.toggle("active", active); node.setAttribute("aria-pressed", String(active)); }); if (mode === "flow") syncFlowAction(); else setMode("text", originalSend); });
     decorateChoice("flowLayout"); decorateChoice("flowTheme");
     quick.querySelectorAll(".ai-mode").forEach(button => button.onclick = () => setMode(button.dataset.mode, originalSend));
     setMode(mode, originalSend); renderAssets(); wireExport();

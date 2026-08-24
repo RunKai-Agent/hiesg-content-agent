@@ -38,3 +38,4 @@
 .quick>#textOptions .mode-segment button.active{border-color:#126b63;background:#126b63;color:#fff;box-shadow:0 4px 10px rgba(18,107,99,.26);transform:translateY(-1px)}
 .copilot .prompt-actions{grid-template-columns:1fr;grid-template-areas:"status" "submit";gap:12px;padding-top:12px}
 .copilot .prompt-actions>#textOptions{display:none}
+.copilot .prompt-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;grid-template-areas:none}.copilot .prompt-actions>.chip{margin:0}.copilot .prompt-actions>#send{margin-left:auto;justify-self:auto;min-height:44px;padding:9px 18px;border-radius:11px;font-size:15px}

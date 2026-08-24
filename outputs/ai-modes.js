@@ -1,5 +1,5 @@
 (() => {
-  let mode = "text";
+  let mode = "text", generationMode = localStorage.getItem("chengjian_generation_mode") === "deep" ? "deep" : "quick";
   const $ = (s, r = document) => r.querySelector(s);
   const request = async (url, method = "GET", body) => {
     const token = localStorage.getItem("chengjian_token") || "";
@@ -14,6 +14,15 @@
   const getItem = () => window.CHENGJIAN_ITEMS?.find(item => String(item.id) === $(".tree-item.active")?.dataset.id);
   const current = () => ({ reportId: $("#reportSelect")?.value, item: getItem() });
   const assetLabel = type => ({ chart: "统计图", flowchart: "流程图", visual: "图片" })[type] || "候选内容";
+  function paintGenerationMode() {
+    const options = $("#textOptions"); if (!options) return;
+    const chosen = $("#textMode")?.value || generationMode;
+    options.querySelectorAll("[data-text-mode]").forEach(button => {
+      const active = button.dataset.textMode === chosen;
+      button.classList.toggle("active", active); button.setAttribute("aria-pressed", String(active));
+      button.style.cssText = `display:block;width:100%;min-height:40px;margin:0;padding:6px 10px;border:1px solid ${active ? "#126b63" : "#cfdfda"};border-radius:10px;background:${active ? "#126b63" : "#fff"};color:${active ? "#fff" : "#355a53"};font:750 14px/1.2 \"PingFang SC\",\"Microsoft YaHei\",sans-serif;box-shadow:${active ? "0 4px 10px rgba(18,107,99,.24)" : "none"};cursor:pointer`;
+    });
+  }
   const assetCard = asset => `<article class="asset-candidate" data-asset="${asset.id}"><div class="asset-thumb"><img src="${asset.dataUrl}" alt="候选${assetLabel(asset.assetType)}" title="点击放大预览"><span>点击放大</span></div><div class="asset-copy"><b>${assetLabel(asset.assetType)}候选</b><span class="source-badge">${asset.sourceType === "system" ? "系统生成" : "AI 生成"}${asset.model ? ` · ${escape(asset.model)}` : ""}</span><span>等待你确认插入当前报告项</span></div><div class="asset-actions"><button class="btn primary" data-adopt>确认插入</button><button class="btn reject" data-reject>拒绝</button></div></article>`;
   function renderAssets() {
     const { reportId, item } = current(); if (!reportId || !item) return;
@@ -80,6 +89,7 @@
     placeModeControl(next !== "table");
     $("#flowOptions")?.classList.add("hidden");
     $("#textOptions")?.classList.toggle("hidden", next === "table"); $(".quick")?.querySelectorAll("button[data-q]").forEach(button => button.classList.toggle("context-hidden", next !== "text"));
+    paintGenerationMode();
     if (next === "text") { $("#textMode").disabled = false; const textMode = $("#textMode")?.value || "quick"; prompt.placeholder = ""; send.textContent = textMode === "quick" ? "生成候选稿" : "生成候选稿"; send.onclick = timedTextSend(originalSend); }
     if (next === "table") { prompt.placeholder = ""; send.textContent = "打开表格模板"; send.onclick = () => { const card = $("#templateCard"), tab = card?.querySelector("[data-template-tab=table]"); if (card && tab) { card.open = true; tab.click(); card.scrollIntoView({ behavior: "smooth", block: "start" }); } else toast("当前项暂无可用的顾问表格模板"); }; }
     if (next === "flow") syncFlowAction();
@@ -125,11 +135,11 @@
     $("#chartOptions")?.remove(); $("#imageOptions")?.remove(); $("#flowOptions small")?.remove();
     const tabs = quick.querySelector(".ai-mode-tabs"); tabs.innerHTML = '<button class="ai-mode active" data-mode="text">文本</button><button class="ai-mode" data-mode="table">表格</button><button class="ai-mode" data-mode="flow">流程图</button>';
     quick.querySelector(".ai-mode-hint")?.remove();
-    const textOptions = document.createElement("div"); textOptions.className = "generation-mode-control"; textOptions.id = "textOptions"; textOptions.style.cssText = "display:block;width:100%;margin:10px 0;padding:0"; textOptions.innerHTML = `<div class="mode-segment" role="group" aria-label="生成模式"><button type="button" class="active" aria-pressed="true" data-text-mode="quick">快速生成</button><button type="button" aria-pressed="false" data-text-mode="deep">深度思考</button></div><input id="textMode" type="hidden" value="quick">`; tabs.insertAdjacentElement("afterend", textOptions);
-    const paintTextMode = () => { const segment = $(".mode-segment", textOptions); segment.style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;min-height:52px;gap:5px;padding:5px;border:1px solid #c7ddd6;border-radius:14px;background:#eef6f3"; textOptions.querySelectorAll("[data-text-mode]").forEach(button => { const active = button.classList.contains("active"); button.style.cssText = `display:block;width:100%;min-height:40px;margin:0;padding:6px 10px;border:1px solid ${active ? "#126b63" : "#cfdfda"};border-radius:10px;background:${active ? "#126b63" : "#fff"};color:${active ? "#fff" : "#355a53"};font:750 14px/1.2 \"PingFang SC\",\"Microsoft YaHei\",sans-serif;box-shadow:${active ? "0 4px 10px rgba(18,107,99,.24)" : "none"};cursor:pointer`; }); };
+    const textOptions = document.createElement("div"); textOptions.className = "generation-mode-control"; textOptions.id = "textOptions"; textOptions.style.cssText = "display:block;width:100%;margin:10px 0;padding:0"; textOptions.innerHTML = `<div class="mode-segment" role="group" aria-label="生成模式"><button type="button" aria-pressed="false" data-text-mode="quick">快速生成</button><button type="button" aria-pressed="false" data-text-mode="deep">深度思考</button></div><input id="textMode" type="hidden" value="${generationMode}">`; tabs.insertAdjacentElement("afterend", textOptions);
+    $(".mode-segment", textOptions).style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;min-height:52px;gap:5px;padding:5px;border:1px solid #c7ddd6;border-radius:14px;background:#eef6f3";
     quick.querySelectorAll("button[data-q]").forEach(button => button.remove());
-    quick.querySelectorAll("[data-text-mode]").forEach(button => button.onclick = () => { $("#textMode").value = button.dataset.textMode; quick.querySelectorAll("[data-text-mode]").forEach(node => { const active = node === button; node.classList.toggle("active", active); node.setAttribute("aria-pressed", String(active)); }); paintTextMode(); if (mode === "flow") syncFlowAction(); else setMode("text", originalSend); });
-    paintTextMode();
+    quick.querySelectorAll("[data-text-mode]").forEach(button => button.onclick = event => { event.preventDefault(); event.stopPropagation(); generationMode = button.dataset.textMode; localStorage.setItem("chengjian_generation_mode", generationMode); $("#textMode").value = generationMode; paintGenerationMode(); if (mode === "flow") syncFlowAction(); else setMode("text", originalSend); });
+    paintGenerationMode();
     decorateChoice("flowLayout"); decorateChoice("flowTheme");
     quick.querySelectorAll(".ai-mode").forEach(button => button.onclick = () => setMode(button.dataset.mode, originalSend));
     setMode(mode, originalSend); renderAssets(); wireExport();

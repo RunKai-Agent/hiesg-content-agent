@@ -77,7 +77,7 @@
   function setMode(next, originalSend) {
     mode = next; document.querySelectorAll(".ai-mode").forEach(button => button.classList.toggle("active", button.dataset.mode === next));
     const prompt = $("#prompt"), send = $("#send"); if (!prompt || !send) return;
-    if (next !== "flow") moveFlowControls(false);
+    placeModeControl(next !== "table");
     $("#flowOptions")?.classList.add("hidden");
     $("#textOptions")?.classList.toggle("hidden", next === "table"); $(".quick")?.querySelectorAll("button[data-q]").forEach(button => button.classList.toggle("context-hidden", next !== "text"));
     if (next === "text") { $("#textMode").disabled = false; const textMode = $("#textMode")?.value || "quick"; prompt.placeholder = ""; send.textContent = textMode === "quick" ? "生成候选稿" : "生成候选稿"; send.onclick = timedTextSend(originalSend); }
@@ -86,13 +86,13 @@
   }
   function syncFlowAction() {
     const prompt = $("#prompt"), send = $("#send"); if (!prompt || !send) return;
-    moveFlowControls(true); $("#flowOptions")?.classList.remove("hidden"); $("#textMode").disabled = false;
+    placeModeControl(true); $("#flowOptions")?.classList.remove("hidden"); $("#textMode").disabled = false;
     prompt.placeholder = ""; send.textContent = "生成流程图"; send.onclick = () => generate("flowchart");
   }
-  function moveFlowControls(flow) {
-    const tabs = $(".ai-mode-tabs"), options = $("#textOptions"), flowOptions = $("#flowOptions"); if (!tabs || !options || !flowOptions) return;
-    if (flow && options.parentElement !== flowOptions) flowOptions.prepend(options);
-    if (!flow && options.parentElement !== tabs.parentElement) tabs.insertAdjacentElement("afterend", options);
+  function placeModeControl(visible) {
+    const options = $("#textOptions"), actions = $(".prompt-actions"), send = $("#send"); if (!options || !actions || !send) return;
+    if (options.parentElement !== actions) actions.insertBefore(options, send);
+    options.classList.toggle("hidden", !visible);
   }
   function decorateChoice(selectId) {
     const select = $(`#${selectId}`); if (!select || select.dataset.decorated) return;

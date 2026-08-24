@@ -125,9 +125,10 @@
     if (!$("#clearChat")) { const clear = document.createElement("button"); clear.className = "assistant-clear"; clear.id = "clearChat"; clear.type = "button"; clear.textContent = "清空会话"; clear.onclick = async () => { const active = activeItem(), activeReportId = $("#reportSelect")?.value; if (!active || !activeReportId || !window.confirm("仅清空当前披露项的聊天记录，是否继续？")) return; try { await request(`/api/filing/reports/${activeReportId}/items/${encodeURIComponent(active.id)}/chat`, { method: "DELETE" }); $("#chat")?.querySelectorAll(".message,.chat-history-toggle").forEach(node => node.remove()); toast("当前项会话已清空"); } catch (error) { toast(error.message); } }; copilot.querySelector(".copilot-title")?.append(clear); }
   }
   function removeDuplicateAssistantIntro() {
-    const chat = $("#chat"); if (!chat || chat.querySelectorAll(".message").length !== 1) return;
-    const intro = chat.querySelector(".message.ai");
-    if (intro?.textContent.includes("请先填写左侧的“本项资料”")) chat.replaceChildren();
+    const chat = $("#chat"); if (!chat) return;
+    chat.querySelectorAll(".message.ai").forEach(node => {
+      if (/请先填写左侧的“本项资料”|已按模板快速生成候选稿|已通过深度生成创建候选草稿/.test(node.textContent)) node.remove();
+    });
   }
   function simplifyAssistantHeader() {
     const title = $(".copilot-title"); if (!title || title.dataset.simple) return;

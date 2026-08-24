@@ -630,7 +630,6 @@ router.post("/generate", async (req, res) => {
       "INSERT INTO draft_versions (id, report_id, item_id, user_id, content, instruction, source_type, provider_id, model, status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'pending_review')",
       [id, report.id, item.itemId, req.userId, result.text, userInstruction, meta.sourceType, meta.providerId, meta.model]
     );
-    await POOL.query("INSERT INTO chat_messages (report_id, item_id, user_id, role, content) VALUES ($1,$2,$3,'assistant',$4)", [report.id, item.itemId, req.userId, generationMode === "quick" ? "已按模板快速生成候选稿；其中待补充项需要你核实后再确认写入。" : "已通过深度生成创建候选草稿，请确认写入或拒绝后补充信息。"]);
     res.json({ ok: true, draft: { id, reportId: report.id, itemId: item.itemId, content: result.text, status: "pending_review", mode: generationMode, ...meta }, usage: result.usage });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });

@@ -124,6 +124,11 @@
     if (messages.length > 5 && !$("#chatHistoryToggle")) { const button = document.createElement("button"); button.className = "btn chat-history-toggle"; button.id = "chatHistoryToggle"; button.textContent = `展开较早消息（${messages.length - 5} 条）`; button.onclick = () => { const hidden = messages.filter(node => node.hidden); hidden.forEach(node => node.hidden = false); button.remove(); }; chat.insertAdjacentElement("afterbegin", button); }
     if (!$("#clearChat")) { const clear = document.createElement("button"); clear.className = "assistant-clear"; clear.id = "clearChat"; clear.type = "button"; clear.textContent = "清空会话"; clear.onclick = async () => { const active = activeItem(), activeReportId = $("#reportSelect")?.value; if (!active || !activeReportId || !window.confirm("仅清空当前披露项的聊天记录，是否继续？")) return; try { await request(`/api/filing/reports/${activeReportId}/items/${encodeURIComponent(active.id)}/chat`, { method: "DELETE" }); $("#chat")?.querySelectorAll(".message,.chat-history-toggle").forEach(node => node.remove()); toast("当前项会话已清空"); } catch (error) { toast(error.message); } }; copilot.querySelector(".copilot-title")?.append(clear); }
   }
+  function removeDuplicateAssistantIntro() {
+    const chat = $("#chat"); if (!chat || chat.querySelectorAll(".message").length !== 1) return;
+    const intro = chat.querySelector(".message.ai");
+    if (intro?.textContent.includes("请先填写左侧的“本项资料”")) chat.replaceChildren();
+  }
   function openAssetPreview(image) {
     if (!image?.src) return;
     document.querySelector(".asset-preview-mask")?.remove();
@@ -147,7 +152,7 @@
     // children here: at browser zoom levels they can force the AI panel into a
     // narrow implicit column.
     workspace.classList.remove("ux-v4"); workspace.querySelectorAll(":scope > .resizer").forEach(node => node.remove());
-    compactReportCard(); collapseContextCard(); addTemplatePanel(); stabilizeAssistantPanel(); compactChat(); renderTreeState();
+    compactReportCard(); collapseContextCard(); addTemplatePanel(); stabilizeAssistantPanel(); removeDuplicateAssistantIntro(); compactChat(); renderTreeState();
   }
   const refreshTree = () => { const tree = $("#tree"); if (tree) tree.dataset.loading = ""; setTimeout(renderTreeState, 180); };
   document.addEventListener("change", event => { if (event.target.matches("#reportSelect, #drawerReportSelect")) refreshTree(); });

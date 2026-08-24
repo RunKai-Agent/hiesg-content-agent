@@ -102,7 +102,7 @@
   function placeModeControl(visible) {
     const options = $("#textOptions"), prompt = $(".prompt"); if (!options || !prompt) return;
     if (options.parentElement !== prompt.parentElement) prompt.insertAdjacentElement("beforebegin", options);
-    options.classList.toggle("hidden", !visible);
+    options.classList.toggle("hidden", !visible); options.style.display = visible ? "block" : "none";
   }
   function decorateChoice(selectId) {
     const select = $(`#${selectId}`); if (!select || select.dataset.decorated) return;

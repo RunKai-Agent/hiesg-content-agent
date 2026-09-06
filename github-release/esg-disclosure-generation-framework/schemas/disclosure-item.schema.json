@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/esg/disclosure-item.schema.json",
+  "type": "object",
+  "required": ["item_id", "title", "requirement", "topic"],
+  "properties": {
+    "item_id": {"type": "string"},
+    "title": {"type": "string"},
+    "requirement": {"type": "string"},
+    "topic": {"type": "string"},
+    "table_required": {"type": "boolean"},
+    "standard_refs": {"type": "array", "items": {"type": "string"}},
+    "validation_rules": {"type": "array", "items": {"type": "string"}}
+  },
+  "additionalProperties": true
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/esg/generated-sample.schema.json",
+  "type": "object",
+  "required": ["sample_id", "item_id", "body", "tables", "basis", "review_status"],
+  "properties": {
+    "sample_id": {"type": "string"},
+    "item_id": {"type": "string"},
+    "style": {"type": "string", "enum": ["concise", "strategic", "practice"]},
+    "body": {"type": "string", "minLength": 1},
+    "tables": {"type": "array", "items": {"type": "object"}},
+    "basis": {"type": "array", "items": {"type": "object"}},
+    "validation": {"type": "object"},
+    "review_status": {"type": "string", "enum": ["pending_review", "approved", "rejected", "not_applicable"]}
+  },
+  "additionalProperties": true
+}

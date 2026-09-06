@@ -1,0 +1,22 @@
+{
+  "company": {"name": "示例企业", "industry": "专业服务", "listing_place": null},
+  "period": "2025",
+  "item": {
+    "item_id": "E-001",
+    "title": "办公场所能源消耗",
+    "requirement": "披露能源消耗量、统计范围、单位和变化情况",
+    "table_required": true
+  },
+  "facts": [
+    {
+      "metric": "外购电力",
+      "value": 1200,
+      "unit": "MWh",
+      "period": "2025",
+      "scope": "总部办公场所",
+      "confirmed": true,
+      "source": {"file": "synthetic-utility-record.pdf", "page": 4}
+    }
+  ],
+  "style": "concise"
+}

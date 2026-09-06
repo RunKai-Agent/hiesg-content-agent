@@ -1,0 +1,15 @@
+{
+  "sample_id": "sample-demo-001",
+  "item_id": "E-001",
+  "body": "　报告期内，示例企业纳入统计的总部办公场所用电量为 1,200 MWh。统计范围覆盖总部办公楼，不包括客户现场和外包服务场所；数据依据电费结算单及物业抄表记录汇总。",
+  "tables": [
+    {
+      "title": "办公场所能源消耗",
+      "columns": ["指标", "数值", "单位", "期间", "范围"],
+      "rows": [["外购电力", 1200, "MWh", "2025", "总部办公场所"]]
+    }
+  ],
+  "basis": [{"name": "示例标准", "section": "第X条", "page": 10}],
+  "validation": {"status": "passed", "warnings": []},
+  "review_status": "pending_review"
+}

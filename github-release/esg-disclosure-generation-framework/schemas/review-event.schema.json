@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/esg/review-event.schema.json",
+  "type": "object",
+  "required": ["event_id", "sample_id", "status", "reviewed_at"],
+  "properties": {
+    "event_id": {"type": "string"},
+    "sample_id": {"type": "string"},
+    "status": {"type": "string", "enum": ["approved", "rejected", "not_applicable", "withdrawn"]},
+    "reason": {"type": "string"},
+    "reviewer_role": {"type": "string"},
+    "reviewed_at": {"type": "string", "format": "date-time"},
+    "snapshot_hash": {"type": "string"}
+  },
+  "additionalProperties": false
+}

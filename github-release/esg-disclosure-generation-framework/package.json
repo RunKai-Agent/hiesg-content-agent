@@ -1,0 +1,11 @@
+{
+  "name": "esg-disclosure-generation-framework",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Standard-aware, fact-first ESG disclosure generation framework.",
+  "type": "module",
+  "scripts": {
+    "check": "node --test test/*.test.mjs"
+  },
+  "engines": {"node": ">=18"}
+}

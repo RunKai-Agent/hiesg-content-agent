@@ -1,0 +1,624 @@
+.cji-review-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 135;
+  display: none;
+  place-items: center;
+  padding: 20px;
+  background: rgba(23, 51, 47, .42);
+}
+
+.cji-review-mask.open {
+  display: grid;
+}
+
+.cji-review-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(1040px, 100%);
+  max-height: min(900px, 94vh);
+  overflow: hidden;
+  color: #17332f;
+  background: #fff;
+  border: 1px solid #dfeae6;
+  border-radius: 14px;
+  box-shadow: 0 16px 44px rgba(23, 51, 47, .16);
+}
+
+.cji-review-header,
+.cji-review-footer {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px;
+  border-bottom: 1px solid #dfeae6;
+}
+
+.cji-review-header h2 {
+  margin: 3px 0 2px;
+  font-size: 24px;
+  line-height: 1.25;
+}
+
+.cji-review-header p {
+  margin: 0;
+  color: #5a706b;
+  font-size: 13px;
+}
+
+.cji-review-eyebrow,
+.cji-review-position {
+  color: #126b63;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .14em;
+}
+
+.cji-review-close,
+.cji-review-retry,
+.cji-review-secondary {
+  padding: 8px 11px;
+  color: #5a706b;
+  background: #fff;
+  border: 1px solid #dfeae6;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.cji-review-close:hover,
+.cji-review-retry:hover,
+.cji-review-secondary:hover,
+.cji-review-close:focus-visible,
+.cji-review-retry:focus-visible,
+.cji-review-secondary:focus-visible {
+  color: #126b63;
+  border-color: #126b63;
+}
+
+.cji-review-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px 0;
+}
+
+.cji-review-loading-label {
+  color: #5a706b;
+  font-size: 12px;
+}
+
+.cji-review-summary {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(80px, 1fr));
+  width: 100%;
+  gap: 8px;
+}
+
+.cji-review-summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  background: #f7fbf9;
+  border: 1px solid #e5efeb;
+  border-radius: 8px;
+}
+
+.cji-review-summary-item b {
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.cji-review-summary-item span {
+  color: #5a706b;
+  font-size: 10px;
+}
+
+.cji-review-body {
+  min-height: 280px;
+  overflow: auto;
+  padding: 18px 24px 24px;
+  background: #f5f9f7;
+}
+
+.cji-review-item-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.cji-review-item-title h3 {
+  margin: 3px 0 3px;
+  font-size: 21px;
+  line-height: 1.45;
+}
+
+.cji-review-item-title p {
+  margin: 0;
+  color: #5a706b;
+  font-size: 12px;
+}
+
+.cji-review-pill {
+  flex: none;
+  padding: 5px 9px;
+  color: #5a706b;
+  font-size: 11px;
+  background: #edf4f1;
+  border-radius: 999px;
+}
+
+.cji-review-pill.approved {
+  color: #126b63;
+  background: #e3f5ee;
+}
+
+.cji-review-pill.pending_review,
+.cji-review-pill.verified {
+  color: #785a27;
+  background: #fff4df;
+}
+
+.cji-review-pill.draft {
+  color: #9a4539;
+  background: #fff0eb;
+}
+
+.cji-review-pill.not_applicable {
+  color: #5a706b;
+  background: #edf1ef;
+}
+
+.cji-review-content-block,
+.cji-review-sources {
+  margin-bottom: 14px;
+  padding: 15px;
+  background: #fff;
+  border: 1px solid #dfeae6;
+  border-radius: 10px;
+}
+
+.cji-review-content-block h4,
+.cji-review-sources h4 {
+  margin: 0 0 9px;
+  font-size: 13px;
+}
+
+.cji-review-content {
+  max-height: 220px;
+  overflow: auto;
+  margin: 0;
+  padding: 11px 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #294b45;
+  font-size: 13px;
+  line-height: 1.8;
+  background: #f8fbfa;
+  border: 1px solid #eaf0ee;
+  border-radius: 8px;
+}
+
+.cji-review-content.empty {
+  color: #93622d;
+  background: #fff8ec;
+  border-color: #f0dfbd;
+}
+
+.cji-review-sources {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cji-review-sources h4 {
+  grid-column: 1 / -1;
+  margin-bottom: -3px;
+}
+
+.cji-review-source-group {
+  min-width: 0;
+  padding: 10px;
+  background: #f8fbfa;
+  border: 1px solid #eaf0ee;
+  border-radius: 8px;
+}
+
+.cji-review-source-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: #285c53;
+  font-size: 12px;
+}
+
+.cji-review-source-heading span {
+  color: #5a706b;
+  font-size: 10px;
+}
+
+.cji-review-source-empty {
+  margin: 8px 0 0;
+  color: #93622d;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.cji-review-source-list {
+  display: grid;
+  gap: 5px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cji-review-source-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  color: #355a52;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.cji-review-source-list li span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cji-review-source-list li small {
+  flex: none;
+  color: #71847f;
+}
+
+.cji-review-source-list .cji-review-more {
+  display: block;
+  color: #71847f;
+}
+
+.cji-review-standard-card {
+  margin-bottom: 14px;
+  padding: 13px 15px;
+  background: #f5faf8;
+  border: 1px solid #cfe5dc;
+  border-radius: 11px;
+}
+
+.cji-review-standard-card h4 {
+  margin: 0 0 6px;
+  color: #173f38;
+  font-size: 13px;
+}
+
+.cji-review-standard-summary,
+.cji-review-standard-note,
+.cji-review-standard-detail-help {
+  margin: 0 0 7px;
+  color: #52706a;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.cji-review-standard-note,
+.cji-review-standard-detail-help {
+  color: #856b38;
+}
+
+.cji-review-standard-detail {
+  display: grid;
+  gap: 9px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #dcece5;
+}
+
+.cji-review-standard-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, .85fr);
+  gap: 12px;
+  padding: 10px;
+  background: #fff;
+  border: 1px solid #dfeae6;
+  border-radius: 9px;
+}
+
+.cji-review-standard-name {
+  min-width: 0;
+  color: #285c53;
+  font-size: 12px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.cji-review-standard-name small {
+  display: block;
+  margin-top: 5px;
+  color: #71847f;
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.cji-review-standard-controls {
+  display: grid;
+  gap: 7px;
+}
+
+.cji-review-standard-class,
+.cji-review-standard-reason {
+  width: 100%;
+  padding: 8px 9px;
+  color: #17332f;
+  background: #fff;
+  border: 1px solid #c8ded6;
+  border-radius: 7px;
+}
+
+.cji-review-standard-reason {
+  min-height: 52px;
+  resize: vertical;
+}
+
+.cji-review-standard-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.cji-review-reason-panel {
+  margin-bottom: 14px;
+  padding: 13px;
+  background: #fff8ec;
+  border: 1px solid #f0dfbd;
+  border-radius: 10px;
+}
+
+.cji-review-reason-panel[hidden] {
+  display: none;
+}
+
+.cji-review-reason-panel label {
+  display: block;
+  margin-bottom: 7px;
+  color: #785a27;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cji-review-reason-input {
+  display: block;
+  width: 100%;
+  min-height: 74px;
+  padding: 9px 10px;
+  color: #17332f;
+  background: #fff;
+  border: 1px solid #dfc992;
+  border-radius: 7px;
+  resize: vertical;
+}
+
+.cji-review-reason-actions,
+.cji-review-actions,
+.cji-review-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cji-review-reason-actions {
+  justify-content: flex-end;
+  margin-top: 9px;
+}
+
+.cji-review-action,
+.cji-review-next {
+  min-height: 38px;
+  padding: 8px 15px;
+  color: #28514b;
+  background: #fff;
+  border: 1px solid #cbdad5;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.cji-review-action:hover,
+.cji-review-action:focus-visible,
+.cji-review-next:hover,
+.cji-review-next:focus-visible {
+  border-color: #126b63;
+}
+
+.cji-review-action.primary,
+.cji-review-action.approve {
+  color: #fff;
+  background: #126b63;
+  border-color: #126b63;
+}
+
+.cji-review-action.reject {
+  color: #9a4539;
+  border-color: #e8c9c2;
+}
+
+.cji-review-action.na {
+  color: #785a27;
+  border-color: #e8d8af;
+}
+
+.cji-review-action:disabled,
+.cji-review-next:disabled,
+.cji-review-close:disabled,
+.cji-review-retry:disabled {
+  cursor: not-allowed;
+  opacity: .52;
+}
+
+.cji-review-navigation {
+  justify-content: space-between;
+  margin-top: 14px;
+  color: #5a706b;
+  font-size: 11px;
+}
+
+.cji-review-empty,
+.cji-review-loading {
+  display: grid;
+  min-height: 260px;
+  place-items: center;
+  align-content: center;
+  gap: 7px;
+  color: #5a706b;
+  text-align: center;
+}
+
+.cji-review-empty h3 {
+  margin: 0;
+  color: #17332f;
+  font-size: 17px;
+}
+
+.cji-review-empty p {
+  max-width: 500px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.cji-review-footer {
+  align-items: center;
+  padding: 12px 24px;
+  border-top: 1px solid #dfeae6;
+  border-bottom: 0;
+  color: #5a706b;
+  font-size: 11px;
+}
+
+.cji-review-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  z-index: 160;
+  max-width: min(520px, calc(100vw - 28px));
+  padding: 10px 15px;
+  color: #fff;
+  background: #183f39;
+  border-radius: 9px;
+  box-shadow: 0 8px 20px rgba(23, 51, 47, .16);
+  transform: translateX(-50%);
+}
+
+.cji-review-toast.error {
+  background: #9a4539;
+}
+
+@media (max-width: 760px) {
+  .cji-review-sources {
+    grid-template-columns: 1fr;
+  }
+
+  .cji-review-sources h4 {
+    margin-bottom: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .cji-review-mask {
+    padding: 0;
+  }
+
+  .cji-review-dialog {
+    width: 100%;
+    max-height: 100vh;
+    border-radius: 0;
+  }
+
+  .cji-review-header,
+  .cji-review-status,
+  .cji-review-body,
+  .cji-review-footer {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .cji-review-summary {
+    grid-template-columns: repeat(3, minmax(70px, 1fr));
+  }
+
+  .cji-review-item-title h3 {
+    font-size: 18px;
+  }
+}
+
+@media (max-width: 360px) {
+  .cji-review-summary {
+    grid-template-columns: repeat(2, minmax(75px, 1fr));
+  }
+
+  .cji-review-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+/* 训练审批精简版：只保留披露要求、快速填报内容和人工决定。 */
+.cji-review-dialog{width:min(960px,100%);max-height:min(820px,94vh);border-radius:20px;box-shadow:0 24px 70px rgba(16,62,55,.2)}
+.cji-review-header{padding:18px 24px 14px}.cji-review-header h2{font-size:27px}.cji-review-status{padding:10px 24px;background:#fff;border-bottom:1px solid #e4ece9}
+.cji-review-summary{display:flex;gap:22px}.cji-review-summary-item{display:flex;flex-direction:row;align-items:baseline;gap:6px;padding:0;border:0;background:transparent}.cji-review-summary-item b{font-size:17px}.cji-review-summary-item span{font-size:11px}
+.cji-review-body{padding:22px 24px 20px;background:#f7faf9}.cji-review-item-title{margin-bottom:14px}.cji-review-item-title h3{max-width:760px;font-size:23px}
+.cji-review-copy-grid{display:grid;grid-template-columns:minmax(230px,.8fr) minmax(0,1.55fr);gap:14px;margin-bottom:14px}.cji-review-requirement-block,.cji-review-content-block{margin:0;padding:18px;background:#fff;border:1px solid #dfeae6;border-radius:13px}.cji-review-requirement-block h4,.cji-review-content-block h4{margin:0 0 10px;color:#173f38;font-size:14px}.cji-review-requirement,.cji-review-content{max-height:250px;overflow:auto;margin:0;padding:0;white-space:pre-wrap;overflow-wrap:anywhere;color:#34534d;font-size:13px;line-height:1.85;background:transparent;border:0;border-radius:0}.cji-review-content.empty{padding:12px;color:#93622d;background:#fff8ec;border:1px solid #f0dfbd;border-radius:8px}
+.cji-review-source-card{margin:0 0 14px;padding:13px 15px;background:#f1f8f5;border:1px solid #d8eae3;border-radius:11px}.cji-review-source-card h4{margin:0 0 6px;color:#173f38;font-size:13px}.cji-review-source-summary{margin:0;color:#52706a;font-size:12px;line-height:1.6}.cji-review-source-card .cji-review-source-list{margin-top:8px}.cji-review-source-card .cji-review-source-list li{font-size:11px}
+.cji-review-standard-card{padding:13px 15px;background:#f5faf8;border:1px solid #cfe5dc;border-radius:11px}.cji-review-standard-card h4{margin:0 0 6px;color:#173f38;font-size:13px}.cji-review-standard-summary,.cji-review-standard-note,.cji-review-standard-detail-help{margin:0 0 7px;color:#52706a;font-size:12px;line-height:1.6}.cji-review-standard-note,.cji-review-standard-detail-help{color:#856b38}.cji-review-standard-detail{display:grid;gap:9px;margin-top:12px;padding-top:12px;border-top:1px solid #dcece5}.cji-review-standard-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.85fr);gap:12px;padding:10px;background:#fff;border:1px solid #dfeae6;border-radius:9px}.cji-review-standard-name{min-width:0;color:#285c53;font-size:12px;font-weight:700;overflow-wrap:anywhere}.cji-review-standard-name small{display:block;margin-top:5px;color:#71847f;font-size:10px;font-weight:400;line-height:1.5}.cji-review-standard-controls{display:grid;gap:7px}.cji-review-standard-class,.cji-review-standard-reason{width:100%;padding:8px 9px;color:#17332f;background:#fff;border:1px solid #c8ded6;border-radius:7px}.cji-review-standard-reason{min-height:52px;resize:vertical}.cji-review-standard-actions{display:flex;justify-content:flex-end;gap:8px}
+.cji-review-reason-panel{padding:16px;background:#fffaf0;border-radius:13px}.cji-review-reason-presets{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:0 0 10px}.cji-review-reason-presets>span{margin-right:2px;color:#785a27;font-size:11px;font-weight:700}.cji-review-reason-preset{padding:6px 9px;color:#785a27;background:#fff;border:1px solid #ead7aa;border-radius:999px;cursor:pointer}.cji-review-reason-preset:hover,.cji-review-reason-preset:focus-visible{border-color:#b8873e;background:#fff6e3}.cji-review-reason-input{min-height:88px}
+.cji-review-actions{padding-top:2px;display:flex;flex-wrap:wrap;gap:8px}.cji-review-action{min-width:88px;font-weight:700}.cji-review-action.approve{min-width:112px}.cji-review-action.withdraw{color:#815b27;background:#fff8e9;border-color:#e5c98d}.cji-review-action.withdraw:hover,.cji-review-action.withdraw:focus-visible{background:#fff1d5;border-color:#c69749}.cji-review-navigation{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}.cji-review-navigation>span{margin-left:auto}.cji-review-footer{padding:10px 24px}
+@media(max-width:720px){.cji-review-summary{gap:10px;overflow-x:auto}.cji-review-summary-item{flex:none}.cji-review-copy-grid{grid-template-columns:1fr}.cji-review-requirement,.cji-review-content{max-height:200px}.cji-review-item-title h3{font-size:19px}.cji-review-standard-row{grid-template-columns:1fr}.cji-review-standard-actions{justify-content:stretch}.cji-review-standard-actions .cji-review-action{width:100%}}
+
+.cji-review-data-card{margin:0 0 14px;padding:16px;background:#fff;border:1px solid #cfe5dc;border-radius:13px}
+.cji-review-data-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
+.cji-review-data-header h4{margin:0;color:#173f38;font-size:15px}
+.cji-review-data-summary{margin:3px 0 0;color:#6a7d78;font-size:11px}
+.cji-review-data-state{flex:none;padding:5px 9px;border-radius:999px;font-size:11px;font-weight:700}
+.cji-review-data-state.verified{color:#0d665b;background:#e3f5ee}
+.cji-review-data-state.reference{color:#8a5a22;background:#fff1d7}
+.cji-review-data-state.pending{color:#855d20;background:#fff2d9}
+.cji-review-data-state.missing{color:#9a4b3f;background:#fff0ed}
+.cji-review-data-notice{margin:0 0 12px;padding:9px 11px;border-left:3px solid #d3a052;color:#795b29;background:#fff9ed;font-size:12px;line-height:1.6}
+.cji-review-data-notice.verified{border-left-color:#2a9786;color:#2c665d;background:#eff9f5}
+.cji-review-data-notice.reference{border-left-color:#c78a38;color:#815b27;background:#fff8e9}
+.cji-review-data-notice.pending{border-left-color:#d3a052}
+.cji-review-data-notice.missing{border-left-color:#bc725f;color:#8d4a3d;background:#fff5f1}
+.cji-review-data-scroll{overflow:auto;border:1px solid #dce9e4;border-radius:9px}
+.cji-review-data-table{width:100%;min-width:760px;border-collapse:collapse;font-size:12px;line-height:1.5}
+.cji-review-data-table th,.cji-review-data-table td{padding:8px 9px;text-align:left;vertical-align:top;border-bottom:1px solid #edf2ef}
+.cji-review-data-table th{color:#496761;background:#f5faf8;font-size:11px;font-weight:700;white-space:nowrap}
+.cji-review-data-table tr:last-child td{border-bottom:0}
+.cji-review-data-table td:first-child{min-width:190px;color:#244f47;font-weight:650}
+.cji-review-data-table td:nth-child(2){min-width:120px;color:#173f38;font-weight:700}
+.cji-review-data-table td:nth-child(5){font-weight:650}
+.cji-review-data-table td.status-verified{color:#0c695d;background:#f0faf6}
+.cji-review-data-table td.status-reference{color:#8a5a22;background:#fff7e8}
+.cji-review-data-table td.reference-value{color:#8a5a22;background:#fffaf0}
+.cji-review-data-table td.status-pending{color:#8a632a;background:#fffaf0}
+.cji-review-data-table td.status-missing{color:#9a4b3f;background:#fff6f2}
+.cji-review-data-table td[data-status]{white-space:nowrap}
+.cji-review-enterprise-facts{margin-top:14px;padding-top:12px;border-top:1px solid #e4eeea}
+.cji-review-enterprise-facts h5{margin:0 0 3px;color:#285c53;font-size:13px}
+.cji-review-data-help{margin:0 0 8px;color:#6a7d78;font-size:11px}
+.cji-review-peer-reference{margin-top:12px;padding:10px 12px;background:#f8fbfa;border:1px solid #e4efeb;border-radius:9px}
+.cji-review-peer-reference summary{color:#28645a;font-size:12px;font-weight:700;cursor:pointer}
+.cji-review-peer-reference h5{margin:10px 0 6px;color:#285c53;font-size:12px}
+.cji-review-peer-reference p{margin:0;color:#5c746d;font-size:11px;line-height:1.6}
+.cji-review-peer-reference small{display:block;margin-top:8px;color:#71847f;font-size:10px;line-height:1.5;overflow-wrap:anywhere}
+.cji-review-fact-table{min-width:720px}
+.cji-review-peer-reference{margin-top:12px;padding:9px 11px;color:#617873;background:#f7faf9;border:1px solid #e1ebe7;border-radius:8px;font-size:11px}
+.cji-review-peer-reference h5{margin:0 0 5px;color:#477067;font-size:11px;font-weight:700}
+.cji-review-peer-reference p{margin:8px 0 4px;line-height:1.65}
+.cji-review-peer-reference small{color:#859691;line-height:1.5}
+.cji-review-peer-reference{overflow:auto}
+.cji-review-peer-table{margin-top:8px;background:#fff}
+.cji-review-reference-mini{display:flex;gap:8px;align-items:flex-start;margin:-3px 0 14px;padding:7px 10px;border-top:1px solid #e1ebe7;color:#70827d;font-size:11px;line-height:1.55;overflow-wrap:anywhere}
+.cji-review-reference-mini-label{flex:none;color:#477067;font-weight:700}
+.cji-review-enterprise-facts,.cji-review-peer-reference{display:none}

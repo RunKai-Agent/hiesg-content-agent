@@ -1,0 +1,639 @@
+(() => {
+  const $ = (selector, root = document) => (root || document).querySelector(selector);
+  const escape = value => String(value ?? "").replace(/[&<>\"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[char]));
+  const items = () => window.CHENGJIAN_ITEMS || [];
+  const reportId = () => $("#reportSelect")?.value || "";
+  const currentItem = () => {
+    const id = $(".tree-item.active")?.dataset.id;
+    return items().find(item => String(item.id) === String(id)) || items()[0];
+  };
+  const toast = (text, type = "info") => {
+    const node = document.createElement("div"); node.className = `toast ${type}`; node.textContent = text; document.body.append(node);
+    const timer = setTimeout(() => node.remove(), type === "error" ? 6500 : 3200); node.onclick = () => { clearTimeout(timer); node.remove(); };
+  };
+  const request = async (url, options = {}) => {
+    const response = await fetch(url, {
+      ...options,
+      signal: options.signal || quickFillAbortController?.signal,
+      headers: { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(localStorage.getItem("chengjian_token") ? { Authorization: `Bearer ${localStorage.getItem("chengjian_token")}` } : {}), ...(options.headers || {}) },
+    });
+    const data = await response.json().catch(() => ({ ok: false, error: "服务返回无效数据" }));
+    if (response.status === 401) {
+      window.dispatchEvent(new CustomEvent("chengjian-auth-expired"));
+      throw new Error("登录状态已过期，请重新登录");
+    }
+    if (!response.ok || !data.ok) throw new Error(data.error || "请求失败");
+    return data;
+  };
+  const post = (url, body = {}) => request(url, { method: "POST", body: JSON.stringify(body) });
+  let assistantMode = localStorage.getItem("chengjian_assistant_mode") === "deep" ? "deep" : "quick";
+  let quickFillAbortController = null;
+  let quickFillStopRequested = false;
+
+  const deepCommands = [
+    ["生成候选正文", "依据当前披露项已填写资料生成候选正文；缺少事实用【待补充：具体信息】标记，不要猜测。"],
+    ["检查缺失事实与口径", "检查当前披露项仍缺少的事实、数据、单位、统计期间和依据，只列出待补充项，不要猜测或补写数字。"],
+    ["优化数据表", "依据当前披露项已填写资料分析数据表的指标、单位、统计期间和数据口径；缺少数值留空并标记待补充，不要生成假数据。"],
+    ["核对正文与数据表", "核对当前正文与数据表的指标、数值、单位和统计期间，列出不一致或需要复核的地方，不要擅自修改事实。"],
+    ["正式审慎改写", "在保留已确认事实和待补充标记的前提下，将当前正文改写为正式、克制、可用于 ESG 报告的表述，删除空泛套话。"],
+    ["生成并插入流程图", "__CHENGJIAN_GENERATE_AND_INSERT_FLOW__"],
+    ["生成并插入配图", "__CHENGJIAN_GENERATE_AND_INSERT_IMAGE__"],
+  ];
+
+  function focusSection(selector, focusSelector = "") {
+    const target = $(selector) || $(focusSelector)?.closest(".card") || $(focusSelector)?.closest("details");
+    if (!target) return false;
+    if (target.tagName === "DETAILS") target.open = true;
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (focusSelector) setTimeout(() => $(focusSelector)?.focus?.(), 220);
+    return true;
+  }
+
+  async function generateAndInsertImage() {
+    const item = currentItem(), report = reportId();
+    if (!item || !report) return toast("请先选择一个披露项", "error");
+    const box = $("#deepCommandBox"), select = $("#deepCommandSelect", box), label = $(".deep-command-head>span", box);
+    if (select) select.disabled = true; if (label) label.textContent = "配图生成中…";
+    try {
+      const result = await post("/api/filing/generate-image", { reportId: report, itemId: item.id, itemTitle: item.item, guidance: item.guidance, pageIndex: item.pageIndex, l1: item.l1, l2: item.l2, instruction: "依据当前披露项已确认资料生成适合 ESG 报告正文的章节配图，画面克制、清晰，不添加虚构数字或企业事实。", imageSize: "landscape", imageStyle: "report" });
+      if (result.asset?.status !== "adopted") await post(`/api/filing/reports/${encodeURIComponent(report)}/items/${encodeURIComponent(item.id)}/assets/${encodeURIComponent(result.asset.id)}/adopt`);
+      await refreshAssets(true);
+      focusSection("#assetSection", "#assetBoard");
+      toast(result.fallback ? result.warning : "配图已生成并插入当前披露项", result.fallback ? "info" : "success");
+    } catch (error) { toast(`配图生成失败：${error.message}`, "error"); }
+    finally { if (select) { select.disabled = false; select.value = ""; } if (label) label.textContent = "深度工作"; }
+  }
+
+  async function generateAndInsertFlowchart() {
+    const item = currentItem(), report = reportId();
+    if (!item || !report) return toast("请先选择一个披露项", "error");
+    const box = $("#deepCommandBox"), select = $("#deepCommandSelect", box), label = $(".deep-command-head>span", box);
+    if (select) select.disabled = true; if (label) label.textContent = "流程图生成中…";
+    try {
+      const result = await post("/api/filing/generate-flowchart", { reportId: report, itemId: item.id, itemTitle: item.item, guidance: item.guidance, pageIndex: item.pageIndex, l1: item.l1, l2: item.l2, mode: "deep", flowTheme: "jade", flowLayout: "horizontal" });
+      if (result.asset?.status !== "adopted") await post(`/api/filing/reports/${encodeURIComponent(report)}/items/${encodeURIComponent(item.id)}/assets/${encodeURIComponent(result.asset.id)}/adopt`);
+      await refreshAssets(true);
+      focusSection("#assetSection", "#assetBoard");
+      toast("已生成与当前披露项相关的流程图并插入正文", "success");
+    } catch (error) { toast(`流程图生成失败：${error.message}`, "error"); }
+    finally { if (select) { select.disabled = false; select.value = ""; } if (label) label.textContent = "深度工作"; }
+  }
+
+  function ensureDeepCommandBox() {
+    const copilot = $(".copilot"), chat = $("#chat", copilot);
+    if (!copilot || !chat || $("#deepCommandBox")) return;
+    const box = document.createElement("section"); box.id = "deepCommandBox"; box.className = "deep-command-box";
+    box.innerHTML = '<div class="deep-command-head"><div><b>快捷指令</b><small>选择一个方向，直接交给 AI 深度处理</small></div><span>深度工作</span></div><select id="deepCommandSelect" aria-label="选择深度思考快捷指令"><option value="">请选择快捷指令…</option>' + deepCommands.map(([label, command]) => '<option value="' + escape(command) + '">' + escape(label) + '</option>').join("") + '</select>';
+    chat.insertAdjacentElement("beforebegin", box);
+    $("#deepCommandSelect", box).onchange = event => {
+      const command = event.target.value;
+      if (!command) return;
+      if (command === "__CHENGJIAN_GENERATE_AND_INSERT_FLOW__") { event.target.value = ""; generateAndInsertFlowchart(); return; }
+      if (command === "__CHENGJIAN_GENERATE_AND_INSERT_IMAGE__") { event.target.value = ""; generateAndInsertImage(); return; }
+      const prompt = $("#prompt"), send = $("#send");
+      if (!prompt || !send) { event.target.value = ""; return toast("深度对话尚未准备好，请稍后再试", "error"); }
+      setAssistantMode("deep");
+      if ($("#textMode")) $("#textMode").value = "deep";
+      prompt.value = command;
+      prompt.dispatchEvent(new Event("input", { bubbles: true }));
+      event.target.value = "";
+      toast("已按深度模式发送给 AI", "info");
+      setTimeout(() => { if (!send.disabled) send.click(); }, 40);
+    };
+  }
+
+  function setAssistantMode(next, openDialog = false) {
+    assistantMode = next === "deep" ? "deep" : "quick"; localStorage.setItem("chengjian_assistant_mode", assistantMode);
+    const copilot = $(".copilot"), deep = assistantMode === "deep";
+    copilot?.classList.toggle("assistant-deep-active", deep);
+    $("#assistantQuickPanel")?.classList.toggle("hidden", deep);
+    $("#chat")?.classList.toggle("assistant-hidden", !deep);
+    $(".prompt")?.classList.toggle("assistant-hidden", !deep);
+    $("#deepCommandBox")?.classList.toggle("assistant-hidden", !deep);
+    $(".assistant-mode-bar")?.querySelectorAll("[data-assistant-mode]").forEach(button => button.classList.toggle("active", button.dataset.assistantMode === assistantMode));
+    const deepControl = $('[data-text-mode="deep"]');
+    if (deep && deepControl && $("#textMode")?.value !== "deep") deepControl.click();
+    if (!deep && $("#textMode")) $("#textMode").value = "quick";
+    if (openDialog && !deep) openQuickFillDialog();
+  }
+
+  function renderQuickIntro(panel) {
+    if (!panel) return;
+    panel.className = "assistant-quick-panel"; panel.dataset.ready = "";
+    panel.innerHTML = '<div class="assistant-mode-landing"><section class="assistant-mode-card assistant-quick-card"><span class="assistant-quick-kicker">QUICK FILL</span><b>按页码或披露项批量填写</b><small>把原来的快速填写弹窗直接放进助手面板，选择范围后即可批量处理。</small><button type="button" class="btn primary" id="quickFillLaunch">开始快速填写</button></section><section class="assistant-mode-card assistant-deep-card"><span class="assistant-quick-kicker">DEEP THINKING</span><b>进入深度思考</b><small>围绕文本、数据表与配图进行多轮对话和审阅。</small><button type="button" class="btn" id="deepModeLaunch">跳转深度思考</button></section></div>';
+    $("#quickFillLaunch", panel).onclick = () => setAssistantMode("quick", true);
+    $("#deepModeLaunch", panel).onclick = () => setAssistantMode("deep");
+  }
+
+  function ensureAssistantResources() {
+    const copilot = $(".copilot"); if (!copilot || $("#assistantResources")) return;
+    const dock = document.createElement("details"); dock.id = "assistantResources"; dock.className = "assistant-resource-dock"; dock.open = true;
+    dock.innerHTML = '<summary><span><b>管理当前项</b><small>文本、数据表、配图统一处理</small></span><span class="assistant-info-status">当前披露项</span></summary><div class="assistant-resource-grid"><button type="button" data-assistant-resource="contentSection" data-assistant-focus="#editor"><b>文本</b><small>编辑正文</small></button><button type="button" data-assistant-resource="tableSection"><b>数据表</b><small>调整结构与数据</small></button><button type="button" data-assistant-resource="assetSection"><b>配图</b><small>上传、确认或移除</small></button></div>';
+    $("#chat", copilot)?.insertAdjacentElement("beforebegin", dock) || $(".copilot-title", copilot)?.insertAdjacentElement("afterend", dock);
+    dock.querySelectorAll("[data-assistant-resource]").forEach(button => button.onclick = () => {
+      const target = $("#" + button.dataset.assistantResource); if (target?.tagName === "DETAILS") target.open = true;
+      target?.scrollIntoView({ behavior: "smooth", block: "start" }); if (button.dataset.assistantFocus) $(button.dataset.assistantFocus)?.focus?.();
+    });
+  }
+
+  function ensureAssistantModes() {
+    const title = $(".copilot-title"), copilot = $(".copilot"); if (!title || !copilot) return;
+    title.querySelectorAll(".assistant-mode-bar").forEach(node => node.remove());
+    title.querySelectorAll("#quickFillLaunch").forEach(node => node.remove());
+    if (!$("#assistantQuickPanel")) {
+      const panel = document.createElement("section"); panel.id = "assistantQuickPanel"; panel.className = "assistant-quick-panel";
+      title.insertAdjacentElement("afterend", panel); renderQuickIntro(panel);
+    }
+    if (!$("#assistantInfo")) {
+      const info = document.createElement("details"); info.id = "assistantInfo"; info.className = "assistant-info-collapsible"; info.open = true;
+      info.innerHTML = '<summary><span><b>生成边界与使用提示</b><small>关键信息可收起</small></span><span class="assistant-info-status">受控生成</span></summary><div class="assistant-info-body"><p>只使用当前披露项已填写资料与披露要求；资料缺失时会标注“待补充”，不会虚构企业事实。</p><div class="assistant-info-grid"><span>01&nbsp; 补充事实与口径</span><span>02&nbsp; 深度生成并审阅</span><span>03&nbsp; 确认后写入正文</span></div></div>';
+      $("#chat", copilot)?.insertAdjacentElement("beforebegin", info) || title.insertAdjacentElement("afterend", info);
+    }
+    if (!$("#assistantDeepBar")) {
+      const bar = document.createElement("section"); bar.id = "assistantDeepBar"; bar.className = "assistant-deep-bar";
+      bar.innerHTML = '<div><span class="assistant-quick-kicker">DEEP THINKING</span><b>深度思考工作区</b><small>保留对话与审阅信息，支持文本、数据表、配图协同处理。</small></div><button type="button" class="btn" id="assistantQuickJump">返回快速填写</button>';
+      $("#assistantInfo", copilot)?.insertAdjacentElement("beforebegin", bar) || $("#chat", copilot)?.insertAdjacentElement("beforebegin", bar);
+      $("#assistantQuickJump", bar).onclick = () => setAssistantMode("quick");
+    }
+    // 深度思考区保持聚焦在对话，不重复展示当前项管理入口。
+    ensureDeepCommandBox();
+    $("#textOptions")?.classList.add("assistant-hidden"); $(".quick")?.classList.add("assistant-hidden");
+    setAssistantMode(assistantMode);
+  }
+
+  async function refreshAssets(force = false) {
+    const board = $("#assetBoard"), item = currentItem(), id = reportId();
+    if (!board || !item || !id) return;
+    const key = `${id}:${item.id}`;
+    if (!force && board.dataset.loaded === key) return;
+    board.dataset.loaded = key; board.dataset.itemId = item.id; board.innerHTML = '<div class="asset-empty asset-loading"><span class="loading-dot"></span>正在读取已落地内容…</div>';
+    try {
+      const result = await request(`/api/filing/reports/${encodeURIComponent(id)}/items/${encodeURIComponent(item.id)}/assets`);
+      if (!document.body.contains(board) || currentItem()?.id !== item.id) return;
+      const seenFallback = new Set();
+      const assets = (result.data || []).filter(asset => {
+        if (asset.model !== "visual-svg-fallback-v1") return true;
+        const key = `${asset.asset_type || asset.assetType || "visual"}:${asset.prompt || ""}`;
+        if (seenFallback.has(key)) return false;
+        seenFallback.add(key);
+        return true;
+      });
+      if (!assets.length) { board.innerHTML = '<div class="asset-empty"><b>正文配图位</b><span>流程图、统计图或上传图片会居中显示在这里。</span><small>右侧生成结果确认后，也会自动回到本区。</small></div>'; return; }
+      board.innerHTML = assets.map(asset => {
+        const type = asset.asset_type || asset.assetType || "visual";
+        const label = ({ flowchart: "流程图", chart: "统计图", visual: "章节配图" })[type] || "配图";
+        const source = asset.source_type || asset.sourceType || "ai";
+        const adopted = asset.status === "adopted";
+        const image = asset.data_url || asset.dataUrl || "";
+        return `<article class="asset-board-item ${adopted ? "is-adopted" : "is-pending"}"><div class="asset-board-image"><img src="${escape(image)}" alt="${label}"><span class="asset-status">${adopted ? "已落地" : "待确认"}</span></div><div class="asset-board-meta"><div><b>${label}</b><span>${source === "upload" ? "人工上传" : source === "system" ? "系统生成" : "AI 生成"}</span></div><small>${adopted ? "已保存并可随报告预览 / 导出" : "确认后将插入正文"}</small><div class="asset-board-actions">${adopted ? "" : `<button class="btn primary" data-asset-action="adopt" data-asset-id="${escape(asset.id)}">插入正文</button>`}<button class="btn ${adopted ? "reject" : "ghost"}" data-asset-action="delete" data-asset-id="${escape(asset.id)}">${adopted ? "删除 / 替换" : "移除"}</button></div></div></article>`;
+      }).join("");
+    } catch (error) { if (document.body.contains(board)) board.innerHTML = `<div class="asset-empty asset-error">暂时无法读取配图：${escape(error.message)}</div>`; }
+  }
+
+  function bindAssetBoard(card) {
+    if (!card || card.dataset.bound) return;
+    card.dataset.bound = "1";
+    const board = $("#assetBoard", card), input = $("#assetUpload", card);
+    card.onclick = async event => {
+      const button = event.target.closest("[data-asset-action]"); if (!button) return;
+      const item = currentItem(), id = reportId(), action = button.dataset.assetAction;
+      if (!item || !id) return;
+      button.disabled = true;
+      const assetCard = button.closest(".asset-board-item");
+      try {
+        const url = `/api/filing/reports/${encodeURIComponent(id)}/items/${encodeURIComponent(item.id)}/assets/${encodeURIComponent(button.dataset.assetId)}`;
+        if (action === "adopt") await post(`${url}/adopt`);
+        else {
+          assetCard?.classList.add("is-removing"); button.textContent = "正在移除…"; toast("正在移除配图…");
+          assetCard?.remove();
+          if (board && !board.querySelector(".asset-board-item")) board.innerHTML = '<div class="asset-empty"><b>正文配图位</b><span>流程图、统计图或上传图片会居中显示在这里。</span><small>右侧生成结果确认后，也会自动回到本区。</small></div>';
+          try { await request(url, { method: "DELETE" }); } catch (error) { await refreshAssets(true); throw error; }
+        }
+        if (action === "adopt") {
+          await refreshAssets(true); toast("已插入正文并完成回读校验", "success");
+        } else {
+          toast("配图已移除", "success");
+        }
+      } catch (error) { button.disabled = false; toast(error.message, "error"); }
+    };
+    input?.addEventListener("change", async event => {
+      const file = event.target.files?.[0]; if (!file) return;
+      if (file.size > 3 * 1024 * 1024) { toast("图片大小需不超过 3MB", "error"); input.value = ""; return; }
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const item = currentItem(), id = reportId(); if (!item || !id) return;
+          toast("正在保存图片并回读校验…");
+          await request(`/api/filing/reports/${encodeURIComponent(id)}/items/${encodeURIComponent(item.id)}/assets/upload`, { method: "POST", body: JSON.stringify({ dataUrl: reader.result, assetType: file.type === "image/svg+xml" ? "flowchart" : "visual", caption: file.name }) });
+          await refreshAssets(true); toast("图片已保存并回读校验完成", "success");
+        } catch (error) { toast(error.message, "error"); }
+        finally { input.value = ""; }
+      };
+      reader.onerror = () => { input.value = ""; toast("图片读取失败", "error"); };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function ensureAssetBoard() {
+    const main = $(".main"); if (!main || $(".asset-board-card", main)) return;
+    const target = $("#addRow")?.closest(".card") || $("#editor")?.closest(".card"); if (!target) return;
+    const card = document.createElement("section"); card.className = "card asset-board-card"; card.id = "assetBoardCard";
+    card.innerHTML = `<div class="card-head"><span>配图</span><span class="chip">正文中间展示</span></div><div class="card-body"><div class="asset-board-toolbar"><div><b>让数据与图形一起落地</b><small>生成或上传的流程图、统计图和章节配图会居中展示，并随报告预览与导出。</small></div><label class="btn asset-upload"><input id="assetUpload" type="file" accept="image/png,image/jpeg,image/svg+xml">上传流程图 / 图片</label></div><div id="assetBoard"></div></div>`;
+    const collapsible = makeCollapsibleCard(card);
+    target.insertAdjacentElement("afterend", collapsible); bindAssetBoard(collapsible); refreshAssets(true);
+  }
+
+  function makeCollapsibleCard(card) {
+    if (!card || card.tagName === "DETAILS" || card.dataset.collapsible === "1") return card;
+    const details = document.createElement("details"); details.className = `${card.className} collapsible-content-card`; details.id = card.id; details.open = false; details.dataset.collapsible = "1";
+    const head = [...card.children].find(child => child.classList?.contains("card-head"));
+    if (head) {
+      const summary = document.createElement("summary"); summary.className = head.className; summary.innerHTML = head.innerHTML; head.replaceWith(summary);
+    }
+    details.dataset.bound = card.dataset.bound || ""; details.onclick = card.onclick;
+    while (card.firstChild) details.append(card.firstChild);
+    card.replaceWith(details); return details;
+  }
+
+  function ensureCollapsibleSections() {
+    const main = $(".main"); if (!main) return;
+    const tableCard = [...main.querySelectorAll(".card")].find(card => { const text = card.querySelector(":scope > .card-head, :scope > summary")?.textContent || ""; return /数据表/u.test(text) && !/管理参考模板|管理模板/u.test(text); });
+    makeCollapsibleCard(tableCard); makeCollapsibleCard($(".asset-board-card", main));
+  }
+
+  function ensureSectionTree() {
+    const main = $(".main"); if (!main) return; const title = $(".title-row", main); if (!title) return;
+    const existing = $("#sectionTree", main);
+    const findCard = matcher => [...main.querySelectorAll(".card")].find(card => card !== existing && matcher(card.querySelector(":scope > .card-head, :scope > summary")?.textContent || ""));
+    const sections = [
+      ["templateSection", "管理模板", text => /管理模板|管理参考模板|参考模板/u.test(text)],
+      ["contextSection", "本项资料", text => /本项资料/u.test(text)],
+      ["tableSection", "数据表", text => /数据表/u.test(text) && !/管理模板|管理参考模板/u.test(text)],
+      ["assetSection", "配图", text => /正文中间展示/u.test(text) || (/配图/u.test(text) && !/管理模板|管理参考模板/u.test(text))],
+      ["contentSection", "填报正文", text => /填报正文/u.test(text)],
+    ].map(([id, label, matcher]) => { const card = findCard(matcher); if (card) card.id = id; return card ? { id, label, card, panel: id !== "contentSection" } : null; }).filter(Boolean);
+    if (!sections.length) return;
+    const navigation = sections.map((section, index) => `<button type="button" class="section-tree-item" data-section-target="${section.id}" aria-controls="${section.id}" aria-expanded="false"><i>${String(index + 1).padStart(2, "0")}</i><span>${section.label}</span></button>`).join("");
+    const signature = sections.map(section => `${section.id}:${section.label}`).join("|");
+    const tree = existing || document.createElement("details");
+    tree.className = "card section-tree-card"; tree.id = "sectionTree"; tree.open = true;
+    if (!existing) {
+      tree.innerHTML = '<summary><span><b>本项结构</b><small>快速定位填报区域</small></span><span class="chip"></span></summary><nav aria-label="本项填报工具"></nav><div class="section-tree-panel-host" aria-live="polite"></div>';
+      title.insertAdjacentElement("afterend", tree);
+    }
+    const nav = $(":scope > nav", tree), host = $(":scope > .section-tree-panel-host", tree), chip = $(":scope > summary .chip", tree);
+    if (!nav || !host) return;
+    if (chip) chip.textContent = `${sections.filter(section => section.panel).length} 个工具 · 正文`;
+    if (tree.dataset.signature !== signature) nav.innerHTML = navigation;
+    tree.dataset.signature = signature;
+    sections.filter(section => section.panel).forEach(section => {
+      section.card.classList.add("section-tree-managed");
+      if (section.card.tagName === "DETAILS") section.card.open = true;
+      if (section.card.parentElement !== host) host.append(section.card);
+      if (!section.card.dataset.sectionTreeReady) section.card.hidden = true;
+      section.card.dataset.sectionTreeReady = "1";
+    });
+    nav.querySelectorAll("[data-section-target]").forEach(button => {
+      button.onclick = () => {
+        const targetId = button.dataset.sectionTarget;
+        const section = sections.find(entry => entry.id === targetId);
+        if (!section) return;
+        if (!section.panel) {
+          section.card.open = true;
+          section.card.scrollIntoView({ behavior: "smooth", block: "start" });
+          section.card.querySelector("textarea, input, button")?.focus({ preventScroll: true });
+          return;
+        }
+        const willOpen = section.card.hidden;
+        sections.filter(entry => entry.panel).forEach(entry => {
+          entry.card.hidden = true;
+          nav.querySelector(`[data-section-target="${entry.id}"]`)?.classList.remove("active");
+          nav.querySelector(`[data-section-target="${entry.id}"]`)?.setAttribute("aria-expanded", "false");
+        });
+        if (willOpen) {
+          section.card.hidden = false;
+          button.classList.add("active");
+          button.setAttribute("aria-expanded", "true");
+        }
+      };
+    });
+  }
+
+  function groupedItems() {
+    return items().reduce((groups, item) => { (groups[item.l1] ||= []).push(item); return groups; }, {});
+  }
+  function allItems() {
+    return items().slice().sort((a, b) => Number(a.pageIndex || 0) - Number(b.pageIndex || 0) || Number(a.id || 0) - Number(b.id || 0));
+  }
+  function quickProfileStorageKey() {
+    const report = reportId();
+    return report ? `chengjian_quick_profile_${report}` : "";
+  }
+  function defaultQuickProfile() {
+    const company = $("#companyName")?.value.trim() || "";
+    const industry = $("#industryName")?.value.trim() || "";
+    const year = $("#reportYear")?.value.trim() || "";
+    return [company && `企业：${company}`, industry && `行业：${industry}`, year && `报告年度：${year}`].filter(Boolean).join("；");
+  }
+  function savedQuickProfile() {
+    const key = quickProfileStorageKey();
+    return (key && localStorage.getItem(key)) || defaultQuickProfile();
+  }
+  function pageBounds(item) {
+    const sameChapter = items().filter(row => row.l1 === item?.l1);
+    return { start: Math.min(...sameChapter.map(row => Number(row.pageIndex) || 1), Number(item?.pageIndex) || 1), end: Math.max(...sameChapter.map(row => Number(row.pageIndex) || 1), Number(item?.pageIndex) || 1) };
+  }
+  function selectionFrom(mask) {
+    const item = currentItem(), method = $("input[name=qf-method]:checked", mask)?.value || "page";
+    if (method === "all") return allItems();
+    if (method === "items") return [...mask.querySelectorAll("[data-qf-item]:checked")].map(input => items().find(row => String(row.id) === input.value)).filter(Boolean);
+    const start = Number($("#qfStart", mask)?.value), end = Number($("#qfEnd", mask)?.value);
+    return items().filter(row => Number(row.pageIndex) >= start && Number(row.pageIndex) <= end);
+  }
+  function updateQuickSummary(mask, existing = new Map()) {
+    const selected = selectionFrom(mask), filled = selected.filter(item => existing.get(String(item.id))?.content?.trim()).length;
+    const node = $("#qfSummary", mask); if (node) node.innerHTML = `<b>已选 ${selected.length} 项</b><span>${filled} 项已有正文 · ${selected.length - filled} 项待快速填写</span>`;
+  }
+
+  async function revealQuickContent(text) {
+    const editor = $("#editor"), content = String(text || "");
+    if (!editor || !content) return;
+    editor.value = "";
+    for (let index = 0; index < content.length; index += 12) {
+      const nextIndex = Math.min(index + 12, content.length);
+      editor.value = content.slice(0, nextIndex);
+      const count = $("#wordCount"); if (count) count.textContent = `${nextIndex} 字`;
+      if (nextIndex < content.length) await new Promise(resolve => setTimeout(resolve, 5));
+    }
+  }
+
+  function continueQuickSelection(mask) {
+    const start = $("#qfStartButton", mask);
+    if (!start) return;
+    const stopButton = $("#qfStopButton", mask);
+    if (stopButton) { stopButton.disabled = true; stopButton.textContent = "停止"; stopButton.onclick = () => stopQuickFill(mask); }
+    start.textContent = "开始快速填写";
+    start.disabled = false;
+    start.onclick = () => runQuickFill(mask);
+    const oneClick = $("[data-qf-one-click]", mask);
+    if (oneClick) {
+      oneClick.textContent = "一键快速填报";
+      oneClick.disabled = false;
+      oneClick.onclick = () => runQuickFillOneClick(mask);
+    }
+    mask.querySelectorAll("[data-qf-close]").forEach(button => button.disabled = false);
+    $(".qf-methods", mask)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    toast("已保留本次日志，可以继续选择其他披露项填写。");
+  }
+
+  function focusFilingBody() {
+    const target = $("#contentSection") || $("#editor")?.closest(".card");
+    if (!target) return;
+    if (target.tagName === "DETAILS") target.open = true;
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function normalizeQuickOptions(mask) {
+    const options = $(".qf-options", mask); if (!options || options.querySelector(".qf-overwrite-row")) return;
+    const note = $(".assistant-quick-header p", mask); if (note) note.textContent = "快速填写后直接写入报告；缺少资料会保留提醒。";
+    options.innerHTML = '<div class="qf-overwrite-row"><div class="qf-option-copy"><b>已填写内容</b><span>范围内已有正文时：</span></div><div class="qf-choice-row"><label><input type="radio" name="qf-overwrite" value="skip">跳过</label><label><input type="radio" name="qf-overwrite" value="overwrite" checked>覆盖</label></div></div><div class="qf-asset-copy"><b>附属生成</b><span>快速填写后同步准备内容：</span></div><div class="qf-asset-row"><label><input type="checkbox" id="qfTable" checked>表格</label><label><input type="checkbox" id="qfFlow">流程图</label></div>';
+  }
+
+  function dedupeAssetBoards() {
+    const main = $(".main"); if (!main) return;
+    [...main.querySelectorAll(".asset-board-card")].slice(1).forEach(card => card.remove());
+  }
+
+  function runQuickFillOneClick(mask) {
+    const all = $("input[name=qf-method][value=all]", mask), skip = $("input[name=qf-overwrite][value=skip]", mask);
+    if (all) all.checked = true;
+    if (skip) skip.checked = true;
+    const overwrite = $("input[name=qf-overwrite][value=overwrite]", mask); if (overwrite) overwrite.checked = false;
+    $("#qfTable", mask) && ($("#qfTable", mask).checked = true);
+    $("#qfFlow", mask) && ($("#qfFlow", mask).checked = false);
+    all?.dispatchEvent(new Event("change", { bubbles: true }));
+    runQuickFill(mask);
+  }
+
+  function openQuickFillDialog() {
+    const mask = $("#assistantQuickPanel"); if (!mask) return;
+    if (mask.dataset.ready === "1") { mask.classList.remove("hidden"); return; }
+    const active = currentItem(), bounds = pageBounds(active), groups = groupedItems(), totalItems = allItems().length; mask.dataset.ready = "1"; mask.classList.add("assistant-quick-panel-ready");
+    const tree = Object.entries(groups).map(([chapter, list]) => `<details class="qf-group" ${chapter === active?.l1 ? "open" : ""}><summary><label><input type="checkbox" data-qf-group="${escape(chapter)}"><span>${escape(chapter)}</span></label><em>${list.length} 项</em></summary><div class="qf-group-items">${list.map(item => `<label class="qf-item" data-qf-label="${escape(`${item.l1} ${item.l2} ${item.item}`.toLowerCase())}"><input type="checkbox" data-qf-item value="${escape(item.id)}" ${String(item.id) === String(active?.id) ? "checked" : ""}><span><b>P${escape(item.pageIndex)}</b>${escape(item.item)}</span></label>`).join("")}</div></details>`).join("");
+    mask.innerHTML = [
+      `<div class="assistant-quick-header"><div><span class="eyebrow">BATCH FILL</span><h3>快速填写工作台</h3><p>常用操作只需一步；高级设置按需展开。</p></div><button class="btn ghost" type="button" data-qf-close>返回简介</button></div>`,
+      `<div class="qf-summary" id="qfSummary"><b>正在读取当前报告…</b></div>`,
+      `<section class="qf-primary-action"><div><span class="qf-primary-kicker">推荐操作</span><b>一键填完本报告</b><small>自动处理未填写的 ${totalItems} 项，已填写正文默认跳过，并保留待核实提醒。</small></div><button type="button" class="btn primary" data-qf-one-click data-qf-mode="all">一键快速填报</button></section>`,
+      `<details class="qf-advanced"><summary><span><b>更多设置</b><small>企业简档、填报范围、表格和流程图</small></span><em>按需展开</em></summary><div class="qf-advanced-body">`,
+      `<section class="qf-profile"><div><b>企业简档（可选）</b><small>不填写也可以运行；系统会使用左侧企业名称、行业和年度。</small></div><textarea id="qfProfile" rows="3" placeholder="例如：从事新能源汽车及零部件制造，主要业务包括整车、电池和电驱系统，报告期内以境内经营为主。">${escape(savedQuickProfile())}</textarea><span class="qf-profile-hint">补充越具体，生成结果越贴近公司。</span></section>`,
+      `<div class="qf-methods"><label class="qf-method qf-method-all active"><input type="radio" name="qf-method" value="all" checked><span><b>整本未填写项</b><small>最省事，已填写正文自动跳过</small></span></label><label class="qf-method"><input type="radio" name="qf-method" value="page"><span><b>按页码范围</b><small>适合只处理一个章节</small></span></label><label class="qf-method"><input type="radio" name="qf-method" value="items"><span><b>按披露项选择</b><small>从目录树勾选指定项</small></span></label></div>`,
+      `<div class="qf-panel hidden" id="qfPagePanel"><div class="qf-range"><label>从第 <input id="qfStart" type="number" min="1" value="${bounds.start}"> 页</label><span>至</span><label>第 <input id="qfEnd" type="number" min="1" value="${bounds.end}"> 页</label></div><p class="qf-hint">只处理当前章节范围内的披露项。</p></div>`,
+      `<div class="qf-panel hidden" id="qfItemsPanel"><div class="qf-tree-toolbar"><input id="qfSearch" placeholder="搜索披露项或章节…"><button class="btn" type="button" data-qf-current>当前章节全选</button></div><div class="qf-tree">${tree}</div></div>`,
+      `<div class="qf-panel" id="qfAllPanel"><p class="qf-all-hint">将按当前模板顺序处理全部 <b>${totalItems}</b> 项；已填写正文默认跳过，适合首次跑通整本报告。</p></div>`,
+      `<div class="qf-options"><div class="qf-overwrite-row"><div class="qf-option-copy"><b>已有正文</b><span>默认跳过，避免覆盖你已确认的内容</span></div><div class="qf-choice-row"><label><input type="radio" name="qf-overwrite" value="skip" checked>跳过</label><label><input type="radio" name="qf-overwrite" value="overwrite">覆盖</label></div></div><div class="qf-asset-copy"><b>附属内容</b><span>表格默认开启，流程图按需开启</span></div><div class="qf-asset-row"><label><input type="checkbox" id="qfTable" checked>表格</label><label><input type="checkbox" id="qfFlow">流程图</label></div></div>`,
+      `</div></details>`,
+      `<div class="qf-progress hidden" id="qfProgress"><div class="qf-progress-head"><div class="qf-progress-label">准备开始…</div><button class="btn qf-stop" type="button" id="qfStopButton" disabled>停止</button></div><div class="qf-progress-track"><i></i></div><div class="qf-progress-log"></div></div>`,
+      `<footer><button class="btn" type="button" data-qf-close>返回简介</button><button class="btn primary" type="button" id="qfStartButton">开始快速填写</button></footer>`,
+    ].join("");
+    const close = () => { if (!$("#qfStartButton", mask)?.disabled && !$("[data-qf-one-click]", mask)?.disabled) renderQuickIntro(mask); }; mask.querySelectorAll("[data-qf-close]").forEach(button => button.onclick = close);
+    const refreshMethod = () => { const method = $("input[name=qf-method]:checked", mask)?.value; $("#qfPagePanel", mask).classList.toggle("hidden", method !== "page"); $("#qfItemsPanel", mask).classList.toggle("hidden", method !== "items"); $("#qfAllPanel", mask).classList.toggle("hidden", method !== "all"); mask.querySelectorAll(".qf-method").forEach(node => node.classList.toggle("active", $("input", node).checked)); updateQuickSummary(mask, mask._existing || new Map()); };
+    mask.querySelectorAll("input[name=qf-method], #qfStart, #qfEnd").forEach(node => node.addEventListener("change", refreshMethod));
+    mask.querySelectorAll("[data-qf-group]").forEach(node => node.addEventListener("click", event => { event.stopPropagation(); const group = node.closest(".qf-group"); group?.querySelectorAll("[data-qf-item]").forEach(item => item.checked = node.checked); updateQuickSummary(mask, mask._existing || new Map()); }));
+    mask.querySelectorAll("[data-qf-item]").forEach(node => node.addEventListener("change", () => updateQuickSummary(mask, mask._existing || new Map())));
+    $("[data-qf-current]", mask).onclick = () => { mask.querySelectorAll("[data-qf-item]").forEach(node => { const item = items().find(row => String(row.id) === node.value); node.checked = item?.l1 === active?.l1; }); updateQuickSummary(mask, mask._existing || new Map()); };
+    $("#qfSearch", mask).oninput = event => { const query = event.target.value.trim().toLowerCase(); mask.querySelectorAll(".qf-item").forEach(node => node.hidden = query && !node.dataset.qfLabel.includes(query)); };
+    request(`/api/filing/?reportId=${encodeURIComponent(reportId())}`).then(result => { mask._existing = new Map((result.data || []).map(row => [String(row.item_id), row])); updateQuickSummary(mask, mask._existing); }).catch(() => updateQuickSummary(mask));
+    $("#qfStartButton", mask).onclick = () => runQuickFill(mask);
+    $("[data-qf-one-click]", mask).onclick = () => runQuickFillOneClick(mask);
+    refreshMethod();
+  }
+
+  function updateProgress(mask, done, total, label, log = "", tone = "") {
+    const progress = $("#qfProgress", mask); progress.classList.remove("hidden"); $(".qf-progress-label", progress).textContent = label; $(".qf-progress-track i", progress).style.width = `${Math.round(done / Math.max(total, 1) * 100)}%`;
+    if (log) { const entry = document.createElement("div"); if (tone) entry.className = `qf-log-${tone}`; entry.textContent = log; $(".qf-progress-log", progress)?.append(entry); }
+    const logBox = $(".qf-progress-log", progress); if (logBox) logBox.scrollTop = logBox.scrollHeight; if (!progress.dataset.jumped && /填充中|已处理|完成/u.test(label)) { progress.dataset.jumped = "1"; progress.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+  }
+  function stopQuickFill(mask) {
+    if (!mask?.dataset.qfRunning) return;
+    quickFillStopRequested = true;
+    quickFillAbortController?.abort();
+    const button = $("#qfStopButton", mask);
+    if (button) { button.disabled = true; button.textContent = "正在停止…"; }
+    updateProgress(mask, 0, 1, "正在停止快速填写", "将保留已经完成的项目，当前请求结束后停止。", "warning");
+    toast("已发出停止请求，正在保留已完成内容。", "info");
+  }
+
+  function rowsOf(table) { return Array.isArray(table) ? table : table?.rows || []; }
+  function parseTableRowsFromText(rawSource) {
+    const markers = [...String(rawSource || "").matchAll(/表格名称\s*\d+\s*\/\s*\d+/gu)];
+    const source = markers.length ? String(rawSource).slice(markers.at(-1).index + markers.at(-1)[0].length) : String(rawSource || "");
+    const normalized = source.replace(/\s+/gu, " ").replace(/(?:定量披露项|披露项)\s*(?:单位)?\s*(?:年份\d*)?/gu, " ").trim();
+    const units = "(?<=\\s)(?:吨二氧化碳当量|吨标煤\\s*\/\\s*产量\\s*单位|吨标煤\\s*\/\\s*产量|吨\\s*\/\\s*(?:万元|产量单位|单产量)|兆瓦时|立方米|吨标煤|万元|人次|小时|千克|升|吨|人|次|项|%|（能源单位）)(?=\\s|$)";
+    const headers = ["大气污染物", "水污染物", "土壤污染物", "能源使用的基本情况", "清洁能源使用情况", "其中：按废弃物类型分类", "其中：按能源类型分类", "其中：按范围分类", "其中：按业务单位或设施划分", "其中，按国家或地区划分", "其中：按国家或地区划分", "其中：按来源类型划分", "其中：按照不同减排措施划分"];
+    const cleanMetric = value => {
+      let metric = String(value || "").replace(/[；;，,]+/gu, " ").replace(/\s+/gu, " ").trim();
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (const header of ["定量披露项", "披露项", "单位", "年份", "年份1", ...headers]) {
+          if (metric.startsWith(header)) { metric = metric.slice(header.length).trim(); changed = true; }
+        }
+      }
+      return metric.replace(/^（[^）]{0,100}）\s*/u, "").replace(/^[:：\-]+\s*/u, "").trim();
+    };
+    const rows = []; const matcher = new RegExp(units, "gu"); let cursor = 0; let match;
+    while ((match = matcher.exec(normalized)) && rows.length < 80) {
+      const metric = cleanMetric(normalized.slice(cursor, match.index));
+      const unit = match[0].replace(/\s+/gu, "");
+      if (metric && !/^(单位|年份|定量|定量披露项)$/u.test(metric)) rows.push({ metric, value: "", unit, series: "", note: "" });
+      cursor = matcher.lastIndex;
+    }
+    return rows;
+  }
+
+  function tableRowsFromItem(item) {
+    const direct = Array.isArray(item?.tableTemplate) ? item.tableTemplate.filter(row => Object.values(row || {}).some(value => String(value || "").trim())) : [];
+    if (direct.length) return direct;
+    const template = (item?.templates || []).find(row => row.source === "咨询顾问推荐表格模板");
+    if (!template || /(?:暂无|无预设).*表格/u.test(`${template.text || ""}${template.note || ""}`)) return [];
+    const structured = (template.tables || []).flatMap(table => (table.rows || []).map(row => ({ metric: row.metric || row.indicator || row.name || row["指标"] || row["指标名称"] || "", value: row.value || row["数值"] || "", unit: row.unit || row["单位"] || "", series: row.series || row["系列"] || "", note: row.note || row["备注"] || row["口径"] || "" }))).filter(row => Object.values(row).some(value => String(value || "").trim()));
+    if (structured.length) return structured;
+    const parsed = parseTableRowsFromText(/表格名称\s*\d+\s*\/\s*\d+/u.test(item.guidance || "") ? item.guidance : template.text || "");
+    if (parsed.length) return parsed;
+    const source = /表格名称\s*\d+\s*\/\s*\d+/u.test(item.guidance || "") ? item.guidance : template.text || "";
+    const normalized = source.replace(/表格名称\s*\d+\s*\/\s*\d+/gu, "").replace(/定量披露项\s*单位\s*年份/gu, "").trim();
+    const units = "吨二氧化碳当量|兆瓦时|立方米|吨标煤|万元|人次|小时|千克|吨|人|次|项|%";
+    const rows = []; const matcher = new RegExp(`(.{2,}?)\\s+(${units})(?=\\s|$)`, "gu"); let match;
+    while ((match = matcher.exec(normalized)) && rows.length < 40) { const metric = match[1].replace(/(其中：按[^\s]+分类|披露项)$/gu, "").trim(); if (metric && !/^(单位|年份|定量|定量披露项)$/u.test(metric)) rows.push({ metric, value: "", unit: match[2], series: "" }); }
+    if (rows.length) return rows;
+    return (template.text || "").replace(/表格名称\s*\d+\s*\/\s*\d+/gu, "").split(/\s+/u).map(value => value.trim()).filter(value => value.length >= 2 && value.length <= 80 && !/^(单位|年份|定量披露项)$/u.test(value)).slice(0, 40).map(metric => ({ metric, value: "", unit: "", series: "" }));
+  }
+  async function createQuickAssets(item, report, mask, counts, reminders) {
+    const context = await request(`/api/filing/reports/${encodeURIComponent(report)}/items/${encodeURIComponent(item.id)}/context`);
+    const rows = rowsOf(context.table);
+    const common = { reportId: report, itemId: item.id, itemTitle: item.item, guidance: item.guidance, pageIndex: item.pageIndex, l1: item.l1, l2: item.l2 };
+    if ($("#qfTable", mask)?.checked) {
+      const sourceRows = tableRowsFromItem(item).length ? tableRowsFromItem(item) : rows;
+      const templateRows = sourceRows.map(row => ({ metric: row.metric || "", value: row.value || "", unit: row.unit || "", series: row.series || "", note: row.note || "" })).filter(row => row.metric || row.value || row.unit || row.series || row.note);
+      const rowsHaveData = rows.some(row => [row?.value, row?.series, row?.note].some(cell => String(cell || "").trim()));
+      if (rowsHaveData) reminders.push(`${item.item}已有数据表内容，已保留原有数据`);
+      else if (templateRows.length) {
+        await request(`/api/filing/reports/${encodeURIComponent(report)}/items/${encodeURIComponent(item.id)}/context`, { method: "PUT", body: JSON.stringify({ inputs: context.inputs || [], table: { columns: [{ key: "metric", label: "指标 / 披露项" }, { key: "value", label: "报告期数值 / 描述" }, { key: "unit", label: "单位" }, { key: "series", label: "统计期间 / 系列" }, { key: "note", label: "数据口径 / 备注" }], rows: templateRows } }) });
+        counts.tables += 1; reminders.push(`${item.item}已生成表格结构，数值需核实`);
+      } else if (rows.length) reminders.push(`${item.item}已有空表结构，已保留现有结构`);
+      else reminders.push(`${item.item}暂无可用数据表结构，请手动补充表格`);
+    }
+    if ($("#qfFlow", mask)?.checked) {
+      const result = await post("/api/filing/generate-flowchart", { ...common, mode: "quick", flowTheme: "jade", flowLayout: "horizontal" });
+      await post(`/api/filing/reports/${encodeURIComponent(report)}/items/${encodeURIComponent(item.id)}/assets/${encodeURIComponent(result.asset.id)}/adopt`); counts.assets += 1;
+    }
+  }
+  async function runQuickFill(mask) {
+    const selected = selectionFrom(mask); if (!selected.length) return toast("请至少选择一个披露项或有效页码范围", "error");
+    const report = reportId(), overwrite = $("input[name=qf-overwrite]:checked", mask)?.value === "overwrite", start = $("#qfStartButton", mask);
+    const oneClick = $("[data-qf-one-click]", mask), stopButton = $("#qfStopButton", mask), controls = [start, oneClick].filter(Boolean);
+    const profile = $("#qfProfile", mask)?.value.trim().slice(0, 3000) || defaultQuickProfile();
+    const industry = $("#industryName")?.value.trim().slice(0, 120) || "通用制造业";
+    const profileKey = quickProfileStorageKey(); if (profileKey) localStorage.setItem(profileKey, profile);
+    const sharedInstruction = `按模板快速填写参考稿。企业简档（全报告共享背景）：${profile || "未提供企业简档"}。适用行业：${industry}。允许使用现有数据库中的同行业原始 PDF、相近行业写法、适用标准要求和模板建议补齐；参考内容必须保留 [P] 同行业、[A] 相近行业、[S] 标准要求或 [M] 模型/模板建议来源码，并在末尾保留“参考稿，需以企业真实资料复核”提示，不得标成客户已确认事实。`;
+    quickFillStopRequested = false;
+    quickFillAbortController = new AbortController();
+    mask.dataset.qfRunning = "1";
+    if (stopButton) { stopButton.disabled = false; stopButton.textContent = "停止"; stopButton.onclick = () => stopQuickFill(mask); }
+    controls.forEach(button => { button.disabled = true; }); mask.querySelectorAll("[data-qf-close]").forEach(button => button.disabled = true);
+    const progress = $("#qfProgress", mask); if (progress) { progress.dataset.jumped = ""; $(".qf-progress-log", progress).innerHTML = ""; }
+    const counts = { written: 0, skipped: 0, failed: 0, assets: 0, tables: 0, reminders: 0 };
+    const reminders = [];
+    try {
+      const filing = await request(`/api/filing/?reportId=${encodeURIComponent(report)}`), existing = new Map((filing.data || []).map(row => [String(row.item_id), row]));
+      for (let index = 0; index < selected.length; index += 1) {
+        if (quickFillStopRequested) break;
+        const item = selected[index], old = existing.get(String(item.id));
+        if (!overwrite && old?.content?.trim()) { counts.skipped += 1; updateProgress(mask, index + 1, selected.length, `已处理 ${index + 1} / ${selected.length}`, `跳过：P${item.pageIndex} ${item.item}（已有正文）`); continue; }
+        await window.chengjianNavigateToItem?.(item.id); focusFilingBody();
+        updateProgress(mask, index, selected.length, `第 ${index + 1} / ${selected.length} 项填充中…`, `正在填写：P${item.pageIndex} ${item.item}`);
+        try {
+          const generated = await post("/api/filing/generate", { reportId: report, itemId: item.id, pageIndex: item.pageIndex, l1: item.l1, l2: item.l2, itemTitle: item.item, guidance: item.guidance, templates: item.templates, companyProfile: profile, instruction: sharedInstruction, industry, industryName: industry, referenceMode: "reference", mode: "quick" });
+          const generatedText = generated.draft?.content || "";
+          const needsReview = /【待补充|请先补充|请填写|尚未填写本项资料|资料不足|\[(?:P|A|S|M)\]/u.test(generatedText);
+          const adopted = await post(`/api/filing/${encodeURIComponent(item.id)}/drafts/${encodeURIComponent(generated.draft.id)}/adopt`, { reportId: report });
+          await post("/api/filing/", { reportId: report, items: [{ itemId: item.id, content: adopted.content || generatedText, reviewStatus: "pending_review" }] }); counts.written += 1;
+          updateProgress(mask, index, selected.length, `第 ${index + 1} / ${selected.length} 项逐字填入中…`, `正在以约 2400 字/秒写入：P${item.pageIndex} ${item.item}`);
+          await revealQuickContent(adopted.content || generated.draft?.content || "");
+          if (needsReview) { counts.reminders += 1; reminders.push(`${item.item}正文已填入，但含待补充提示，请核实事实与口径`); }
+          const reminderCount = reminders.length;
+          if ($("#qfFlow", mask)?.checked || $("#qfTable", mask)?.checked) {
+            try { await createQuickAssets(item, report, mask, counts, reminders); }
+            catch (assetError) { reminders.push(`${item.item}附属内容未完成：${assetError.message}`); }
+          }
+          counts.reminders += reminders.length - reminderCount;
+          reminders.slice(reminderCount).forEach(reminder => updateProgress(mask, index + 1, selected.length, `已处理 ${index + 1} / ${selected.length}`, `提示：${reminder}`, /暂无可用数据表结构|失败|未完成|手动补充/u.test(reminder) ? "error" : "warning"));
+          updateProgress(mask, index + 1, selected.length, `已处理 ${index + 1} / ${selected.length}`, `已填入：P${item.pageIndex} ${item.item}${needsReview ? "（已生成核实提醒）" : ""}`, needsReview ? "warning" : "");
+        } catch (error) {
+          if (quickFillStopRequested || error?.name === "AbortError") break;
+          counts.failed += 1;
+          updateProgress(mask, index + 1, selected.length, `已处理 ${index + 1} / ${selected.length}`, `失败：${item.item} · ${error.message}`, "error");
+        }
+      }
+      updateProgress(mask, selected.length, selected.length, "本次快速填写完成", `已填入 ${counts.written} 项 · 跳过 ${counts.skipped} 项 · 失败 ${counts.failed} 项 · 表格 ${counts.tables} 项 · 流程图 ${counts.assets} 项 · 提醒 ${counts.reminders} 条`);
+      $("#qfStartButton", mask).textContent = "继续选择其他项"; $("#qfStartButton", mask).disabled = false; $("#qfStartButton", mask).onclick = () => continueQuickSelection(mask); mask.querySelectorAll("[data-qf-close]").forEach(button => button.disabled = false);
+      if (oneClick) { oneClick.textContent = "继续快速填报"; oneClick.disabled = false; oneClick.onclick = () => continueQuickSelection(mask); }
+      mask.dataset.qfRunning = "";
+      if (stopButton) { stopButton.disabled = true; stopButton.textContent = quickFillStopRequested ? "已停止" : "已完成"; }
+      focusFilingBody();
+      setTimeout(() => Promise.resolve().then(() => window.chengjianRefreshCurrent?.()).then(() => request(`/api/filing/?reportId=${encodeURIComponent(report)}`)).then(latest => { mask._existing = new Map((latest.data || []).map(row => [String(row.item_id), row])); updateQuickSummary(mask, mask._existing); return refreshAssets(true); }).catch(() => refreshAssets(true)), 0);
+      toast(quickFillStopRequested ? "快速填写已停止，已保留已完成内容" : `快速填写完成：已填入 ${counts.written} 项${counts.reminders ? `，${counts.reminders} 项需核实` : ""}`, quickFillStopRequested ? "info" : (counts.failed ? "error" : "success"));
+    } catch (error) {
+      controls.forEach(button => { button.disabled = false; });
+      mask.querySelectorAll("[data-qf-close]").forEach(button => button.disabled = false);
+      mask.dataset.qfRunning = "";
+      if (stopButton) { stopButton.disabled = true; stopButton.textContent = quickFillStopRequested ? "已停止" : "停止"; }
+      toast(error.message, "error");
+      updateProgress(mask, 0, selected.length, "快速填写未完成", error.message);
+    } finally {
+      quickFillAbortController = null;
+    }
+  }
+
+  function enhance() {
+    ensureAssistantModes();
+    document.querySelectorAll('[data-text-mode="quick"]').forEach(button => { button.textContent = "快速填写"; button.title = "按页码或披露项批量填入报告"; });
+    ensureAssetBoard();
+    ensureCollapsibleSections();
+    ensureSectionTree();
+  }
+  document.addEventListener("click", event => {
+    const modeButton = event.target.closest('[data-text-mode="quick"]');
+    if (modeButton) { event.preventDefault(); event.stopImmediatePropagation(); openQuickFillDialog(); return; }
+    const send = event.target.closest("#send"); if (send && $("#textMode")?.value === "quick") { event.preventDefault(); event.stopImmediatePropagation(); openQuickFillDialog(); return; }
+    if (event.target.closest("[data-adopt], [data-reject]")) setTimeout(() => refreshAssets(true), 260);
+  }, true);
+  let deepTimer = null;
+  document.addEventListener("click", event => {
+    const send = event.target.closest("#send");
+    if (!send || $("#textMode")?.value === "quick") return;
+    clearInterval(deepTimer);
+    const startedAt = Date.now();
+    deepTimer = setInterval(() => {
+      if (!send.disabled) { clearInterval(deepTimer); deepTimer = null; return; }
+      send.textContent = `深度生成中 · ${Math.max(1, Math.round((Date.now() - startedAt) / 1000))} 秒`;
+    }, 1000);
+  }, true);
+  window.openQuickFillDialog = openQuickFillDialog;
+  window.chengjianRefreshAssets = refreshAssets;
+  window.chengjianEnsureSectionTree = ensureSectionTree;
+  window.addEventListener("chengjian:ready", () => setTimeout(enhance, 40));
+  const quickOptionsObserver = new MutationObserver(() => { normalizeQuickOptions($("#assistantQuickPanel")); dedupeAssetBoards(); });
+  quickOptionsObserver.observe(document.body, { childList: true, subtree: true });
+  const isEnhancementNode = node => node.nodeType === 1 && (node.id === "sectionTree" || node.id === "assetBoardCard" || node.closest?.("#sectionTree, #assetBoardCard"));
+  const observer = new MutationObserver(records => {
+    const needsEnhancement = records.some(record => [...record.addedNodes, ...record.removedNodes].some(node => node.nodeType === 1 && !isEnhancementNode(node)));
+    if (!needsEnhancement) return;
+    clearTimeout(observer.timer);
+    observer.timer = setTimeout(enhance, 140);
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  window.addEventListener("load", () => setTimeout(enhance, 240));
+})();
+if (!document.querySelector('link[data-ux-v6]')) { const style = document.createElement("link"); style.rel = "stylesheet"; style.href = "/ux-v6.css?v=20260830-02"; style.dataset.uxV6 = "1"; document.head.append(style); }
+if (!document.querySelector('script[data-ux-v6]')) { const script = document.createElement("script"); script.src = "/ux-v6.js?v=20260906-01"; script.defer = true; script.dataset.uxV6 = "1"; document.head.append(script); }

@@ -1,0 +1,1543 @@
+{
+  "catalog_version": "chengjian-esg-general:v0.2",
+  "generated_at": "2026-08-30T12:27:07.644Z",
+  "item_count": 192,
+  "items": [
+    {
+      "item_id": "0",
+      "page_index": 2,
+      "section": "报告编制说明",
+      "subsection": "公司信息",
+      "title": "公司信息。",
+      "guidance_sha256": "5e1493e013d5a092237aeb800e3a600bc2f19f5630425ac854282e8c54a10d35"
+    },
+    {
+      "item_id": "1",
+      "page_index": 3,
+      "section": "议题重要性评估",
+      "subsection": "双重重要性分析",
+      "title": "公司识别及分析议题重要性的方法和过程。",
+      "guidance_sha256": "b47d14197d7e6ccb4196d5bf2f63ca01cab05e33183cb379f31503c601468074"
+    },
+    {
+      "item_id": "2",
+      "page_index": 3,
+      "section": "议题重要性评估",
+      "subsection": "双重重要性分析",
+      "title": "公司对可持续发展相关影响、风险和机遇的识别、评估方法及评估结果排序。",
+      "guidance_sha256": "0e35ec03b8e2b6c0669647c97e0d22ccd5b8f98ab79b1190729714fe8445816e"
+    },
+    {
+      "item_id": "3",
+      "page_index": 4,
+      "section": "议题重要性评估",
+      "subsection": "尽职调查",
+      "title": "公司识别和应对可持续发展相关负面影响或风险的尽职调查情况。",
+      "guidance_sha256": "f1d67630e6fb0c7b64a48afe2aada588462a4d68961593897883dc52a95eb1cb"
+    },
+    {
+      "item_id": "4",
+      "page_index": 5,
+      "section": "议题重要性评估",
+      "subsection": "利益相关方沟通",
+      "title": "公司利益相关方沟通制度的制定及执行情况。",
+      "guidance_sha256": "9106daa3903815863e19d0e78699a18216c488fc5e6d9f017cf27468e6b07b43"
+    },
+    {
+      "item_id": "5",
+      "page_index": 5,
+      "section": "议题重要性评估",
+      "subsection": "利益相关方沟通",
+      "title": "公司听取、反馈利益相关方意见建议的渠道及执行情况。",
+      "guidance_sha256": "e33d1e9aac88c1074a79e3e73b58f27b2008bbf77926bb30ab63df1c7d6c42e3"
+    },
+    {
+      "item_id": "6",
+      "page_index": 6,
+      "section": "议题重要性评估",
+      "subsection": "议题重要性分析结论",
+      "title": "公司议题重要性分析结果。",
+      "guidance_sha256": "76795582eb7561a2ee3fc165f7e7f274cb98591de1781fb70fa4dba179f37923"
+    },
+    {
+      "item_id": "7",
+      "page_index": 7,
+      "section": "公司ESG治理安排",
+      "subsection": "ESG治理架构",
+      "title": "公司设置监督和管理可持续发展相关影响、风险和机遇的机构。",
+      "guidance_sha256": "54c6ce2c9c565ef42c1dbb7b395aae526bca1f127d811f5cb6e0ba08d9bb0699"
+    },
+    {
+      "item_id": "8",
+      "page_index": 7,
+      "section": "公司ESG治理安排",
+      "subsection": "ESG治理架构",
+      "title": "公司建立可持续发展相关的影响、风险和机遇的信息报告机制。",
+      "guidance_sha256": "e3e3665fc80ee91572a0bc23fb84fd1295b4c75955b35f414141da51f183132a"
+    },
+    {
+      "item_id": "9",
+      "page_index": 7,
+      "section": "公司ESG治理安排",
+      "subsection": "ESG治理架构",
+      "title": "公司监督相关战略执行、目标设定及进展的情况。",
+      "guidance_sha256": "7aa354d557534227ea76dc278303eaf4f1fcd15f4c6efbe9a7404f456a59e876"
+    },
+    {
+      "item_id": "10",
+      "page_index": 7,
+      "section": "公司ESG治理安排",
+      "subsection": "ESG治理架构",
+      "title": "公司将可持续发展相关影响、风险和机遇纳入决策考虑的措施。",
+      "guidance_sha256": "25bfeba347026debe28eb2a352ea972289cc13a4fd20f331dd3731b02ec39d40"
+    },
+    {
+      "item_id": "11",
+      "page_index": 8,
+      "section": "环境维度议题",
+      "subsection": "环境合规管理",
+      "title": "公司在环境管理方面遵守的政策法规及相关规定。",
+      "guidance_sha256": "06c7d44b4e04857384fba56f9cf38552a230e362eb5e907827fea2ed6777e539"
+    },
+    {
+      "item_id": "12",
+      "page_index": 8,
+      "section": "环境维度议题",
+      "subsection": "环境合规管理",
+      "title": "【治理】公司在环境合规管理方面的治理结构和内部制度。",
+      "guidance_sha256": "ade50056f6c05727571965205db08f26fb8dcae553e159466bd7a990144a1120"
+    },
+    {
+      "item_id": "13",
+      "page_index": 8,
+      "section": "环境维度议题",
+      "subsection": "环境合规管理",
+      "title": "【战略】公司在环境合规管理的规划、策略和方法。",
+      "guidance_sha256": "d2bed8031f98c58bf3c4af94ef8994f2ea49004213f9a8bcf2b5628ec44732fd"
+    },
+    {
+      "item_id": "14",
+      "page_index": 8,
+      "section": "环境维度议题",
+      "subsection": "环境合规管理",
+      "title": "【影响、风险和机遇管理】公司在环境合规管理方面的管理流程和措施。",
+      "guidance_sha256": "e552b87218397df3a61d30fd6580fae02a68fc58a5da725553d907dd31668d5e"
+    },
+    {
+      "item_id": "15",
+      "page_index": 8,
+      "section": "环境维度议题",
+      "subsection": "环境合规管理",
+      "title": "【指标与目标】公司在环境合规管理方面的设定的目标及相关指标。",
+      "guidance_sha256": "c3d0157e7170108b574a462a2a088d3e90156e3cab7dbe0e1ca6a14fc84d83de"
+    },
+    {
+      "item_id": "16",
+      "page_index": 8,
+      "section": "环境维度议题",
+      "subsection": "环境合规管理",
+      "title": "公司突发重大环境事件相关信息。",
+      "guidance_sha256": "f85cbb95ad71be77191ad4634f696631f828374263ca8ae1995f4e6b82bd8df2"
+    },
+    {
+      "item_id": "17",
+      "page_index": 8,
+      "section": "环境维度议题",
+      "subsection": "环境合规管理",
+      "title": "公司环境事件相关重大行政处罚或被追究刑事责任情况。",
+      "guidance_sha256": "f78c852b1c04b37cf59bc54127b56ba7ba86dcea4453744f8b70b838dd6d835a"
+    },
+    {
+      "item_id": "18",
+      "page_index": 9,
+      "section": "环境维度议题",
+      "subsection": "能源利用",
+      "title": "公司主要的能源类型、获取方式及使用环节。",
+      "guidance_sha256": "8db2905697bb3bb0efdd7f4e457b54282ad6ea6d781f066e1c31d387d97df60b"
+    },
+    {
+      "item_id": "19",
+      "page_index": 9,
+      "section": "环境维度议题",
+      "subsection": "能源利用",
+      "title": "公司在能源管理方面遵守的政策法规及相关规定。",
+      "guidance_sha256": "bde28df63a17b47e2c49ae22171c5e236e5cf0531b657e5997fce99028e1f347"
+    },
+    {
+      "item_id": "20",
+      "page_index": 9,
+      "section": "环境维度议题",
+      "subsection": "能源利用",
+      "title": "【治理】公司在能源利用方面的治理结构和内部制度。",
+      "guidance_sha256": "f85f53ad85c94a468cf16e1479dd097379daa0955123af1775e531194bf0c84b"
+    },
+    {
+      "item_id": "21",
+      "page_index": 9,
+      "section": "环境维度议题",
+      "subsection": "能源利用",
+      "title": "【战略】公司在能源利用方面的规划、策略和方法。",
+      "guidance_sha256": "ec9523c2fa4edfd9b50bfe03265351d3efb91c98ab6a732fa10461e789a37005"
+    },
+    {
+      "item_id": "22",
+      "page_index": 9,
+      "section": "环境维度议题",
+      "subsection": "能源利用",
+      "title": "【影响、风险和机遇管理】公司在能源利用方面的管理流程和措施。",
+      "guidance_sha256": "2e0b0193fb879e5c8e4205046c1376ec105c8ae340c6b555cf8e41357d18aaec"
+    },
+    {
+      "item_id": "23",
+      "page_index": 9,
+      "section": "环境维度议题",
+      "subsection": "能源利用",
+      "title": "【指标与目标】公司在能源利用方面设定的目标及相关指标。",
+      "guidance_sha256": "182e9ab7cf8cdf8d4f572f31888ac0bedcdbfb963f26a4910baba5342d5fe0e8"
+    },
+    {
+      "item_id": "24",
+      "page_index": 10,
+      "section": "环境维度议题",
+      "subsection": "水资源利用",
+      "title": "公司涉及水资源使用的主要运营环节及水资源使用类别。",
+      "guidance_sha256": "6cb58aaf22fe4bd8d013f7770471871bdcba94bd6176a4599aefdd2d5f1e8290"
+    },
+    {
+      "item_id": "25",
+      "page_index": 10,
+      "section": "环境维度议题",
+      "subsection": "水资源利用",
+      "title": "公司在水资源使用方面遵守的政策法规及相关规定。",
+      "guidance_sha256": "0233c2b958f25305656af237597cf2a0d5942098ba37fecbb257f75df448aae9"
+    },
+    {
+      "item_id": "26",
+      "page_index": 10,
+      "section": "环境维度议题",
+      "subsection": "水资源利用",
+      "title": "【治理】公司在水资源使用方面的治理架构和内部制度。",
+      "guidance_sha256": "7093c6e8bb831d88386eb60e489c7914a4dde873fbde33f9ae698cee3c006766"
+    },
+    {
+      "item_id": "27",
+      "page_index": 10,
+      "section": "环境维度议题",
+      "subsection": "水资源利用",
+      "title": "【战略】公司在水资源使用方面的规划、策略和方法。",
+      "guidance_sha256": "49e1fc3d9219623ac800b36c7b265d3e8f1295d38d30914b9c2fb8fa40e9be10"
+    },
+    {
+      "item_id": "28",
+      "page_index": 10,
+      "section": "环境维度议题",
+      "subsection": "水资源利用",
+      "title": "【影响、风险和机遇管理】公司在水资源使用方面的管理流程和措施。",
+      "guidance_sha256": "a09f9335513915c43c16a6d6a526c1718e74fed5492ee00e9846da4264430792"
+    },
+    {
+      "item_id": "29",
+      "page_index": 10,
+      "section": "环境维度议题",
+      "subsection": "水资源利用",
+      "title": "【指标与目标】公司在水资源利用方面设定的目标及相关指标。",
+      "guidance_sha256": "b4d77c8ab48817001b4af0be7a47ad7bb51f5ea5f2ef827fe1f131a8ee00107f"
+    },
+    {
+      "item_id": "30",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "公司水污染物排放类别，以及对应产生的主体（业务板块/子公司名称）及来源（哪些生产运营环节）。",
+      "guidance_sha256": "48be0080b2b5d421982efeb49fdf14574f34403d51aacced737faf43616d5bb9"
+    },
+    {
+      "item_id": "31",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "公司在水污染物排放方面遵守的政策法规及相关规定。",
+      "guidance_sha256": "d8e5b9664220ab6a72690e522b5b8b3b31dc9bcd99feebaca14476cba1f0305b"
+    },
+    {
+      "item_id": "32",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "【治理】公司在水污染物排放方面的治理结构和内部制度。",
+      "guidance_sha256": "90ac9bf06b2203bbb1eb888500402d40f7cd0b3604ca26afdab77b00c0a27a37"
+    },
+    {
+      "item_id": "33",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "【战略】公司在水污染物排放方面的规划、策略和方法。",
+      "guidance_sha256": "630b0959f4242d63d2aad8a0f28d3a4da0cabd71a14ca92ceb995a85c0de7614"
+    },
+    {
+      "item_id": "34",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "【影响、风险和机遇管理】公司在水污染物排放方面的管理流程和措施。",
+      "guidance_sha256": "d8ccfcec8d69cb4a7590c46e80968cc6dbe7b9cc1c993b5c82304504cd9f35cd"
+    },
+    {
+      "item_id": "35",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "【指标与目标】公司水污染物排放方面设定的目标及相关指标。",
+      "guidance_sha256": "ff30caeb5995d179cced43cef9f50bce029e5a489ea5520f98e7d0cfb4145f94"
+    },
+    {
+      "item_id": "36",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "公司发生水污染物排放事件的具体情况。",
+      "guidance_sha256": "9e4b73c918c2b6171f21553c5243a460d689b133c7fc65ed7262096f7890c78e"
+    },
+    {
+      "item_id": "37",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "公司大气污染物排放类别，以及对应产生的主体（业务板块/子公司名称）及来源（哪些生产运营环节）。",
+      "guidance_sha256": "0b4e91a154220e2cd490ad5cf98263fcfac2c014bde03e5b5a14fe54c99a192b"
+    },
+    {
+      "item_id": "38",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "公司在大气污染物排放方面遵守的政策法规及相关规定。",
+      "guidance_sha256": "45038f35e836de11af634c4c0b1497ca5c8b4f995c447378c3a7824e49e7f258"
+    },
+    {
+      "item_id": "39",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "【治理】公司在大气污染物排放方面的治理结构和内部制度。",
+      "guidance_sha256": "0d98613bfda85e9823463c016e3b280d0729b6b55674d5dbbf406bd5c1ab3644"
+    },
+    {
+      "item_id": "40",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "【战略】公司在大气污染物排放方面的规划、策略和方法。",
+      "guidance_sha256": "72d1e13b8f02b159310cef3e1bc0d3686e389f6edb5c1fd8a3ae0d9ae8f8c5c7"
+    },
+    {
+      "item_id": "41",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "【影响、风险和机遇管理】公司在大气污染物排放方面的管理流程和措施。",
+      "guidance_sha256": "a566b40ee6803ef6f212ac0ea1679f8541df541e7f77d7ec85abdef87eada459"
+    },
+    {
+      "item_id": "42",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "【指标与目标】公司大气污染物排放方面设定的目标及相关指标。",
+      "guidance_sha256": "fdc09211fc8bd4faae36717f668a909ffaddf747c808630f31d77c1b93593598"
+    },
+    {
+      "item_id": "43",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "公司发生大气污染物排放事件的具体情况。",
+      "guidance_sha256": "8d4646741cfd8addfdf6a7c127a38722624037a2e8b7fcd8fc364f2e758b9ac3"
+    },
+    {
+      "item_id": "44",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "公司土壤污染物排放类别，以及对应产生的主体（业务板块/子公司名称）及来源（哪些生产运营环节）。",
+      "guidance_sha256": "38e093d2a6d4a619f54dc62912f1d459e1eb040cfabf15edf800bc018b1f5b24"
+    },
+    {
+      "item_id": "45",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "公司在土壤污染物排放方面遵守的政策法规及相关规定。",
+      "guidance_sha256": "2158c71cfa5d35c48025da7acee2c137776e8f26cb4e99e87176ad22550c523b"
+    },
+    {
+      "item_id": "46",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "【治理】公司在土壤污染物排放方面的治理结构和内部制度。",
+      "guidance_sha256": "4bc71856b3e0e56f6e7fa90b66fd31bcaa1af7439ace6bfde76767c6abab7b6f"
+    },
+    {
+      "item_id": "47",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "【战略】公司在土壤污染物排放方面的规划、策略和方法。",
+      "guidance_sha256": "870068ac020e4d20ac0e7ad8d1fea086e206e02ee7701a547ea8694cc1dcc0aa"
+    },
+    {
+      "item_id": "48",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "【影响、风险和机遇管理】公司在土壤污染物排放方面的管理流程和措施。",
+      "guidance_sha256": "42f1ca1fa452351296c4601a3829d00f8718377fab5be960a7f37234ce4264e2"
+    },
+    {
+      "item_id": "49",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "【指标与目标】公司土壤污染物排放方面设定的目标及相关指标。",
+      "guidance_sha256": "28953facb376d485e4e870d07d44f0d2ff923c8843b8593bde7cb19762069002"
+    },
+    {
+      "item_id": "50",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "公司发生土壤污染物排放事件的具体情况。",
+      "guidance_sha256": "1ad60c82811a6eaa5e7e5e11ac7775dcea5763643f4f8f7c4499a8ee0fdce12c"
+    },
+    {
+      "item_id": "51",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "公司噪声污染类别，以及对应产生的主体（业务板块/子公司名称）及来源（哪些生产运营环节）。",
+      "guidance_sha256": "d5b577aa71439d80c4987670697a7acfba10c207d5359d20cd91a616aeea74bf"
+    },
+    {
+      "item_id": "52",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "公司在噪声污染方面遵守的政策法规及相关规定。",
+      "guidance_sha256": "81470be4501e3d4e6958b5b04eff4ff9acdf3c1aeeca74ab1f1202ff9b957cd5"
+    },
+    {
+      "item_id": "53",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "【治理】公司在噪声污染方面的治理结构和内部制度。",
+      "guidance_sha256": "aa80753a87f8db0b2468014cd8c0996f3a85d22f8070f0fb10b6c04952e12174"
+    },
+    {
+      "item_id": "54",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "【战略】公司在噪声污染方面的规划、策略和方法。",
+      "guidance_sha256": "2ce6a0adf61ef9d3042b9c7c0c5bc468fc1b62ad4ad24e804e4f263eb9a6b463"
+    },
+    {
+      "item_id": "55",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "【影响、风险和机遇管理】公司在噪声污染方面的管理流程和措施。",
+      "guidance_sha256": "126a2d3352c0323a8c82a9989841af196548ae42adb2acc8dd17b52d1a02fff0"
+    },
+    {
+      "item_id": "56",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "【指标与目标】公司噪声污染物方面设定的目标及相关指标。",
+      "guidance_sha256": "0d48f1b447a963704e74297c44e752dbf55d8e8180f6f5d2fdd9f33c910f06b3"
+    },
+    {
+      "item_id": "57",
+      "page_index": 11,
+      "section": "环境维度议题",
+      "subsection": "污染物排放",
+      "title": "公司发生噪声污染事件的具体情况。",
+      "guidance_sha256": "db8c41e3087013e6c7352b083960446f96ee87c15669658c4ce66524ff570f6f"
+    },
+    {
+      "item_id": "58",
+      "page_index": 12,
+      "section": "环境维度议题",
+      "subsection": "废弃物处理",
+      "title": "公司产生的有害及无害废弃物的主要类型，以及对应生产运营过程中的产生环节。",
+      "guidance_sha256": "dfda1aa411e032e0b5d82e1a2a37467f65db9601122aef5131aeabd146f7746b"
+    },
+    {
+      "item_id": "59",
+      "page_index": 12,
+      "section": "环境维度议题",
+      "subsection": "废弃物处理",
+      "title": "公司在有害及无害废弃物管理方面遵守的政策法规和相关规定。",
+      "guidance_sha256": "b62253dc1aeac8a7c72376ae73cf39a8be93e712e82a2d1dc6a6ece3c6ea7550"
+    },
+    {
+      "item_id": "60",
+      "page_index": 12,
+      "section": "环境维度议题",
+      "subsection": "废弃物处理",
+      "title": "【治理】公司在废弃物管理方面的治理结构和内部制度。",
+      "guidance_sha256": "b2719f2bbc263d1238c4f8e4422bfdca984eb5a4725b2ef1a236c5ff3728024b"
+    },
+    {
+      "item_id": "61",
+      "page_index": 12,
+      "section": "环境维度议题",
+      "subsection": "废弃物处理",
+      "title": "【战略】公司在废弃物处理方面的规划、策略和方法。",
+      "guidance_sha256": "466f87fb42e4e5f9eb8ecc59aae6c50f0a65049bde39345f458663792f1f85e5"
+    },
+    {
+      "item_id": "62",
+      "page_index": 12,
+      "section": "环境维度议题",
+      "subsection": "废弃物处理",
+      "title": "【影响、风险和机遇管理】公司在废弃物处理方面的管理流程和措施。",
+      "guidance_sha256": "e2fc7446eefd30d0312ee16c0720fd893f2c2131a1946b9d2db81b4c89b2892e"
+    },
+    {
+      "item_id": "63",
+      "page_index": 12,
+      "section": "环境维度议题",
+      "subsection": "废弃物处理",
+      "title": "【指标与目标】公司在废弃物处理方面设定的目标及相关指标。",
+      "guidance_sha256": "27af4a363441a50d8253fc95340a37ba414cf3a674835556076360721f4f98cd"
+    },
+    {
+      "item_id": "64",
+      "page_index": 13,
+      "section": "环境维度议题",
+      "subsection": "应对气候变化",
+      "title": "公司温室气体的产生环节、对应的来源及种类。",
+      "guidance_sha256": "b227ddb26f83d7526cb26d6d81986d010bf670dfe2b239a8dc7c61cdae9941eb"
+    },
+    {
+      "item_id": "65",
+      "page_index": 13,
+      "section": "环境维度议题",
+      "subsection": "应对气候变化",
+      "title": "公司在应对气候变化方面遵守的政策法规及相关规定。",
+      "guidance_sha256": "ecfce21a38fb9dda7fa762f84f8d554ece33f9c5c0440e18efbcd6229d4fb10c"
+    },
+    {
+      "item_id": "66",
+      "page_index": 13,
+      "section": "环境维度议题",
+      "subsection": "应对气候变化",
+      "title": "【治理】公司在应对气候变化方面的治理结构和内部制度。",
+      "guidance_sha256": "292658cb45cd6318636c95802a14ff8f6f2c7dc6ed3a55c3cbdcffb551b5b0d7"
+    },
+    {
+      "item_id": "67",
+      "page_index": 13,
+      "section": "环境维度议题",
+      "subsection": "应对气候变化",
+      "title": "【战略】公司合理预期可能在短期、中期或长期影响其现金流量、融资渠道或资本成本的气候相关风险和机遇。",
+      "guidance_sha256": "502f57c7936210bb6d9f68499d4a4ba7fd888fd1b40284cc81af37ffa7189224"
+    },
+    {
+      "item_id": "68",
+      "page_index": 13,
+      "section": "环境维度议题",
+      "subsection": "应对气候变化",
+      "title": "【战略】气候相关风险和机遇对公司策略和决策的影响。",
+      "guidance_sha256": "46d69bc7775cce4fa2303e841d1f22b8f7e83ddd8b90c9facb94c12ca2df87bf"
+    },
+    {
+      "item_id": "69",
+      "page_index": 13,
+      "section": "环境维度议题",
+      "subsection": "应对气候变化",
+      "title": "【战略】公司评估战略、商业模式等对气候变化的适应性。",
+      "guidance_sha256": "ac497a3e4aa227eaca6d47353bb54cc0a1f36e33db517fa6d2da306800f85bc5"
+    },
+    {
+      "item_id": "70",
+      "page_index": 13,
+      "section": "环境维度议题",
+      "subsection": "应对气候变化",
+      "title": "【战略】公司为应对气候相关风险和机遇的转型计划、措施及其进展。",
+      "guidance_sha256": "f39645ca0e4b3e745cfb10ad4e3979f6e062b7dfda8ea7e6af60c120aca3240a"
+    },
+    {
+      "item_id": "71",
+      "page_index": 13,
+      "section": "环境维度议题",
+      "subsection": "应对气候变化",
+      "title": "【影响、风险和机遇管理】公司在应对气候变化方面的管理流程和措施。",
+      "guidance_sha256": "0d58e4b8dd261a98add8c954410efafe82d02fdb8bbb1fa1af8cf5bedc344b48"
+    },
+    {
+      "item_id": "72",
+      "page_index": 13,
+      "section": "环境维度议题",
+      "subsection": "应对气候变化",
+      "title": "【指标与目标】公司在应对气候变化方面的设定的目标及相关指标。",
+      "guidance_sha256": "ee92a64574e5a9085755d3cdbb5b8d546b62bdfec58a0bb034f6a8b94b3ac4de"
+    },
+    {
+      "item_id": "73",
+      "page_index": 13,
+      "section": "环境维度议题",
+      "subsection": "应对气候变化",
+      "title": "【指标与目标】公司在应对气候变化方面开展的相关实践措施。",
+      "guidance_sha256": "13543923f1c1a2f5019dc00e53da8a41e2f1afea8c5b75dcb1e982d79aed0f2a"
+    },
+    {
+      "item_id": "74",
+      "page_index": 13,
+      "section": "环境维度议题",
+      "subsection": "应对气候变化",
+      "title": "【指标与目标】公司参与碳排放权交易市场情况。",
+      "guidance_sha256": "a73457cf52c25558de38d44f3da9ad331f642e981537367b4104e587f552f71f"
+    },
+    {
+      "item_id": "75",
+      "page_index": 14,
+      "section": "环境维度议题",
+      "subsection": "循环经济",
+      "title": "公司开展循环经济相关活动涉及的主要运营环节和资源类别。",
+      "guidance_sha256": "994df26d6f6ed2b59a435e3ac3d592e240690b23e7094664f8242028c041bb6a"
+    },
+    {
+      "item_id": "76",
+      "page_index": 14,
+      "section": "环境维度议题",
+      "subsection": "循环经济",
+      "title": "公司在循环经济方面遵守的政策法规及相关规定。",
+      "guidance_sha256": "b9173fade019d4d5579bccecddcece0a0c4b5c0e2f2b879e2966af6dac26b55c"
+    },
+    {
+      "item_id": "77",
+      "page_index": 14,
+      "section": "环境维度议题",
+      "subsection": "循环经济",
+      "title": "【治理】公司在循环经济方面的治理结构和内部制度。",
+      "guidance_sha256": "894d9afde345cac256e690569d0e8d02e670d483d8247a10ce9bfa7d640be9c0"
+    },
+    {
+      "item_id": "78",
+      "page_index": 14,
+      "section": "环境维度议题",
+      "subsection": "循环经济",
+      "title": "【战略】公司在循环经济方面的规划、策略和方法。",
+      "guidance_sha256": "9b1b1bf1832f389111f21ff5380fed8820665b6da9d64e91e351766d92b2685c"
+    },
+    {
+      "item_id": "79",
+      "page_index": 14,
+      "section": "环境维度议题",
+      "subsection": "循环经济",
+      "title": "【影响、风险和机遇管理】公司在循环经济方面的管理流程和措施。",
+      "guidance_sha256": "fd84fd11576c771c4f42cbd8a1e17fc11357652ec95c2aa6187b468f35c82fdf"
+    },
+    {
+      "item_id": "80",
+      "page_index": 14,
+      "section": "环境维度议题",
+      "subsection": "循环经济",
+      "title": "【指标与目标】公司在循环经济方面设定的目标及相关指标。",
+      "guidance_sha256": "423d7d57df33f548fed0a219facb78586e16a66af08cb8f3ef673c0c20dffb5a"
+    },
+    {
+      "item_id": "81",
+      "page_index": 15,
+      "section": "环境维度议题",
+      "subsection": "生态系统和生物多样性保护",
+      "title": "公司涉及生态系统和生物多样性保护的运营点和运营环节。",
+      "guidance_sha256": "044e22c7328e244dcfa92df4db6df8ba1a773dc20e079baa44c26926ee732ee2"
+    },
+    {
+      "item_id": "82",
+      "page_index": 15,
+      "section": "环境维度议题",
+      "subsection": "生态系统和生物多样性保护",
+      "title": "公司在生态系统和生物多样性保护方面遵守的政策法规及相关规定。",
+      "guidance_sha256": "06b93bfefd0245705e5107b70abd5966347a93333001305a455a404710bbcb79"
+    },
+    {
+      "item_id": "83",
+      "page_index": 15,
+      "section": "环境维度议题",
+      "subsection": "生态系统和生物多样性保护",
+      "title": "【治理】公司在生态系统和生物多样性保护方面的治理结构和内部制度。",
+      "guidance_sha256": "dc10a4f6ef39ff8bb09308af23495fad6a1f1f36e8f723d59445ea2f0c9c2b3f"
+    },
+    {
+      "item_id": "84",
+      "page_index": 15,
+      "section": "环境维度议题",
+      "subsection": "生态系统和生物多样性保护",
+      "title": "【战略】公司在生态系统和生物多样性保护方面的规划、策略和方法。",
+      "guidance_sha256": "09a3acb16f12b90eaf80b26be61e813ce363430802c69a8ec6e0dc929cd7af0b"
+    },
+    {
+      "item_id": "85",
+      "page_index": 15,
+      "section": "环境维度议题",
+      "subsection": "生态系统和生物多样性保护",
+      "title": "【影响、风险和机遇管理】公司在生态系统和生物多样性保护方面的管理流程和措施。",
+      "guidance_sha256": "f4e0c90272e3da6bc02120930f0ed6a4bd2f61d1b9e6f3e9577c998c2f62184f"
+    },
+    {
+      "item_id": "86",
+      "page_index": 15,
+      "section": "环境维度议题",
+      "subsection": "生态系统和生物多样性保护",
+      "title": "公司在降低对生态系统和生物多样性影响和依赖方面采取的行动与取得的效果。",
+      "guidance_sha256": "bcee9d3383985e41e7bc57dc83924783fa8f14e9ed78ad90ea094e0b41258208"
+    },
+    {
+      "item_id": "87",
+      "page_index": 15,
+      "section": "环境维度议题",
+      "subsection": "生态系统和生物多样性保护",
+      "title": "公司在生态保护红线范围内，退出生产经营活动、处置相关设施等情况。",
+      "guidance_sha256": "0cc163dcb28cd41c52a0414fd7aaddb394c488bb899ec5d4c75b3fdc6faefb74"
+    },
+    {
+      "item_id": "88",
+      "page_index": 15,
+      "section": "环境维度议题",
+      "subsection": "生态系统和生物多样性保护",
+      "title": "公司保护和恢复重要生态功能或生态环境敏感脆弱区域等方面采取的措施与取得的效果。",
+      "guidance_sha256": "d73fa3a11ed765ea65912f9b0dce832d945679f426fe9ae51175f0f8a946bbc1"
+    },
+    {
+      "item_id": "89",
+      "page_index": 15,
+      "section": "环境维度议题",
+      "subsection": "生态系统和生物多样性保护",
+      "title": "公司在野生动植物保护、自然栖息地保护恢复等方面采取的措施与取得的效果。",
+      "guidance_sha256": "fc348b574301136f8e33abd03d0035b7d9fe9ac04fb38e44265114974c98a9a6"
+    },
+    {
+      "item_id": "90",
+      "page_index": 15,
+      "section": "环境维度议题",
+      "subsection": "生态系统和生物多样性保护",
+      "title": "公司在遗传资源获取、惠益分享等方面采取的措施与取得的效果。",
+      "guidance_sha256": "7a38e1d6c914f83b0551ea6be7cbf0ea72e83d935f01e69972620c35518b9d1e"
+    },
+    {
+      "item_id": "91",
+      "page_index": 15,
+      "section": "环境维度议题",
+      "subsection": "生态系统和生物多样性保护",
+      "title": "【指标与目标】公司在生态系统和生物多样性保护方面的设定的目标及相关指标。",
+      "guidance_sha256": "239b9e3797f8dda0adaa3e8f409fb032e8dddbef580e3cef483833c45c494901"
+    },
+    {
+      "item_id": "92",
+      "page_index": 16,
+      "section": "社会维度议题",
+      "subsection": "员工雇佣与权益",
+      "title": "公司在员工雇佣与权益方面遵守的政策法规及相关规定。",
+      "guidance_sha256": "c7d5a49e77bc5e4d431181459fab4a5e11072d0dbdc8b4382e1c3335ede4c352"
+    },
+    {
+      "item_id": "93",
+      "page_index": 16,
+      "section": "社会维度议题",
+      "subsection": "员工雇佣与权益",
+      "title": "【治理】公司在员工雇佣与权益方面的治理架构和内部制度等。",
+      "guidance_sha256": "9b205410a24044c87ee96356e7afc24d236b4d7591082f30679b9f81c7d0c7db"
+    },
+    {
+      "item_id": "94",
+      "page_index": 16,
+      "section": "社会维度议题",
+      "subsection": "员工雇佣与权益",
+      "title": "【战略】公司在员工雇佣与权益方面的规划、策略和方法。",
+      "guidance_sha256": "1f727f8bd3392de13a982c22251b2870f0f776129fbaaad67c33a48dcdf2d4ae"
+    },
+    {
+      "item_id": "95",
+      "page_index": 16,
+      "section": "社会维度议题",
+      "subsection": "员工雇佣与权益",
+      "title": "【影响、风险和机遇管理】公司在员工雇佣与权益方面的管理流程和措施。",
+      "guidance_sha256": "b3824b24f728cad8fc8c30c459e5f1e7ddba5e9bf1f794fbb9fb234d4ee9d215"
+    },
+    {
+      "item_id": "96",
+      "page_index": 16,
+      "section": "社会维度议题",
+      "subsection": "员工雇佣与权益",
+      "title": "【指标与目标】公司在员工雇佣与权益方面设定的目标及相关指标。",
+      "guidance_sha256": "bff0df8e7fa2c70abdf006d9bc4eb9e7f8159ce7a94f3eec569ce047f7732da9"
+    },
+    {
+      "item_id": "97",
+      "page_index": 16,
+      "section": "社会维度议题",
+      "subsection": "员工雇佣与权益",
+      "title": "公司发生的劳工纠纷和重大员工变动情况。",
+      "guidance_sha256": "679c94848299287e5f0372f8b8011788e3ce4619ec4ae5a28b1825fce50eef00"
+    },
+    {
+      "item_id": "98",
+      "page_index": 17,
+      "section": "社会维度议题",
+      "subsection": "职业健康与安全",
+      "title": "公司在职业健康与安全方面遵守的政策法规及相关规定。",
+      "guidance_sha256": "4a69637f16775ac23e4696b88697cc6fdb00bda7d6877301774d12c5056b10d7"
+    },
+    {
+      "item_id": "99",
+      "page_index": 17,
+      "section": "社会维度议题",
+      "subsection": "职业健康与安全",
+      "title": "【治理】公司在职业健康与安全方面的治理架构和内部制度等。",
+      "guidance_sha256": "709d8b73c01f0fef19049e6d95b81815952d7372a3d30b38b29057c2327e3a6e"
+    },
+    {
+      "item_id": "100",
+      "page_index": 17,
+      "section": "社会维度议题",
+      "subsection": "职业健康与安全",
+      "title": "【战略】公司在职业健康与安全方面的规划、策略和方法。",
+      "guidance_sha256": "c25a6e7712142ef500d9209e882ed96f37ae2a8fa8e60c52eb839f897808962b"
+    },
+    {
+      "item_id": "101",
+      "page_index": 17,
+      "section": "社会维度议题",
+      "subsection": "职业健康与安全",
+      "title": "【影响、风险和机遇管理】公司在职业健康与安全方面的管理流程和措施。",
+      "guidance_sha256": "659771531777ae17e09879be9d7adbd8944e8a0514814f19d3c1a1bfd63f7eee"
+    },
+    {
+      "item_id": "102",
+      "page_index": 17,
+      "section": "社会维度议题",
+      "subsection": "职业健康与安全",
+      "title": "【指标与目标】公司在职业健康与安全方面设定的目标及相关指标。",
+      "guidance_sha256": "212afa052e681627880788165f118b3dea3ede1f0f904c88312840e0d6848aae"
+    },
+    {
+      "item_id": "103",
+      "page_index": 17,
+      "section": "社会维度议题",
+      "subsection": "职业健康与安全",
+      "title": "公司发生的安全事故情况。",
+      "guidance_sha256": "5606124b3f005e64330a948d548ce03b2d01b5553eb60076e5bca91a8555e366"
+    },
+    {
+      "item_id": "104",
+      "page_index": 18,
+      "section": "社会维度议题",
+      "subsection": "员工培训与发展",
+      "title": "公司员工培训与发展方面遵守的政策法规及相关规定。",
+      "guidance_sha256": "b41669cc240b4a222f5b2a068521a5f5b2d57317d724dc9d4b05b29aec0baaf0"
+    },
+    {
+      "item_id": "105",
+      "page_index": 18,
+      "section": "社会维度议题",
+      "subsection": "员工培训与发展",
+      "title": "【治理】公司在员工培训与发展方面的治理架构和内部制度等。",
+      "guidance_sha256": "4c067c2acae8e5643a68745687a7a4cd7f93dcad4672897a03013821e1591f38"
+    },
+    {
+      "item_id": "106",
+      "page_index": 18,
+      "section": "社会维度议题",
+      "subsection": "员工培训与发展",
+      "title": "【战略】公司在员工培训与发展方面的规划、策略和方法。",
+      "guidance_sha256": "71920f02a42fe48c2c5f918028c450df279497407c0df05c96b0d028aa3f06b0"
+    },
+    {
+      "item_id": "107",
+      "page_index": 18,
+      "section": "社会维度议题",
+      "subsection": "员工培训与发展",
+      "title": "【影响、风险和机遇管理】公司在员工培训与发展方面的管理流程和措施。",
+      "guidance_sha256": "b5220a86a93cd11d596356149c4dc8230e5ae72699e3e7bf00a3f1d8166caaeb"
+    },
+    {
+      "item_id": "108",
+      "page_index": 18,
+      "section": "社会维度议题",
+      "subsection": "员工培训与发展",
+      "title": "【指标与目标】公司在员工培训与发展方面方面设定的目标及相关指标。",
+      "guidance_sha256": "d5e22df5ae2e693cae184879a2898dd55b3d07e6b3b8a15b09501dcc73003002"
+    },
+    {
+      "item_id": "109",
+      "page_index": 19,
+      "section": "社会维度议题",
+      "subsection": "创新驱动",
+      "title": "公司在创新驱动方面遵守的政策法规及相关规定。",
+      "guidance_sha256": "9ad6f405cef0835b2459c0252d2eb5a425221e2dcce5d2907a3eb7bec56d0b96"
+    },
+    {
+      "item_id": "110",
+      "page_index": 19,
+      "section": "社会维度议题",
+      "subsection": "创新驱动",
+      "title": "【治理】公司在创新驱动方面的治理结构和内部制度。",
+      "guidance_sha256": "83f158b255007060f6d566db889f451403633b6be14db5e9156d50f1f9738d87"
+    },
+    {
+      "item_id": "111",
+      "page_index": 19,
+      "section": "社会维度议题",
+      "subsection": "创新驱动",
+      "title": "【战略】公司在创新驱动方面的规划、策略和方法。",
+      "guidance_sha256": "6ef83491f9628d3d562787f74be36903bd705744e35b0b4f4235ecfcebcb6703"
+    },
+    {
+      "item_id": "112",
+      "page_index": 19,
+      "section": "社会维度议题",
+      "subsection": "创新驱动",
+      "title": "【影响、风险和机遇管理】公司在科技创新方面的管理流程和措施。",
+      "guidance_sha256": "b71502f0f1685756930c4af8eba739b92b26c3ccbd6dc1eaf5e2604b9d0c0591"
+    },
+    {
+      "item_id": "113",
+      "page_index": 19,
+      "section": "社会维度议题",
+      "subsection": "创新驱动",
+      "title": "【指标与目标】公司在创新驱动方面设定的目标及相关指标。",
+      "guidance_sha256": "51475552a94ed67799e25c65f663791a45db8ff1bca22e4b8ae3f57bd083bc5f"
+    },
+    {
+      "item_id": "114",
+      "page_index": 20,
+      "section": "社会维度议题",
+      "subsection": "科技伦理",
+      "title": "公司从事科技研究、技术开发等科技活动的领域及相关业务。",
+      "guidance_sha256": "77b046f4344bb249b5a9d788a6fd00d7a132963750d0e12e1d1894e321e8bf1e"
+    },
+    {
+      "item_id": "115",
+      "page_index": 20,
+      "section": "社会维度议题",
+      "subsection": "科技伦理",
+      "title": "公司在科技伦理方面遵守的政策法规及相关规定。",
+      "guidance_sha256": "4157d8d77ce73342183f81a0aff5c06ce28b18d1903bf623cd998bc720b9efc3"
+    },
+    {
+      "item_id": "116",
+      "page_index": 20,
+      "section": "社会维度议题",
+      "subsection": "科技伦理",
+      "title": "【治理】公司在科技伦理方面的治理结构和内部制度。",
+      "guidance_sha256": "cfc647c6d0adc74e96f999b4c56207386beea31242a2cfa4a96a00ff473760e8"
+    },
+    {
+      "item_id": "117",
+      "page_index": 20,
+      "section": "社会维度议题",
+      "subsection": "科技伦理",
+      "title": "【战略】公司在科技伦理方面的规划、策略和方法。",
+      "guidance_sha256": "017790d000327ebc4913b8435ea18a4d22f6acad1f8522355a3a9febc7df355e"
+    },
+    {
+      "item_id": "118",
+      "page_index": 20,
+      "section": "社会维度议题",
+      "subsection": "科技伦理",
+      "title": "【影响、风险和机遇管理】公司在科技伦理方面的管理流程和措施。",
+      "guidance_sha256": "898a1b720bd794d193cd0116d665828b58994d8592fdcccdfc85bb4c4fa6aabc"
+    },
+    {
+      "item_id": "119",
+      "page_index": 20,
+      "section": "社会维度议题",
+      "subsection": "科技伦理",
+      "title": "【指标与目标】公司在科学伦理方面设定的目标及相关指标。",
+      "guidance_sha256": "8ac1916441862425dc492fb959c2b13036e0f86768e334eac5e84110184e9dca"
+    },
+    {
+      "item_id": "120",
+      "page_index": 20,
+      "section": "社会维度议题",
+      "subsection": "科技伦理",
+      "title": "公司违反科技伦理的行为。",
+      "guidance_sha256": "afc1e81c9ae4219df322a7ccac1f41bef4723a9815108075cdc09c4cf6c70819"
+    },
+    {
+      "item_id": "121",
+      "page_index": 21,
+      "section": "社会维度议题",
+      "subsection": "产品和服务安全",
+      "title": "公司在产品和服务质量方面遵守的政策法规及相关规定。",
+      "guidance_sha256": "82538e4850f80779b9355ab41870bdde06f8fac4794619224f4a5c61c39e7abd"
+    },
+    {
+      "item_id": "122",
+      "page_index": 21,
+      "section": "社会维度议题",
+      "subsection": "产品和服务安全",
+      "title": "【治理】公司在产品和服务质量方面的治理结构和内部制度。",
+      "guidance_sha256": "d427e4d9e3b7474272b82821b66e527fff769c93708272af8b0b54e6ac5c9d33"
+    },
+    {
+      "item_id": "123",
+      "page_index": 21,
+      "section": "社会维度议题",
+      "subsection": "产品和服务安全",
+      "title": "【战略】公司在产品和服务质量方面的规划、策略和方法。",
+      "guidance_sha256": "6fc056fe38da3afd430656d673a7337030f98d01a4ea76ce50976cc8af3003d6"
+    },
+    {
+      "item_id": "124",
+      "page_index": 21,
+      "section": "社会维度议题",
+      "subsection": "产品和服务安全",
+      "title": "【影响、风险和机遇管理】公司在产品和服务质量方面的管理流程和措施。",
+      "guidance_sha256": "d06f10f007b33b1fb96e0483f1694d0d7eeaeab49ec297f005548488012d83bf"
+    },
+    {
+      "item_id": "125",
+      "page_index": 21,
+      "section": "社会维度议题",
+      "subsection": "产品和服务安全",
+      "title": "公司产品召回等售后服务制度执行情况。",
+      "guidance_sha256": "ab67260de35ad314e00e939bb719fc5f090fb4fd97563121c73d2fcd89c567cf"
+    },
+    {
+      "item_id": "126",
+      "page_index": 21,
+      "section": "社会维度议题",
+      "subsection": "产品和服务安全",
+      "title": "公司在客户关系管理方面的行动措施及成果。",
+      "guidance_sha256": "84a6a5eab0b9454b43bc1b22465e2c95435cbd54c343e39da9e8c71521bf314c"
+    },
+    {
+      "item_id": "127",
+      "page_index": 21,
+      "section": "社会维度议题",
+      "subsection": "产品和服务安全",
+      "title": "公司产品和服务的可获得性情况。",
+      "guidance_sha256": "a36bd6babbfbd762344f1daa18fad072c9f64356ddeaf7175cee5bab11aeeac8"
+    },
+    {
+      "item_id": "128",
+      "page_index": 21,
+      "section": "社会维度议题",
+      "subsection": "产品和服务安全",
+      "title": "【指标与目标】公司在产品和服务质量方面设定的目标及相关指标。",
+      "guidance_sha256": "95e9efae960aff05b5df388a9e2ec596d6a7d7d0396561e85584091c529ab1a0"
+    },
+    {
+      "item_id": "129",
+      "page_index": 21,
+      "section": "社会维度议题",
+      "subsection": "产品和服务安全",
+      "title": "公司发生的产品和服务相关的安全与质量重大责任事故。",
+      "guidance_sha256": "570e46baab201a2ba5ecd6c17c0961b5e5772fb0dcab35c6ad3f2c3e6fd4745c"
+    },
+    {
+      "item_id": "130",
+      "page_index": 22,
+      "section": "社会维度议题",
+      "subsection": "数据安全与客户隐私",
+      "title": "公司涉及数据安全与客户隐私保护的主要运营环节、数据及客户隐私信息类别。",
+      "guidance_sha256": "97b1d93edd4a39af75a67c4aec9e8a7ac66efba3379476ac96e0cef7f5ed6d62"
+    },
+    {
+      "item_id": "131",
+      "page_index": 22,
+      "section": "社会维度议题",
+      "subsection": "数据安全与客户隐私",
+      "title": "公司在数据安全与客户隐私保护遵守的政策法规及相关规定。",
+      "guidance_sha256": "ac5b1505f6748a396d2561f5fee991d2fe356c6a775677aa5f46086feec2c0d7"
+    },
+    {
+      "item_id": "132",
+      "page_index": 22,
+      "section": "社会维度议题",
+      "subsection": "数据安全与客户隐私",
+      "title": "【治理】公司在数据安全与客户隐私保护方面的治理结构和内部制度。",
+      "guidance_sha256": "cc741a31586a6153c570d1e2b45044508fafe53141bd2be14c3b725070b22499"
+    },
+    {
+      "item_id": "133",
+      "page_index": 22,
+      "section": "社会维度议题",
+      "subsection": "数据安全与客户隐私",
+      "title": "【战略】公司在数据安全与客户隐私保护方面的规划、策略和方法。",
+      "guidance_sha256": "a3d9d5845cfe1090204fd0bc3647e584d4829e9727ca42e9c3667e2e40a260d7"
+    },
+    {
+      "item_id": "134",
+      "page_index": 22,
+      "section": "社会维度议题",
+      "subsection": "数据安全与客户隐私",
+      "title": "【影响、风险和机遇管理】公司在数据安全与客户隐私保护方面的管理流程和措施。",
+      "guidance_sha256": "35522ad6505db36e2942644c72bac0fea857223290ae7de1664036f1a66f0f0c"
+    },
+    {
+      "item_id": "135",
+      "page_index": 22,
+      "section": "社会维度议题",
+      "subsection": "数据安全与客户隐私",
+      "title": "【指标与目标】公司在数据安全与客户隐私保护方面设定的目标及相关指标。",
+      "guidance_sha256": "e5abf71d2822372467d825ad5a744b14d83c2d8958fee6d723e07f36c0b5121b"
+    },
+    {
+      "item_id": "136",
+      "page_index": 22,
+      "section": "社会维度议题",
+      "subsection": "数据安全与客户隐私",
+      "title": "公司发生的数据安全事件的具体情况。",
+      "guidance_sha256": "0c3dbbde38668cb3255b0eabb2d67d56a8a996b12a275e2a8584f5ddca4d8273"
+    },
+    {
+      "item_id": "137",
+      "page_index": 22,
+      "section": "社会维度议题",
+      "subsection": "数据安全与客户隐私",
+      "title": "公司发生的泄露客户隐私事件的具体情况。",
+      "guidance_sha256": "634d2405294a8077328d0406dbd3b8f95596ed1979cf48fb559087c1a5f548d1"
+    },
+    {
+      "item_id": "138",
+      "page_index": 23,
+      "section": "社会维度议题",
+      "subsection": "供应链安全",
+      "title": "【治理】公司在供应链安全方面的治理结构和内部制度。",
+      "guidance_sha256": "251fdcf8e72d04e3e05e6b4f124093c85713f5da37aa1dab780db79f84462c86"
+    },
+    {
+      "item_id": "139",
+      "page_index": 23,
+      "section": "社会维度议题",
+      "subsection": "供应链安全",
+      "title": "【战略】公司在供应链安全方面的规划、策略和方法。",
+      "guidance_sha256": "1fa8882a68e54900d915bdf406a201dc7d46000811241f3c3cb270f61a780d3f"
+    },
+    {
+      "item_id": "140",
+      "page_index": 23,
+      "section": "社会维度议题",
+      "subsection": "供应链安全",
+      "title": "【影响、风险和机遇管理】公司在供应链安全方面的管理流程和措施。",
+      "guidance_sha256": "3306921ffdbf20931f4f64e5dcc539ae15dfbac818030029e131ced144f012f6"
+    },
+    {
+      "item_id": "141",
+      "page_index": 23,
+      "section": "社会维度议题",
+      "subsection": "供应链安全",
+      "title": "【指标与目标】公司在供应链安全方面设定的目标及相关指标。",
+      "guidance_sha256": "12bec3ab9baf6ebd6096101c0a3175e659d7f7af1f95edfe2fa0f88314fdc11a"
+    },
+    {
+      "item_id": "142",
+      "page_index": 24,
+      "section": "社会维度议题",
+      "subsection": "平等对待中小企业",
+      "title": "公司在平等对待中小企业方面遵守的政策法规及相关规定。",
+      "guidance_sha256": "619df82877971f387c3a7bf091b68a57f67d823ac9766b3902e700d140e21ff2"
+    },
+    {
+      "item_id": "143",
+      "page_index": 24,
+      "section": "社会维度议题",
+      "subsection": "平等对待中小企业",
+      "title": "【战略】公司在平等对待中小企业方面的规划、策略和方法。",
+      "guidance_sha256": "8af93cc970ccf951d79274cd7463f4715c1e2593d1d8f427166690c8520c8b37"
+    },
+    {
+      "item_id": "144",
+      "page_index": 24,
+      "section": "社会维度议题",
+      "subsection": "平等对待中小企业",
+      "title": "【治理】公司在平等对待中小企业方面的治理结构和内部制度。",
+      "guidance_sha256": "a4d02dc0d6f72d9648e03ae706d165bb306e4309190d92d87a0146335d761b68"
+    },
+    {
+      "item_id": "145",
+      "page_index": 24,
+      "section": "社会维度议题",
+      "subsection": "平等对待中小企业",
+      "title": "【影响、风险和机遇管理】公司在平等对待中小企业方面的管理流程和措施。",
+      "guidance_sha256": "c7ee03bb21398adc2bcdd0327f02d51896299ab51bfae021e7ba76c2e60d3bd8"
+    },
+    {
+      "item_id": "146",
+      "page_index": 24,
+      "section": "社会维度议题",
+      "subsection": "平等对待中小企业",
+      "title": "【指标与目标】公司在平等对待中小企业方面设定的目标及相关指标。",
+      "guidance_sha256": "28c5c53499da28df81184941aa36e0c93a4a4b697943f3900668e99d9ba45b93"
+    },
+    {
+      "item_id": "147",
+      "page_index": 24,
+      "section": "社会维度议题",
+      "subsection": "平等对待中小企业",
+      "title": "公司逾期未支付中小企业款项的情况。",
+      "guidance_sha256": "661f611c3f865b84cd637f36d90c8e8e8ee13896388d183d836805688800c193"
+    },
+    {
+      "item_id": "148",
+      "page_index": 25,
+      "section": "社会维度议题",
+      "subsection": "乡村振兴",
+      "title": "公司涉及乡村振兴的主要贡献领域。",
+      "guidance_sha256": "abb9eb4d7ee7c198d566413f8f224050103dd92d4217fa144baea3ce39add7dd"
+    },
+    {
+      "item_id": "149",
+      "page_index": 25,
+      "section": "社会维度议题",
+      "subsection": "乡村振兴",
+      "title": "公司在乡村振兴方面遵守的政策法律及相关规定。",
+      "guidance_sha256": "d21693c4ee6e9e609514d1b822b831cdf520bf68dff80f23c0d83d098c638cde"
+    },
+    {
+      "item_id": "150",
+      "page_index": 25,
+      "section": "社会维度议题",
+      "subsection": "乡村振兴",
+      "title": "【治理】公司在乡村振兴方面的治理结构和内部制度。",
+      "guidance_sha256": "c3f5cf09e1a001c86081054f57e98994cdd40da1e9ce491931eb18c51a6185f7"
+    },
+    {
+      "item_id": "151",
+      "page_index": 25,
+      "section": "社会维度议题",
+      "subsection": "乡村振兴",
+      "title": "【战略】公司在乡村振兴方面的规划、策略和方法。",
+      "guidance_sha256": "2f29592f162e45c1a538282dd3f58a8445870a652bb99625c5a2cb1d6593f039"
+    },
+    {
+      "item_id": "152",
+      "page_index": 25,
+      "section": "社会维度议题",
+      "subsection": "乡村振兴",
+      "title": "【影响、风险和机遇管理】公司在乡村振兴方面的管理流程和措施。",
+      "guidance_sha256": "708f1d033124c4c8bae3493675a306ba112f5cdb58ab803160c4d9202e06bd1d"
+    },
+    {
+      "item_id": "153",
+      "page_index": 25,
+      "section": "社会维度议题",
+      "subsection": "乡村振兴",
+      "title": "【指标与目标】公司在乡村振兴方面设定的目标及相关指标。",
+      "guidance_sha256": "88ee4da5a63e4703d54d35784f82c88f22d94b25f62ea2f56a38dd8982a6806e"
+    },
+    {
+      "item_id": "154",
+      "page_index": 26,
+      "section": "社会维度议题",
+      "subsection": "社会贡献",
+      "title": "公司在社会贡献领域的活动概述。",
+      "guidance_sha256": "e7da15fd41822a70e76e4b04a0cfe5292bc35bcb0a55d4878106d5528e096ec9"
+    },
+    {
+      "item_id": "155",
+      "page_index": 26,
+      "section": "社会维度议题",
+      "subsection": "社会贡献",
+      "title": "公司在社会贡献方面遵守的政策法规及相关规定。",
+      "guidance_sha256": "e83f0d0ec1dc916ba1796fc87c3beec8a62652b29a50777b44f743f145c0e8f4"
+    },
+    {
+      "item_id": "156",
+      "page_index": 26,
+      "section": "社会维度议题",
+      "subsection": "社会贡献",
+      "title": "【治理】公司在社会贡献方面的治理结构和内部制度。",
+      "guidance_sha256": "31e288ad85829c92ca1d53638b7122fdea68ae2f1511951424094fadeaa71cdc"
+    },
+    {
+      "item_id": "157",
+      "page_index": 26,
+      "section": "社会维度议题",
+      "subsection": "社会贡献",
+      "title": "【战略】公司在社会贡献方面的规划、策略和方法。",
+      "guidance_sha256": "51d428f98ae6618bbd5e90526b67aa3a774d4b12277678f47182d839279493d2"
+    },
+    {
+      "item_id": "158",
+      "page_index": 26,
+      "section": "社会维度议题",
+      "subsection": "社会贡献",
+      "title": "【影响、风险和机遇管理】公司在社会贡献方面的管理流程和措施。",
+      "guidance_sha256": "bee959c1ea9291e2350e2f7797ff809dcd667760b50716f6695e17de8c0861cb"
+    },
+    {
+      "item_id": "159",
+      "page_index": 26,
+      "section": "社会维度议题",
+      "subsection": "社会贡献",
+      "title": "【指标与目标】公司在社会贡献方面设定的目标及相关指标。",
+      "guidance_sha256": "ec1838cb24e9a22815a193390515b3e4e560e26f3813bad49fe4ea2b34d770d9"
+    },
+    {
+      "item_id": "160",
+      "page_index": 27,
+      "section": "可持续发展治理",
+      "subsection": "反商业贿赂及反贪污",
+      "title": "公司在反商业贿赂及反贪污方面遵守的政策法规及相关规定。",
+      "guidance_sha256": "f0d28dc1682db728f0d2a248958ab9c1aeb989f2d8536e8074baf64b8690b1d0"
+    },
+    {
+      "item_id": "161",
+      "page_index": 27,
+      "section": "可持续发展治理",
+      "subsection": "反商业贿赂及反贪污",
+      "title": "【治理】公司在反商业贿赂及反贪污方面的治理结构和内部制度。",
+      "guidance_sha256": "e06fdf9bbaae59d784cd3ad62e6b5f5c955a36a11ca75a6f93627e1fff0ff7a0"
+    },
+    {
+      "item_id": "162",
+      "page_index": 27,
+      "section": "可持续发展治理",
+      "subsection": "反商业贿赂及反贪污",
+      "title": "【战略】公司在反商业贿赂及反贪污的规划、策略和方法。",
+      "guidance_sha256": "1603e6722e1016dc0c3acd2aa2378b45ca04beaf6769c63c40ff314533e88a2b"
+    },
+    {
+      "item_id": "163",
+      "page_index": 27,
+      "section": "可持续发展治理",
+      "subsection": "反商业贿赂及反贪污",
+      "title": "【影响、风险和机遇管理】公司在反商业贿赂及反贪污方面的影响、风险和机遇管理流程和措施。",
+      "guidance_sha256": "e2ed272fdc029bf3558e815f496528fcc3f3ab422d9a6dbaa7ab8d72af74e5c8"
+    },
+    {
+      "item_id": "164",
+      "page_index": 27,
+      "section": "可持续发展治理",
+      "subsection": "反商业贿赂及反贪污",
+      "title": "【指标与目标】公司在反商业贿赂及反贪污方面设定的目标及相关指标。",
+      "guidance_sha256": "149a9382775f7a0a9cf94f64db9000c115f0c7805b59e75efe40b45140136212"
+    },
+    {
+      "item_id": "165",
+      "page_index": 27,
+      "section": "可持续发展治理",
+      "subsection": "反商业贿赂及反贪污",
+      "title": "公司发生的商业贿赂及贪污事件的具体情况。",
+      "guidance_sha256": "f4d4e6f489949477b06d2224ec705f44da0543c57e04e9d5502db3e0ee8bad98"
+    },
+    {
+      "item_id": "166",
+      "page_index": 28,
+      "section": "可持续发展治理",
+      "subsection": "反不正当竞争",
+      "title": "公司在反不正当竞争方面遵守的政策法规及相关规定。",
+      "guidance_sha256": "81dedca126919ee8c3c579ad8e7fd55ff2224afcd7601561ccbdc3eac16e103e"
+    },
+    {
+      "item_id": "167",
+      "page_index": 28,
+      "section": "可持续发展治理",
+      "subsection": "反不正当竞争",
+      "title": "【治理】公司在反不正当竞争方面的治理结构与内部制度。",
+      "guidance_sha256": "4de876231b6412e49fc1fe3300cf29419be2fcc4f803fd8f4aa5e39793f48bd4"
+    },
+    {
+      "item_id": "168",
+      "page_index": 28,
+      "section": "可持续发展治理",
+      "subsection": "反不正当竞争",
+      "title": "【战略】公司在反不正当竞争方面的规划、策略和方法。",
+      "guidance_sha256": "c34d5df73b089e647bdfd6ca0475c63eca4433bcce5e95a9fff5005e892ffafc"
+    },
+    {
+      "item_id": "169",
+      "page_index": 28,
+      "section": "可持续发展治理",
+      "subsection": "反不正当竞争",
+      "title": "【影响、风险和机遇管理】公司在反不正当竞争方面的影响、风险和机遇管理流程和措施。",
+      "guidance_sha256": "61ff7719b51ccfd5f9163cc0c7850c3e87d402cc06b1c766758bfcccc4f2acca"
+    },
+    {
+      "item_id": "170",
+      "page_index": 28,
+      "section": "可持续发展治理",
+      "subsection": "反不正当竞争",
+      "title": "【指标与目标】公司在反不正当竞争方面设定的目标及相关指标。",
+      "guidance_sha256": "06b7c2915aae508790c20ea7ee3a9fc35a1580f81f9df66f4164e9e0072bc7f6"
+    },
+    {
+      "item_id": "171",
+      "page_index": 28,
+      "section": "可持续发展治理",
+      "subsection": "反不正当竞争",
+      "title": "公司在报告期内发生的不正当竞争事件。",
+      "guidance_sha256": "5cd2aeb826d1f1e09e2f3f484f4cb712f9bb2a5b3e3105ec346e1dfa33caaf2d"
+    },
+    {
+      "item_id": "172",
+      "page_index": 29,
+      "section": "ESG数据表和附注",
+      "subsection": "ESG数据表",
+      "title": "环境合规管理数据表。",
+      "guidance_sha256": "161ad4c7f40e7872725c612c41bccb917f7611b0aaa64183dc2033433f8c800f"
+    },
+    {
+      "item_id": "173",
+      "page_index": 29,
+      "section": "ESG数据表和附注",
+      "subsection": "ESG数据表",
+      "title": "能源利用数据表。",
+      "guidance_sha256": "33808838eb9c75d3073bc435d0f3036f2cd2ff9da705b2335d59c448041c0c1f"
+    },
+    {
+      "item_id": "174",
+      "page_index": 29,
+      "section": "ESG数据表和附注",
+      "subsection": "ESG数据表",
+      "title": "水资源利用数据表。",
+      "guidance_sha256": "5503a7669af69421631097c4f191114a09ca6d72bfce001ba288bb24f00442d4"
+    },
+    {
+      "item_id": "175",
+      "page_index": 29,
+      "section": "ESG数据表和附注",
+      "subsection": "ESG数据表",
+      "title": "污染物排放数据表。",
+      "guidance_sha256": "72c584b08662e164c52a3b512c5bb625613914f1a37705e269f4d959f89ad2b3"
+    },
+    {
+      "item_id": "176",
+      "page_index": 29,
+      "section": "ESG数据表和附注",
+      "subsection": "ESG数据表",
+      "title": "废弃物处理数据表。",
+      "guidance_sha256": "0dc9774b3ea0f35e2784a5c878191565f8772270cda6f8c3c7fce2b588b2b75d"
+    },
+    {
+      "item_id": "177",
+      "page_index": 29,
+      "section": "ESG数据表和附注",
+      "subsection": "ESG数据表",
+      "title": "应对气候变化数据表。",
+      "guidance_sha256": "f3d5e1d320130faae3547bc18e89e2071270b8ec55755b4b50d1c35618e8d9af"
+    },
+    {
+      "item_id": "178",
+      "page_index": 29,
+      "section": "ESG数据表和附注",
+      "subsection": "ESG数据表",
+      "title": "循环经济数据表。",
+      "guidance_sha256": "5061db73670c27239ec538c0598a88cde494d45583b0bc34b7788c9c1e799d92"
+    },
+    {
+      "item_id": "179",
+      "page_index": 30,
+      "section": "社会维度议题",
+      "subsection": "ESG数据表",
+      "title": "员工雇佣与权益数据表。",
+      "guidance_sha256": "95c3f1f881169c655a68fd7c88a1dce86318c89f39882fc72584666709f9b867"
+    },
+    {
+      "item_id": "180",
+      "page_index": 30,
+      "section": "社会维度议题",
+      "subsection": "ESG数据表",
+      "title": "职业健康与安全数据表。",
+      "guidance_sha256": "dd88f4582102a47df84e7eda194bc793cb404d5fb175bf94bfc1bdd669078cf9"
+    },
+    {
+      "item_id": "181",
+      "page_index": 30,
+      "section": "社会维度议题",
+      "subsection": "ESG数据表",
+      "title": "员工培训与发展数据表。",
+      "guidance_sha256": "800fcd80c30379876f2429d28cc68b9ce7211037410abcb6b9d9f8fe8c67e052"
+    },
+    {
+      "item_id": "182",
+      "page_index": 30,
+      "section": "社会维度议题",
+      "subsection": "ESG数据表",
+      "title": "创新驱动数据表。",
+      "guidance_sha256": "732bf3d1b38f27227f2794197ef5f8b567d3089a9dda4a7f8b477f8fd7a91ea8"
+    },
+    {
+      "item_id": "183",
+      "page_index": 30,
+      "section": "社会维度议题",
+      "subsection": "ESG数据表",
+      "title": "产品和服务安全质量数据表。",
+      "guidance_sha256": "00c088d23a50a14419ceea0dbe552f738c7e5811b2135972523d3932cf4e6630"
+    },
+    {
+      "item_id": "184",
+      "page_index": 30,
+      "section": "社会维度议题",
+      "subsection": "ESG数据表",
+      "title": "数据安全与客户隐私保护数据表。",
+      "guidance_sha256": "61c6f5d884dd8f8df71d7b7984d37adfff4e54be6bd09e532df42db7dc0ca88f"
+    },
+    {
+      "item_id": "185",
+      "page_index": 30,
+      "section": "社会维度议题",
+      "subsection": "ESG数据表",
+      "title": "平等对待中小企业数据表。",
+      "guidance_sha256": "734ce790fe564bdf48b18d44222b3354673acc54226f30b02bd6afab719ef238"
+    },
+    {
+      "item_id": "186",
+      "page_index": 30,
+      "section": "社会维度议题",
+      "subsection": "ESG数据表",
+      "title": "乡村振兴数据表。",
+      "guidance_sha256": "aa7ddc89a15c0f3c07018b7f77e45cd60762848e2caa21d09d051cac03f5a532"
+    },
+    {
+      "item_id": "187",
+      "page_index": 30,
+      "section": "社会维度议题",
+      "subsection": "ESG数据表",
+      "title": "社会贡献数据表。",
+      "guidance_sha256": "ca7160bed90f9d6aff13ff8b859b9c2df18b02a2e55d87df0385d72a944c7e0e"
+    },
+    {
+      "item_id": "188",
+      "page_index": 31,
+      "section": "可持续发展治理",
+      "subsection": "ESG数据表",
+      "title": "反商业贿赂及反贪污数据表。",
+      "guidance_sha256": "8506fe8fdea74e2a0d05b2b8b0401d4363d54fb1e23f51a2e6f17501e1e742de"
+    },
+    {
+      "item_id": "189",
+      "page_index": 31,
+      "section": "可持续发展治理",
+      "subsection": "ESG数据表",
+      "title": "反不正当竞争数据表。",
+      "guidance_sha256": "c5126fab20a98bf0e17009d36f640b9372ab518c952388b9006d8dec26b235dd"
+    },
+    {
+      "item_id": "190",
+      "page_index": 32,
+      "section": "指标索引与鉴证",
+      "subsection": "对标索引",
+      "title": "《上海证券交易所上市公司自律监管指引第14号——可持续发展报告（试行）》对标索引表。",
+      "guidance_sha256": "33adcbdf963d832f7ad686792f7c90eb3e97925cd64eb646018f97aaba34eec3"
+    },
+    {
+      "item_id": "191",
+      "page_index": 33,
+      "section": "指标索引与鉴证",
+      "subsection": "第三方鉴证",
+      "title": "第三方鉴证/审验报告。",
+      "guidance_sha256": "5dd657b2e58aa46cc02dbb593642276a5bce38db02a94b8dceddb8f6cb0c65eb"
+    }
+  ]
+}

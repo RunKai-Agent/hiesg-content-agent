@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hiesg.local/schema/golden-set-case.v1.json",
+  "title": "ESG Retrieval Golden Set Case",
+  "type": "object",
+  "required": ["query_id", "query", "item_id", "company_id", "allowed_company_ids", "expected_hits", "forbidden_hits"],
+  "properties": {
+    "query_id": { "type": "string", "pattern": "^golden-[a-z0-9-]+$" },
+    "query": { "type": "string", "minLength": 4 },
+    "item_id": { "type": "string", "pattern": "^[0-9]+$" },
+    "company_id": { "type": "string", "minLength": 1 },
+    "allowed_company_ids": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+    "industry_code": { "type": "string", "minLength": 1 },
+    "expected_hits": { "type": "array", "items": { "type": "string" } },
+    "forbidden_hits": { "type": "array", "items": { "type": "object", "required": ["doc_key", "reason"], "properties": { "doc_key": { "type": "string" }, "reason": { "type": "string" } } } },
+    "notes": { "type": "string" }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,71 @@
+{
+  "schema_version": "esg-clause-crosswalk-v1",
+  "asset_role": "mainline_template_mapping_manifest",
+  "canonical_runtime_asset": "remote-site-staging/src/templates/generation-templates/esg-clause-crosswalk.json",
+  "template_source": {
+    "count": 179,
+    "source_library": "remote-site-staging/src/templates/generation-templates/card-templates.json",
+    "runtime_template": "chengjian-esg-general:v0.2"
+  },
+  "target_requirement": {
+    "count": 192,
+    "numbering": "target_item_no is 1-based; runtime_id is 0-based"
+  },
+  "difference_count": 13,
+  "full_item_contract": {
+    "runtime_item_count": 192,
+    "runtime_id_range": [0, 191],
+    "base_runtime_id_range": [0, 178],
+    "difference_runtime_id_range": [179, 191],
+    "base_item_source": "remote-site-staging/src/templates/generation-templates/card-templates.json",
+    "difference_item_source": "remote-site-staging/src/templates/chengjian-template.mjs:supplement",
+    "coverage_rule": "每个 runtime_id 0..191 必须在当前 getTemplateItems() 恰好出现一次；0..178 属于既有基座，179..191 必须在差异清单中逐项明细。",
+    "required_runtime_fields": ["id", "item", "guidance", "l1", "l2", "tableTemplate"],
+    "mapping_resolution": "base_items_structural_contract_plus_explicit_difference_items"
+  },
+  "difference_items": [
+    { "runtime_id": 179, "target_item_no": 180, "title": "员工雇佣与权益数据表。", "status": "pending_review", "standard_binding_ids": ["csrc_governance_code_2025", "sasac_social_responsibility_guide_trial", "gri_standards", "sse_guideline_14", "szse_guideline_17", "bse_guideline_11"] },
+    { "runtime_id": 180, "target_item_no": 181, "title": "职业健康与安全数据表。", "status": "pending_review", "standard_binding_ids": ["csrc_governance_code_2025", "sasac_social_responsibility_guide_trial", "gri_standards", "sse_guideline_14", "szse_guideline_17", "bse_guideline_11"] },
+    { "runtime_id": 181, "target_item_no": 182, "title": "员工培训与发展数据表。", "status": "pending_review", "standard_binding_ids": ["csrc_governance_code_2025", "sasac_social_responsibility_guide_trial", "gri_standards", "sse_guideline_14", "szse_guideline_17", "bse_guideline_11"] },
+    { "runtime_id": 182, "target_item_no": 183, "title": "创新驱动数据表。", "status": "pending_review", "standard_binding_ids": ["csrc_governance_code_2025", "sasac_social_responsibility_guide_trial", "sasb_sics", "gri_standards", "sse_guideline_14", "szse_guideline_17", "bse_guideline_11"] },
+    { "runtime_id": 183, "target_item_no": 184, "title": "产品和服务安全质量数据表。", "status": "pending_review", "standard_binding_ids": ["csrc_governance_code_2025", "sasac_social_responsibility_guide_trial", "sasb_sics", "gri_standards", "sse_guideline_14", "szse_guideline_17", "bse_guideline_11"] },
+    { "runtime_id": 184, "target_item_no": 185, "title": "数据安全与客户隐私保护数据表。", "status": "pending_review", "standard_binding_ids": ["csrc_governance_code_2025", "sasac_social_responsibility_guide_trial", "sasb_sics", "gri_standards", "sse_guideline_14", "szse_guideline_17", "bse_guideline_11"] },
+    { "runtime_id": 185, "target_item_no": 186, "title": "平等对待中小企业数据表。", "status": "pending_review", "standard_binding_ids": ["csrc_governance_code_2025", "sasac_social_responsibility_guide_trial", "gri_standards", "sse_guideline_14", "szse_guideline_17", "bse_guideline_11"] },
+    { "runtime_id": 186, "target_item_no": 187, "title": "乡村振兴数据表。", "status": "pending_review", "standard_binding_ids": ["sasac_social_responsibility_guide_trial", "csrc_governance_code_2025", "gri_standards", "sse_guideline_14", "szse_guideline_17", "bse_guideline_11"] },
+    { "runtime_id": 187, "target_item_no": 188, "title": "社会贡献数据表。", "status": "pending_review", "standard_binding_ids": ["sasac_social_responsibility_guide_trial", "gri_standards", "csrc_governance_code_2025", "sse_guideline_14", "szse_guideline_17", "bse_guideline_11"] },
+    { "runtime_id": 188, "target_item_no": 189, "title": "反商业贿赂及反贪污数据表。", "status": "pending_review", "standard_binding_ids": ["csrc_governance_code_2025", "sasac_social_responsibility_guide_trial", "gri_standards", "sasb_sics", "sse_guideline_14", "szse_guideline_17", "bse_guideline_11"] },
+    { "runtime_id": 189, "target_item_no": 190, "title": "反不正当竞争数据表。", "status": "pending_review", "standard_binding_ids": ["csrc_governance_code_2025", "sasac_social_responsibility_guide_trial", "gri_standards", "sse_guideline_14", "szse_guideline_17", "bse_guideline_11"] },
+    { "runtime_id": 190, "target_item_no": 191, "title": "《上海证券交易所上市公司自律监管指引第14号——可持续发展报告（试行）》对标索引表。", "status": "pending_review", "standard_binding_ids": ["sse_guideline_14", "csrc_governance_code_2025"] },
+    { "runtime_id": 191, "target_item_no": 192, "title": "第三方鉴证/审验报告。", "status": "pending_review", "standard_binding_ids": ["csrc_governance_code_2025", "gri_standards", "sse_guideline_14", "szse_guideline_17", "bse_guideline_11"] }
+  ],
+  "standard_registry_ids": [
+    "china_mof_basic_standard_trial_2024",
+    "china_mof_basic_application_guide_2025",
+    "china_mof_climate_standard_no1_trial_2025",
+    "csrc_governance_code_2025",
+    "sasac_social_responsibility_guide_trial",
+    "tcfd_2017_recommendations",
+    "ifrs_s1",
+    "ifrs_s2",
+    "gri_standards",
+    "sasb_sics",
+    "sse_guideline_14",
+    "szse_guideline_17",
+    "bse_guideline_11"
+  ],
+  "reference_completion_policy": {
+    "task_type": "reference_completion",
+    "source_sample_count": 211,
+    "source_locator": "tasks/mainline-20260831/data/quarantine/invalid-template-base-training-splits-20260831/split-summary.json#split_sample_count.validation",
+    "source_preservation": "never_delete_original_samples",
+    "route": "peer_industry -> adjacent_industry -> standard_requirement -> model_suggested",
+    "priority_ids": ["company_verified", "company_pending", "peer_industry", "adjacent_industry", "standard_requirement", "model_suggested"],
+    "rule": "参考内容只能形成草稿、结构或待补清单；必须保留原始 sample_id，不能覆盖或删除原始样本，企业确认后才可升级为 company_verified。"
+  },
+  "unresolved": [
+    "13 个新增项已对齐当前运行 supplement，逐条监管条款号仍待核对。",
+    "国资委《中央企业社会责任报告编制指引（试行）》当前仅有 metadata_only 状态记录，需补正式正文。",
+    "IFRS S1/S2、GRI、SASB 的条款级商业训练许可和正文版本仍需复核。",
+    "TCFD 作为历史/过渡框架保留，现行气候披露适用性需结合 IFRS S2、交易所规则和企业上市地复核。"
+  ]
+}

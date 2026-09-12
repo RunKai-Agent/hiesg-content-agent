@@ -1,0 +1,27 @@
+{
+  "taskModelMap": {
+    "chat": { "provider": "responses", "model": "gpt-5.6-terra" },
+    "draft": { "provider": "responses", "model": "gpt-5.6-terra" },
+    "rewrite": { "provider": "responses", "model": "gpt-5.6-terra" },
+    "image": { "provider": "images", "imageModel": "gpt-image-2" },
+    "image_edit": { "provider": "images", "imageModel": "gpt-image-2" }
+  },
+  "providers": [
+    {
+      "id": "responses",
+      "protocol": "responses",
+      "baseUrl": "",
+      "apiKeyEnv": "ESG_MODEL_API_KEY",
+      "model": "",
+      "pricing": { "input": 0.0000025, "output": 0.000015 }
+    },
+    {
+      "id": "images",
+      "protocol": "responses",
+      "baseUrl": "https://api.openai.com/v1",
+      "apiKeyEnv": "IMAGE_API_KEY",
+      "model": "gpt-image-2",
+      "pricing": { "input": 0.000005, "output": 0.00003 }
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+runtime_version=cycle98-r63
+snapshot_date=2026-09-12
+source=jdcloud-live-runtime
+secrets=external-runtime-only

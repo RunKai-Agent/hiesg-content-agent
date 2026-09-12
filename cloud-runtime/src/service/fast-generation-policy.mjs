@@ -1,0 +1,129 @@
+const text = (value, limit = 20000) => String(value ?? "").replace(/\r\n?/gu, "\n").trim().slice(0, limit);
+
+const TABLE_SIGNAL = /(?:数据表|统计表|定量披露|数量|总量|强度|比例|比率|覆盖率|发生率|排放量|消耗量|用水量|能源利用|员工结构|培训时长|金额|人次)/u;
+const COMPLEX_SIGNAL = /(?:双重重要性|重要性分析|气候相关|情景分析|风险和机遇|风险与机遇|现金流|融资渠道|资本成本|财务影响|韧性|战略影响|价值链|范围[一二三123]|温室气体)/u;
+const INTERNAL_REFERENCE_SIGNAL = /(?:\{\{\s*cite\s*:|\[[PASM]\]|参考稿.{0,10}(?:复核|核实)|同业(?:原始|公开|报告|案例|参考)|同行(?:企业|业|报告|案例)|相近行业参考|模型建议|标准\/企业案例参照|内部来源说明|训练提示)/iu;
+const PLACEHOLDER_SIGNAL = /(?:【\s*(?:待补充|待确认|待核实|待核验|请填写)[^】]*】|_{3,}|____年)/u;
+const BOILERPLATE_OPENING = /^(?:[　\s]{0,2})(?:本公司|公司|报告期内，公司)作为[^。；]{4,80}[，,]/u;
+const DATA_WITH_UNIT = /(?:\d+(?:\.\d+)?\s*(?:%|％|人|人次|小时|天|次|项|件|元|万元|亿元|吨|千克|兆瓦时|千瓦时|立方米|吨二氧化碳当量|tCO2e|平方米))/iu;
+
+const PLAN_BY_TYPE = Object.freeze({
+  factual: Object.freeze({ type: "factual", label: "事实说明类", maxTokens: 850, minimumLength: 320, targetLength: "500—800字", timeoutMs: 18000 }),
+  table: Object.freeze({ type: "table", label: "数据表类", maxTokens: 1100, minimumLength: 360, targetLength: "700—1100字（含表格）", timeoutMs: 28000 }),
+  complex: Object.freeze({ type: "complex", label: "复杂分析类", maxTokens: 1500, minimumLength: 500, targetLength: "900—1400字", timeoutMs: 35000 }),
+});
+
+export function classifyDisclosureItem({ itemTitle = "", guidance = "", tableRows = [], metricDictionary = [] } = {}) {
+  const source = `${text(itemTitle, 1200)}\n${text(guidance, 5000)}`;
+  if (COMPLEX_SIGNAL.test(source)) return "complex";
+  if ((Array.isArray(tableRows) && tableRows.length) || (Array.isArray(metricDictionary) && metricDictionary.length) || TABLE_SIGNAL.test(source)) return "table";
+  return "factual";
+}
+
+export function buildFastGenerationPlan(input = {}) {
+  const type = classifyDisclosureItem(input);
+  const base = PLAN_BY_TYPE[type];
+  return {
+    ...base,
+    reasoningEffort: "low",
+    temperature: type === "complex" ? 0.45 : 0.35,
+    requiresData: type === "table",
+    autoRepairEligible: true,
+    contextLimits: {
+      clauses: 3200,
+      patterns: 3600,
+      facts: 4200,
+      evidence: 4200,
+      pdfPages: type === "complex" ? 3800 : 2400,
+      reportSources: 4800,
+      history: 1600,
+      existingContent: 5000,
+    },
+  };
+}
+
+function keywordsFrom(value) {
+  return [...new Set(text(value, 2000)
+    .replace(/[【】（）()、，。；：:／/\-—_]/gu, " ")
+    .split(/\s+/u)
+    .map(word => word.trim())
+    .filter(word => word.length >= 2 && word.length <= 16))]
+    .slice(0, 24);
+}
+
+export function selectRelevantContext(value, { itemTitle = "", guidance = "", limit = 4000 } = {}) {
+  // Scan the complete extracted context first (within a generous hard cap),
+  // otherwise a relevant metric near the end of a long upload can be lost
+  // before relevance scoring begins.
+  const source = text(value, Math.max(limit * 24, 80000));
+  if (source.length <= limit) return source;
+  const keywords = keywordsFrom(`${itemTitle} ${guidance}`);
+  const chunks = source.split(/\n+/u).map((line, index) => {
+    const normalized = line.trim();
+    const score = keywords.reduce((total, keyword) => total + (normalized.includes(keyword) ? 3 : 0), 0)
+      + (DATA_WITH_UNIT.test(normalized) ? 2 : 0)
+      + (/来源|页码|指标|制度|数据|报告期/u.test(normalized) ? 1 : 0);
+    return { line: normalized, index, score };
+  }).filter(row => row.line);
+  const chosen = chunks
+    .sort((left, right) => right.score - left.score || left.index - right.index)
+    .slice(0, 28)
+    .map(row => row.line)
+    .join("\n");
+  return text(chosen || source, limit);
+}
+
+export function compactGenerationContext(context = {}, plan = buildFastGenerationPlan()) {
+  const selector = (value, key) => selectRelevantContext(value, {
+    itemTitle: context.itemTitle,
+    guidance: context.guidance,
+    limit: plan.contextLimits[key],
+  });
+  return {
+    clauses: selector(context.clauses, "clauses"),
+    patterns: selector(context.patterns, "patterns"),
+    facts: selector(context.facts, "facts"),
+    evidence: selector(context.evidence, "evidence"),
+    pdfPages: selector(context.pdfPages, "pdfPages"),
+    reportSources: selector(context.reportSources, "reportSources"),
+    history: text(context.history, plan.contextLimits.history),
+    existingContent: text(context.existingContent, plan.contextLimits.existingContent),
+  };
+}
+
+function countMatches(value, pattern) {
+  const flags = pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`;
+  return [...value.matchAll(new RegExp(pattern.source, flags))].length;
+}
+
+export function assessGeneratedDraft(value, plan = PLAN_BY_TYPE.factual) {
+  const content = text(value);
+  const issues = [];
+  const add = (code, severity, message) => issues.push({ code, severity, message });
+  if (content.length < Number(plan.minimumLength || 320)) add("content_too_short", "error", `正文仅${content.length}字，未达到本类披露项的完整度要求。`);
+  if (PLACEHOLDER_SIGNAL.test(content)) add("visible_placeholder", "error", "正文仍含待补充、空年份或占位符。 ");
+  if (INTERNAL_REFERENCE_SIGNAL.test(content)) add("internal_reference_visible", "error", "正文暴露了同行、模型建议、训练或内部参考说明。 ");
+  if (BOILERPLATE_OPENING.test(content)) add("boilerplate_opening", "warning", "正文使用了“公司作为……”式模板化开头。 ");
+  if (countMatches(content, /在[^。；，,]{1,18}方面/gu) >= 2) add("repeated_aspect_phrase", "warning", "正文重复使用“在……方面”的模板化表达。 ");
+  if (plan.requiresData && !DATA_WITH_UNIT.test(content) && !/^\|.+\|$/mu.test(content)) add("quantitative_content_missing", "error", "定量披露项未在正文或表格中出现带单位的候选数值。 ");
+  if (/北京市金言玉策|启明星辰|中远海科|其他企业|某公司/u.test(content)) add("foreign_company_name", "error", "正文疑似出现固定案例或其他企业名称。 ");
+  const errorCount = issues.filter(issue => issue.severity === "error").length;
+  const warningCount = issues.length - errorCount;
+  const score = Math.max(0, 100 - errorCount * 22 - warningCount * 8);
+  return { status: errorCount ? "failed" : warningCount ? "needs_revision" : "passed", score, issues, shouldRepair: errorCount > 0 || warningCount >= 2 };
+}
+
+export function buildRepairInstruction({ content = "", assessment = {}, plan = PLAN_BY_TYPE.factual, companyName = "", itemTitle = "", facts = "", table = "" } = {}) {
+  const issueText = (assessment.issues || []).map((issue, index) => `${index + 1}. ${issue.message}`).join("\n") || "1. 删除模板化表达并提高内容针对性。";
+  return `请只修正下面这份ESG审批候选正文，不解释修改过程。\n披露项：${text(itemTitle, 1000)}\n当前企业：${text(companyName, 300)}\n任务类型：${plan.label || plan.type}\n必须修正：\n${issueText}\n\n可使用的本企业事实或审批候选数据：\n${text(facts, 3200) || "无新增事实"}\n\n当前统计表：\n${text(table, 2200) || "无独立统计表"}\n\n原正文：\n${text(content, 10000)}\n\n输出要求：只输出修正后的正式正文；不得出现同行名称、案例来源、标准依据、训练提示、待补充、空年份或审批动作；保留必要数据和口径；不得新增与当前披露项无关的内容。`;
+}
+
+export function formatReviewDraft(value) {
+  const lines = text(value).split(/\n+/u).map(line => line.trim()).filter(Boolean);
+  return lines.map(line => {
+    if (/^(?:\|.*\||[-*+]\s|\d+[.、]\s*|[一二三四五六七八九十]+[、.．]|[（(][一二三四五六七八九十\d]+[）)])/.test(line)) return line;
+    return `　　${line.replace(/^[　\s]+/u, "")}`;
+  }).join("\n");
+}
+
+export const FAST_GENERATION_POLICY_VERSION = "fast-generation-policy-v1";

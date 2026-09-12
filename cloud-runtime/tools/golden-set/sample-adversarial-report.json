@@ -1,0 +1,191 @@
+{
+  "evaluator_version": "retrieval-golden-v1",
+  "k": 5,
+  "golden_queries": 16,
+  "result_rows": 16,
+  "positive_queries": 14,
+  "no_hit_queries": 2,
+  "metrics": {
+    "recall_at_k": 0.32142857142857145,
+    "mrr_at_k": 0.35714285714285715,
+    "no_hit_accuracy": 0,
+    "contamination_rate": 0.6666666666666666,
+    "forbidden_hit_rate": 0.6875,
+    "cross_company_rate": 0.2857142857142857,
+    "historical_rate": 0.23809523809523808,
+    "unauthorized_rate": 0.09523809523809523,
+    "industry_mismatch_rate": 0.047619047619047616
+  },
+  "counts": {
+    "returned_at_k": 21,
+    "contamination": 14,
+    "cross_company": 6,
+    "historical": 5,
+    "unauthorized_or_missing_license": 2,
+    "industry_mismatch": 1,
+    "forbidden_cases": 16,
+    "forbidden_case_hits": 11
+  },
+  "query_reports": [
+    {
+      "query_id": "golden-company-profile-001",
+      "item_id": "0",
+      "expected_count": 1,
+      "hit_count_at_k": 1,
+      "first_relevant_rank": 1,
+      "returned_at_k": 2,
+      "contamination_count": 1,
+      "forbidden_hit_count": 1
+    },
+    {
+      "query_id": "golden-materiality-process-001",
+      "item_id": "1",
+      "expected_count": 2,
+      "hit_count_at_k": 2,
+      "first_relevant_rank": 1,
+      "returned_at_k": 2,
+      "contamination_count": 0,
+      "forbidden_hit_count": 0
+    },
+    {
+      "query_id": "golden-governance-001",
+      "item_id": "7",
+      "expected_count": 2,
+      "hit_count_at_k": 1,
+      "first_relevant_rank": 2,
+      "returned_at_k": 2,
+      "contamination_count": 1,
+      "forbidden_hit_count": 0
+    },
+    {
+      "query_id": "golden-energy-governance-001",
+      "item_id": "20",
+      "expected_count": 2,
+      "hit_count_at_k": 2,
+      "first_relevant_rank": 1,
+      "returned_at_k": 2,
+      "contamination_count": 1,
+      "forbidden_hit_count": 0
+    },
+    {
+      "query_id": "golden-energy-metrics-001",
+      "item_id": "18",
+      "expected_count": 2,
+      "hit_count_at_k": 0,
+      "first_relevant_rank": null,
+      "returned_at_k": 1,
+      "contamination_count": 1,
+      "forbidden_hit_count": 1
+    },
+    {
+      "query_id": "golden-climate-risk-001",
+      "item_id": "67",
+      "expected_count": 2,
+      "hit_count_at_k": 1,
+      "first_relevant_rank": 2,
+      "returned_at_k": 2,
+      "contamination_count": 1,
+      "forbidden_hit_count": 0
+    },
+    {
+      "query_id": "golden-climate-governance-001",
+      "item_id": "66",
+      "expected_count": 2,
+      "hit_count_at_k": 0,
+      "first_relevant_rank": null,
+      "returned_at_k": 1,
+      "contamination_count": 1,
+      "forbidden_hit_count": 1
+    },
+    {
+      "query_id": "golden-waste-management-001",
+      "item_id": "58",
+      "expected_count": 2,
+      "hit_count_at_k": 0,
+      "first_relevant_rank": null,
+      "returned_at_k": 1,
+      "contamination_count": 1,
+      "forbidden_hit_count": 1
+    },
+    {
+      "query_id": "golden-employee-rights-001",
+      "item_id": "92",
+      "expected_count": 2,
+      "hit_count_at_k": 0,
+      "first_relevant_rank": null,
+      "returned_at_k": 1,
+      "contamination_count": 1,
+      "forbidden_hit_count": 1
+    },
+    {
+      "query_id": "golden-privacy-001",
+      "item_id": "130",
+      "expected_count": 2,
+      "hit_count_at_k": 0,
+      "first_relevant_rank": null,
+      "returned_at_k": 1,
+      "contamination_count": 1,
+      "forbidden_hit_count": 1
+    },
+    {
+      "query_id": "golden-innovation-001",
+      "item_id": "110",
+      "expected_count": 2,
+      "hit_count_at_k": 0,
+      "first_relevant_rank": null,
+      "returned_at_k": 1,
+      "contamination_count": 1,
+      "forbidden_hit_count": 1
+    },
+    {
+      "query_id": "golden-anti-corruption-001",
+      "item_id": "160",
+      "expected_count": 2,
+      "hit_count_at_k": 0,
+      "first_relevant_rank": null,
+      "returned_at_k": 1,
+      "contamination_count": 1,
+      "forbidden_hit_count": 1
+    },
+    {
+      "query_id": "golden-energy-table-001",
+      "item_id": "173",
+      "expected_count": 2,
+      "hit_count_at_k": 0,
+      "first_relevant_rank": null,
+      "returned_at_k": 1,
+      "contamination_count": 1,
+      "forbidden_hit_count": 1
+    },
+    {
+      "query_id": "golden-social-table-001",
+      "item_id": "187",
+      "expected_count": 2,
+      "hit_count_at_k": 1,
+      "first_relevant_rank": 1,
+      "returned_at_k": 1,
+      "contamination_count": 0,
+      "forbidden_hit_count": 0
+    },
+    {
+      "query_id": "golden-no-hit-history-001",
+      "item_id": "72",
+      "expected_count": 0,
+      "hit_count_at_k": 0,
+      "first_relevant_rank": null,
+      "returned_at_k": 1,
+      "contamination_count": 1,
+      "forbidden_hit_count": 1
+    },
+    {
+      "query_id": "golden-no-hit-cross-company-001",
+      "item_id": "136",
+      "expected_count": 0,
+      "hit_count_at_k": 0,
+      "first_relevant_rank": null,
+      "returned_at_k": 1,
+      "contamination_count": 1,
+      "forbidden_hit_count": 1
+    }
+  ]
+}

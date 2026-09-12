@@ -1,0 +1,25 @@
+/* Responsive workbench polish: the assistant is a deliberate drawer below
+   wide-desktop sizes, so the editor keeps a comfortable reading width. */
+@media (min-width:901px) and (max-width:1250px){
+  .workspace{grid-template-columns:232px minmax(0,1fr)!important}
+  .workspace>.side{position:relative!important;top:auto!important;height:100%!important;max-height:none!important}
+  .workspace>.main{height:100%!important;min-width:0!important;min-height:0!important;margin:0!important}
+  .workspace>.copilot{position:fixed!important;left:auto!important;right:-440px!important;top:82px!important;bottom:0!important;width:min(420px,100vw)!important;height:auto!important;max-height:none!important;z-index:140!important;overflow-y:auto!important;overflow-x:hidden!important;transition:right .22s ease,box-shadow .22s ease!important}
+  .workspace>.copilot.open{right:0!important;box-shadow:-18px 0 42px rgba(20,73,63,.18)!important}
+}
+@media (max-width:900px){
+  .workspace{display:block!important;min-height:unset!important}
+  .workspace>.copilot{position:fixed!important;left:auto!important;right:-100vw!important;top:74px!important;bottom:0!important;width:100vw!important;height:auto!important;max-height:none!important;z-index:140!important;overflow-y:auto!important;transition:right .22s ease!important}
+  .workspace>.copilot.open{right:0!important}
+}
+
+.mobile-action-toggle,.mobile-action-menu{display:none}
+@media (max-width:900px){
+  .mobile-action-toggle{display:inline-flex!important;align-items:center;justify-content:center;width:34px;min-width:34px;height:34px;padding:0;border:1px solid #cbdad5;border-radius:9px;background:#fff;color:#28514b;font-size:22px;line-height:1;cursor:pointer}
+  .mobile-action-toggle[aria-expanded="true"]{border-color:#126b63;background:#eef8f3;color:#126b63}
+  .mobile-action-menu{position:absolute;right:12px;top:calc(100% + 8px);z-index:180;min-width:174px;padding:7px;border:1px solid #d5e6df;border-radius:13px;background:#fff;box-shadow:0 16px 36px rgba(17,66,56,.18)}
+  .mobile-action-menu.open{display:grid;gap:3px}
+  .mobile-action-menu button{width:100%;padding:9px 11px;border:0;border-radius:8px;background:transparent;color:#28514b;text-align:left;font-size:12px;cursor:pointer}
+  .mobile-action-menu button:hover,.mobile-action-menu button:focus-visible{background:#edf7f2;color:#126b63;outline:0}
+  .mobile-action-menu button[data-mobile-action="logout"]{color:#9a4539}
+}

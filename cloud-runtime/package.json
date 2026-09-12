@@ -1,0 +1,27 @@
+{
+  "name": "chengjian-esg-report-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "澄见 ESG 自动填报报告服务（独立运行清单）",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "preflight": "node tools/service-preflight.mjs",
+    "preflight:strict": "node tools/service-preflight.mjs --require-model-key",
+    "start": "node src/server/server.mjs",
+    "migrate": "node src/db/migrate.mjs",
+    "test:offline": "node --test tools/offline-interface-contract.test.mjs tools/api-settings-bridge.test.mjs tools/model-config-contract.test.mjs tools/offline-generation-harness.test.mjs tools/professional-content-contract.test.mjs tools/metric-import-ui-contract.test.mjs"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "docx": "^9.5.1",
+    "express": "^4.21.0",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.13.0",
+    "playwright": "^1.55.0",
+    "ws": "^8.18.0"
+  }
+}

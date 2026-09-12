@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>澄见 ESG 导出模板版式测试</title>
+  <script src="/report-template.js?v=20260831-63"></script>
+</head>
+<body>
+  <script>
+    const chartDataUrl = source => `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(source)))}`;
+    const emissionsChart = chartDataUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 460">
+      <rect width="800" height="460" fill="#f4faf7"/><text x="54" y="58" fill="#17332f" font-size="26" font-family="Arial">GHG EMISSIONS OVERVIEW</text>
+      <text x="54" y="86" fill="#637b75" font-size="14" font-family="Arial">Layout demonstration · tCO2e</text>
+      <line x1="70" y1="360" x2="750" y2="360" stroke="#cbded7"/><rect x="135" y="222" width="125" height="138" rx="10" fill="#1b876e"/><rect x="335" y="120" width="125" height="240" rx="10" fill="#48a98e"/><rect x="535" y="280" width="125" height="80" rx="10" fill="#9ad1c0"/>
+      <text x="168" y="206" fill="#17332f" font-size="24" font-family="Arial">1,260</text><text x="368" y="104" fill="#17332f" font-size="24" font-family="Arial">2,480</text><text x="575" y="264" fill="#17332f" font-size="24" font-family="Arial">0.82</text>
+      <text x="163" y="397" fill="#637b75" font-size="15" font-family="Arial">SCOPE 1</text><text x="363" y="397" fill="#637b75" font-size="15" font-family="Arial">SCOPE 2</text><text x="561" y="397" fill="#637b75" font-size="15" font-family="Arial">INTENSITY</text>
+    </svg>`);
+    const payload = {
+      report: {
+        name: "2026 年度环境、社会及治理报告",
+        company_name: "示例企业（版式测试）",
+        report_year: "2026",
+        report_period: "年度"
+      },
+      compilation: [
+        { field_label: "编制依据", content: "境内交易所可持续发展披露规则、GRI 标准及企业内部管理制度" },
+        { field_label: "报告边界", content: "本页所有名称与数据仅用于导出模板的版式测试，不代表任何真实企业披露。" }
+      ],
+      rows: [
+        {
+          item_id: "demo-01",
+          l1: "报告编制说明",
+          l2: "关于本报告",
+          item_title: "报告范围、期间与编制原则",
+          content: "本报告为自动排版样张，用于验证封面、目录、章节页、正文层级和打印分页。报告采用清晰、准确、完整的表达原则，并通过结构化字段控制企业名称、报告期间、报告边界和编制依据。\n\n正式发布时，所有业务事实、绩效数据与管理制度均应由企业责任部门复核；未经核验的信息不得作为正式披露内容。"
+        },
+        {
+          item_id: "demo-02",
+          l1: "议题重要性评估",
+          l2: "重要性分析",
+          item_title: "议题识别与排序方法",
+          content: "企业可结合监管要求、行业特征、利益相关方关注和自身发展战略建立议题库，并从影响重要性和财务重要性两个维度开展评估。评估过程应保留访谈、问卷、会议纪要和管理层审议记录，确保最终议题清单具有可追溯依据。\n\n【待补充：本企业重要性评估的参与范围与审议日期】"
+        },
+        {
+          item_id: "demo-03",
+          l1: "公司ESG治理安排",
+          l2: "治理架构",
+          item_title: "董事会监督与管理层执行",
+          content: "建议形成董事会监督、管理层统筹、职能部门执行的三级治理机制，明确各层级在议题识别、目标审批、绩效监控、风险管理和信息披露中的职责。重大可持续发展事项应按企业授权体系提交审议，并记录决策依据及后续跟踪结果。\n\n- 董事会负责监督重大可持续发展影响、风险与机遇。\n- 管理层负责组织年度目标、行动方案和跨部门协调。\n- 职能部门依据职责提供可追溯的业务资料与绩效数据。"
+        },
+        {
+          item_id: "demo-04",
+          l1: "环境维度议题",
+          l2: "应对气候变化",
+          item_title: "气候风险治理与温室气体排放",
+          content: "企业应结合业务模式和价值链特征识别气候相关风险与机遇，并从治理、战略、风险管理、指标和目标等方面说明应对安排。温室气体数据应注明组织边界、核算方法、排放因子来源、合并方式和基准年调整原则。\n\n以下数据仅用于验证表格样式和跨页表现，不构成真实绩效披露。",
+          assets: [{ asset_type: "chart", data_url: emissionsChart }],
+          table_data: {
+            tables: [{
+              name: "温室气体排放绩效（版式测试）",
+              columns: [
+                { key: "metric", label: "指标" },
+                { key: "value", label: "2026 年" },
+                { key: "unit", label: "单位" },
+                { key: "note", label: "统计口径 / 备注" }
+              ],
+              rows: [
+                { metric: "范围 1 温室气体排放", value: "1,260", unit: "吨二氧化碳当量", note: "示例数据，仅用于版式测试" },
+                { metric: "范围 2 温室气体排放", value: "2,480", unit: "吨二氧化碳当量", note: "基于购入电力的地点法示例" },
+                { metric: "排放强度", value: "0.82", unit: "吨二氧化碳当量/万元", note: "分母口径须由企业确认" }
+              ]
+            }]
+          }
+        },
+        {
+          item_id: "demo-05",
+          l1: "社会维度议题",
+          l2: "员工发展与保障",
+          item_title: "员工培训与职业健康安全",
+          content: "企业应依据人力资源、安全生产、工伤保险和培训管理记录披露员工发展与保障情况。定量指标应说明统计时点、人员范围和异常变动原因，避免不同部门口径不一致。",
+          table_data: {
+            columns: [
+              { key: "metric", label: "指标" },
+              { key: "value", label: "报告期数值" },
+              { key: "unit", label: "单位" },
+              { key: "note", label: "备注" }
+            ],
+            name: "员工发展指标（版式测试）",
+            rows: [
+              { metric: "员工培训覆盖率", value: "96.5", unit: "%", note: "示例数据" },
+              { metric: "员工人均培训时长", value: "24.8", unit: "小时", note: "示例数据" },
+              { metric: "因工伤损失工作日", value: "【待核验】", unit: "日", note: "正式披露前须经安全部门复核" }
+            ]
+          }
+        }
+      ]
+    };
+    const requestedLayout = new URLSearchParams(window.location.search).get("layout");
+    const html = window.ChengjianReportTemplate.build(payload);
+    document.open();
+    document.write(html);
+    document.close();
+    if (requestedLayout === "portrait") {
+      document.body.classList.remove("layout-enterprise");
+    }
+  </script>
+</body>
+</html>

@@ -4248,7 +4248,12 @@ router.post("/generate", async (req, res) => {
       serviceIndustry: fastPlan.serviceIndustry,
       limit: 3600,
     });
-    const serviceFallbackContent = fastPlan.serviceIndustry
+    const serviceBusinessSignal = /管理咨询|专业服务|咨询服务|ESG战略咨询|报告编制|政策与标准研究/u.test([
+      effectiveIndustry,
+      effectiveBusinessActivities.join("、"),
+      companyProfile,
+    ].join("\n"));
+    const serviceFallbackContent = serviceBusinessSignal
       ? [
         "公司以管理咨询与专业服务为主营业务，日常运营和项目交付落在办公、员工活动、商务差旅、信息设备、采购供应商、客户沟通、资料处理和成果交付等场景；客户自身生产经营活动不纳入公司的运营统计边界。",
         buildPreparedDisclosureDraft({ item }),
@@ -4405,7 +4410,7 @@ router.post("/generate", async (req, res) => {
     if (generationMode === "quick" && !unifiedTextModel) {
       const archivedContent = await getQuickTemplateContent(item.itemTitle);
       const safeArchivedContent = sanitizeIndustryReferenceContext(archivedContent, {
-        serviceIndustry: fastPlan.serviceIndustry,
+        serviceIndustry: serviceBusinessSignal,
         limit: 12000,
       });
       const fallbackContent = serviceFallbackContent || safeArchivedContent;
@@ -4466,7 +4471,7 @@ router.post("/generate", async (req, res) => {
         fastPrimaryError = cleanText(error?.message, 500);
         const archivedContent = await getQuickTemplateContent(item.itemTitle);
         const safeArchivedContent = sanitizeIndustryReferenceContext(archivedContent, {
-          serviceIndustry: fastPlan.serviceIndustry,
+          serviceIndustry: serviceBusinessSignal,
           limit: 12000,
         });
         const fallbackContent = serviceFallbackContent || safeArchivedContent;

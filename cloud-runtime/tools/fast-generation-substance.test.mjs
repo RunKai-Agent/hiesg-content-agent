@@ -93,6 +93,19 @@ test("管理咨询企业出现单个制造业专属场景也必须拦截", () =>
   assert.equal(quality.shouldRepair, true);
 });
 
+test("管理咨询企业拦截案例中的制造加工和门窗场景", () => {
+  const plan = buildFastGenerationPlan({
+    itemTitle: "公司议题重要性分析结果。",
+    guidance: "披露重要性议题与业务活动的关系。",
+    industry: "管理咨询与专业服务",
+    businessActivities: ["ESG战略咨询", "可持续发展报告编制"],
+  });
+  const draft = "环境议题与模具及零部件加工、门窗制造加工、建筑用金属配件制造等生产环节直接相关。".repeat(8);
+  const quality = assessGeneratedDraft(draft, plan);
+
+  assert.ok(quality.issues.some(issue => issue.code === "industry_scenario_mismatch"));
+});
+
 test("服务企业明确排除自身制造业边界时不误报行业错配", () => {
   const plan = buildFastGenerationPlan({
     itemTitle: "公司信息。",

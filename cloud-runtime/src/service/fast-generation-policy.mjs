@@ -8,7 +8,7 @@ const CONSERVATIVE_VOID_SIGNAL = /(?:暂未|尚未|暂无|待补充|待核实|�
 const BOILERPLATE_OPENING = /^(?:[　\s]{0,2})(?:本公司|公司|报告期内，公司)作为[^。；]{4,80}[，,]/u;
 const DATA_WITH_UNIT = /(?:\d+(?:\.\d+)?\s*(?:%|％|人|人次|小时|天|次|项|件|元|万元|亿元|吨|千克|兆瓦时|千瓦时|立方米|吨二氧化碳当量|tCO2e|平方米))/iu;
 const SERVICE_INDUSTRY_SIGNAL = /(?:管理咨询|专业服务|咨询服务|会计|审计|法律服务|人力资源服务|软件服务|信息服务|商务服务)/u;
-const MANUFACTURING_SCENE_SIGNAL = /(?:生产车间|生产线|生产设备|工艺流程|排污许可|污染防治设施|废水排放|废气排放|危险废物转移联单|危废联单|锅炉|烟气|厂界噪声)/u;
+const MANUFACTURING_SCENE_SIGNAL = /(?:生产车间|生产线|生产设备|生产基地|工厂|产线|工艺流程|制造业|制造加工|零部件加工|模具|门窗制造|门窗安装|建筑用金属配件|排污许可|污染防治设施|废水排放|废气排放|危险废物转移联单|危废联单|锅炉|烟气|厂界噪声)/u;
 const SERVICE_SCENE_SIGNAL = /(?:办公|员工|差旅|咨询项目|客户沟通|客户现场|资料处理|信息设备|采购|供应商|项目交付|研究分析|报告编制)/gu;
 
 const PLAN_BY_TYPE = Object.freeze({

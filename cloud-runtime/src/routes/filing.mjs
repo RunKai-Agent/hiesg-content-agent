@@ -4395,6 +4395,10 @@ router.post("/generate", async (req, res) => {
       : "";
     if (generationMode === "quick" && !unifiedTextModel) {
       const archivedContent = await getQuickTemplateContent(item.itemTitle);
+      const safeArchivedContent = sanitizeIndustryReferenceContext(archivedContent, {
+        serviceIndustry: fastPlan.serviceIndustry,
+        limit: 12000,
+      });
       if (referenceDraftMode) {
         quickReferenceDraft = composeReferenceDraft({
           item,
@@ -4414,7 +4418,7 @@ router.post("/generate", async (req, res) => {
             ].join("；"), 1800),
           },
           knowledge,
-          templateContent: archivedContent,
+          templateContent: safeArchivedContent,
           existingContent,
           // Composer receives the non-visible, sanitized style context. It is
           // intentionally not concatenated into the quick-fill正文.
@@ -4428,7 +4432,7 @@ router.post("/generate", async (req, res) => {
           reviewStatus: quickReferenceDraft.reviewStatus,
         });
       }
-      const base = quickCitationBundle?.body || quickReferenceDraft?.content || archivedContent || quickTemplateDraft(item, inputs, tableRows, `${userInstruction}\n${variantInstruction}`, variantMetadata);
+      const base = quickCitationBundle?.body || quickReferenceDraft?.content || safeArchivedContent || quickTemplateDraft(item, inputs, tableRows, `${userInstruction}\n${variantInstruction}`, variantMetadata);
       const shared = quickSourceText.length ? `\n\n根据本报告已上传企业资料，识别到以下与本项相关的待核实信息：\n${quickSourceText.join("\n")}\n请确认后再作为正式披露内容使用。` : "";
       const referenceSupplement = referenceDraftMode && !quickReferenceDraft ? `\n\n参考补全依据（仅供初版底稿使用，不代表本企业已确认）：\n${quickReferenceSupplement(knowledge)}\n\n参考稿，需以企业真实资料复核。` : "";
       result = { text: base + shared + referenceSupplement, citationBundle: quickCitationBundle, usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } };
@@ -4451,6 +4455,10 @@ router.post("/generate", async (req, res) => {
         fastFallbackApplied = true;
         fastPrimaryError = cleanText(error?.message, 500);
         const archivedContent = await getQuickTemplateContent(item.itemTitle);
+        const safeArchivedContent = sanitizeIndustryReferenceContext(archivedContent, {
+          serviceIndustry: fastPlan.serviceIndustry,
+          limit: 12000,
+        });
         if (referenceDraftMode) {
           quickReferenceDraft = composeReferenceDraft({
             item,
@@ -4467,7 +4475,7 @@ router.post("/generate", async (req, res) => {
               ].filter(Boolean).join("；"), 1800),
             },
             knowledge,
-            templateContent: archivedContent,
+            templateContent: safeArchivedContent,
             existingContent,
             approvedTrainingReference: approvedReferenceContext,
           });
@@ -4480,7 +4488,7 @@ router.post("/generate", async (req, res) => {
           });
         }
         result = {
-          text: quickCitationBundle?.body || quickReferenceDraft?.content || archivedContent || quickTemplateDraft(item, inputs, tableRows, userInstruction, variantMetadata),
+          text: quickCitationBundle?.body || quickReferenceDraft?.content || safeArchivedContent || quickTemplateDraft(item, inputs, tableRows, userInstruction, variantMetadata),
           citationBundle: quickCitationBundle,
           usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
         };

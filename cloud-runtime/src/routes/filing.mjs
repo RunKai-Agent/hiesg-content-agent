@@ -1681,9 +1681,10 @@ elif ext == "pdf":
 else:
     parts.append(data.decode("utf-8", "ignore"))
 
-print(normalized(parts))`;
+  print(normalized(parts))`;
   return new Promise((resolve, reject) => {
-    const child = spawn("python3", ["-c", script, extension], { stdio: ["pipe", "pipe", "pipe"] });
+    const pythonBinary = String(process.env.ESG_PDF_PYTHON || "python3").trim() || "python3";
+    const child = spawn(pythonBinary, ["-c", script, extension], { stdio: ["pipe", "pipe", "pipe"] });
     let output = "";
     let errorOutput = "";
     let settled = false;

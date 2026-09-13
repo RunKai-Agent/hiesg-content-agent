@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+import {
+  DEFAULT_GENERATION_BATCH_SIZE,
+  DEFAULT_GENERATION_CONCURRENCY,
+  runGenerationBatch,
+  splitGenerationBatches,
+} from "../src/service/generation-batch.mjs";
+
+test("披露项按最多10项分组并保持原顺序", () => {
+  const items = Array.from({ length: 23 }, (_, index) => ({ id: index + 1 }));
+  const batches = splitGenerationBatches(items);
+
+  assert.equal(DEFAULT_GENERATION_BATCH_SIZE, 10);
+  assert.deepEqual(batches.map(batch => batch.length), [10, 10, 3]);
+  assert.deepEqual(batches.flat().map(item => item.id), items.map(item => item.id));
+});
+
+test("批次内有限并发，单项失败不阻塞其他披露项", async () => {
+  const active = { value: 0, peak: 0 };
+  const settled = [];
+  const items = Array.from({ length: 9 }, (_, index) => index + 1);
+  const result = await runGenerationBatch(items, async item => {
+    active.value += 1;
+    active.peak = Math.max(active.peak, active.value);
+    await new Promise(resolve => setTimeout(resolve, item === 3 ? 3 : 1));
+    active.value -= 1;
+    if (item === 3) throw new Error("模拟单项失败");
+    return `ok-${item}`;
+  }, { concurrency: 3, onSettled: row => settled.push(row.index) });
+
+  assert.equal(DEFAULT_GENERATION_CONCURRENCY, 6);
+  assert.ok(active.peak <= 3);
+  assert.equal(result.stopped, false);
+  assert.equal(result.results.filter(row => row.status === "fulfilled").length, 8);
+  assert.equal(result.results.filter(row => row.status === "rejected").length, 1);
+  assert.equal(settled.length, 9);
+});
+
+test("停止信号只返回已开始或已完成的结果，并标记批次已停止", async () => {
+  const controller = new AbortController();
+  const resultPromise = runGenerationBatch([1, 2, 3, 4, 5], async item => {
+    await new Promise(resolve => setTimeout(resolve, 12));
+    return item;
+  }, { concurrency: 2, signal: controller.signal });
+  setTimeout(() => controller.abort(), 2);
+  const result = await resultPromise;
+
+  assert.equal(result.stopped, true);
+  assert.ok(result.results.length <= 2);
+});
+
+test("快速填报页面使用分组并发，并把质量约束传给每一项", async () => {
+  const source = await readFile(new URL("../outputs/ux-v5.js", import.meta.url), "utf8");
+
+  assert.match(source, /GENERATION_BATCH_SIZE\s*=\s*10/);
+  assert.match(source, /GENERATION_CONCURRENCY\s*=\s*6/);
+  assert.match(source, /splitGenerationBatches\(todo\)/);
+  assert.match(source, /runGenerationWorkers\(batch/);
+  assert.match(source, /Promise\.all\(Array\.from\(\{ length: Math\.min\(concurrency, source\.length\)/);
+  assert.match(source, /不得使用“暂未、尚未、待补充、待核实、正在完善”替代作答/);
+  assert.match(source, /不得出现同行企业名称、标准名称、来源码、训练过程或生成说明/);
+  assert.doesNotMatch(source, /按模板快速填写参考稿/);
+});

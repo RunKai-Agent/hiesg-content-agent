@@ -12,7 +12,7 @@
     "preflight:strict": "node tools/service-preflight.mjs --require-model-key",
     "start": "node src/server/server.mjs",
     "migrate": "node src/db/migrate.mjs",
-    "test:offline": "node --test tools/offline-interface-contract.test.mjs tools/api-settings-bridge.test.mjs tools/model-config-contract.test.mjs tools/offline-generation-harness.test.mjs tools/professional-content-contract.test.mjs tools/metric-import-ui-contract.test.mjs tools/fast-generation-substance.test.mjs"
+    "test:offline": "node --test tools/offline-interface-contract.test.mjs tools/api-settings-bridge.test.mjs tools/model-config-contract.test.mjs tools/offline-generation-harness.test.mjs tools/professional-content-contract.test.mjs tools/metric-import-ui-contract.test.mjs tools/fast-generation-substance.test.mjs tools/generation-batch.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

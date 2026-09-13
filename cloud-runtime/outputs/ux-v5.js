@@ -29,6 +29,8 @@
   let assistantMode = localStorage.getItem("chengjian_assistant_mode") === "deep" ? "deep" : "quick";
   let quickFillAbortController = null;
   let quickFillStopRequested = false;
+  const GENERATION_BATCH_SIZE = 10;
+  const GENERATION_CONCURRENCY = 6;
 
   const deepCommands = [
     ["生成候选正文", "依据当前披露项已填写资料生成候选正文；缺少事实用【待补充：具体信息】标记，不要猜测。"],
@@ -421,15 +423,15 @@
     const active = currentItem(), bounds = pageBounds(active), groups = groupedItems(), totalItems = allItems().length; mask.dataset.ready = "1"; mask.classList.add("assistant-quick-panel-ready");
     const tree = Object.entries(groups).map(([chapter, list]) => `<details class="qf-group" ${chapter === active?.l1 ? "open" : ""}><summary><label><input type="checkbox" data-qf-group="${escape(chapter)}"><span>${escape(chapter)}</span></label><em>${list.length} 项</em></summary><div class="qf-group-items">${list.map(item => `<label class="qf-item" data-qf-label="${escape(`${item.l1} ${item.l2} ${item.item}`.toLowerCase())}"><input type="checkbox" data-qf-item value="${escape(item.id)}" ${String(item.id) === String(active?.id) ? "checked" : ""}><span><b>P${escape(item.pageIndex)}</b>${escape(item.item)}</span></label>`).join("")}</div></details>`).join("");
     mask.innerHTML = [
-      `<div class="assistant-quick-header"><div><span class="eyebrow">BATCH FILL</span><h3>快速填写工作台</h3><p>常用操作只需一步；高级设置按需展开。</p></div><button class="btn ghost" type="button" data-qf-close>返回简介</button></div>`,
+      `<div class="assistant-quick-header"><div><span class="eyebrow">BATCH FILL</span><h3>快速填写工作台</h3><p>10项一组、每组6项并行生成；每项仍独立分析并进入人工审批。</p></div><button class="btn ghost" type="button" data-qf-close>返回简介</button></div>`,
       `<div class="qf-summary" id="qfSummary"><b>正在读取当前报告…</b></div>`,
-      `<section class="qf-primary-action"><div><span class="qf-primary-kicker">推荐操作</span><b>一键填完本报告</b><small>自动处理未填写的 ${totalItems} 项，已填写正文默认跳过，并保留待核实提醒。</small></div><button type="button" class="btn primary" data-qf-one-click data-qf-mode="all">一键快速填报</button></section>`,
+      `<section class="qf-primary-action"><div><span class="qf-primary-kicker">推荐操作</span><b>一键填完本报告</b><small>自动处理未填写的 ${totalItems} 项，按10项一组并行生成，已填写正文默认跳过。</small></div><button type="button" class="btn primary" data-qf-one-click data-qf-mode="all">一键快速填报</button></section>`,
       `<details class="qf-advanced"><summary><span><b>更多设置</b><small>企业简档、填报范围、表格和流程图</small></span><em>按需展开</em></summary><div class="qf-advanced-body">`,
       `<section class="qf-profile"><div><b>企业简档（可选）</b><small>不填写也可以运行；系统会使用左侧企业名称、行业和年度。</small></div><textarea id="qfProfile" rows="3" placeholder="例如：从事新能源汽车及零部件制造，主要业务包括整车、电池和电驱系统，报告期内以境内经营为主。">${escape(savedQuickProfile())}</textarea><span class="qf-profile-hint">补充越具体，生成结果越贴近公司。</span></section>`,
       `<div class="qf-methods"><label class="qf-method qf-method-all active"><input type="radio" name="qf-method" value="all" checked><span><b>整本未填写项</b><small>最省事，已填写正文自动跳过</small></span></label><label class="qf-method"><input type="radio" name="qf-method" value="page"><span><b>按页码范围</b><small>适合只处理一个章节</small></span></label><label class="qf-method"><input type="radio" name="qf-method" value="items"><span><b>按披露项选择</b><small>从目录树勾选指定项</small></span></label></div>`,
       `<div class="qf-panel hidden" id="qfPagePanel"><div class="qf-range"><label>从第 <input id="qfStart" type="number" min="1" value="${bounds.start}"> 页</label><span>至</span><label>第 <input id="qfEnd" type="number" min="1" value="${bounds.end}"> 页</label></div><p class="qf-hint">只处理当前章节范围内的披露项。</p></div>`,
       `<div class="qf-panel hidden" id="qfItemsPanel"><div class="qf-tree-toolbar"><input id="qfSearch" placeholder="搜索披露项或章节…"><button class="btn" type="button" data-qf-current>当前章节全选</button></div><div class="qf-tree">${tree}</div></div>`,
-      `<div class="qf-panel" id="qfAllPanel"><p class="qf-all-hint">将按当前模板顺序处理全部 <b>${totalItems}</b> 项；已填写正文默认跳过，适合首次跑通整本报告。</p></div>`,
+      `<div class="qf-panel" id="qfAllPanel"><p class="qf-all-hint">将按当前顺序分成每组最多10项、每组6项并行处理全部 <b>${totalItems}</b> 项；已填写正文默认跳过，单项失败不会阻塞其他项。</p></div>`,
       `<div class="qf-options"><div class="qf-overwrite-row"><div class="qf-option-copy"><b>已有正文</b><span>默认跳过，避免覆盖你已确认的内容</span></div><div class="qf-choice-row"><label><input type="radio" name="qf-overwrite" value="skip" checked>跳过</label><label><input type="radio" name="qf-overwrite" value="overwrite">覆盖</label></div></div><div class="qf-asset-copy"><b>附属内容</b><span>表格默认开启，流程图按需开启</span></div><div class="qf-asset-row"><label><input type="checkbox" id="qfTable" checked>表格</label><label><input type="checkbox" id="qfFlow">流程图</label></div></div>`,
       `</div></details>`,
       `<div class="qf-progress hidden" id="qfProgress"><div class="qf-progress-head"><div class="qf-progress-label">准备开始…</div><button class="btn qf-stop" type="button" id="qfStopButton" disabled>停止</button></div><div class="qf-progress-track"><i></i></div><div class="qf-progress-log"></div></div>`,
@@ -452,6 +454,30 @@
     const progress = $("#qfProgress", mask); progress.classList.remove("hidden"); $(".qf-progress-label", progress).textContent = label; $(".qf-progress-track i", progress).style.width = `${Math.round(done / Math.max(total, 1) * 100)}%`;
     if (log) { const entry = document.createElement("div"); if (tone) entry.className = `qf-log-${tone}`; entry.textContent = log; $(".qf-progress-log", progress)?.append(entry); }
     const logBox = $(".qf-progress-log", progress); if (logBox) logBox.scrollTop = logBox.scrollHeight; if (!progress.dataset.jumped && /填充中|已处理|完成/u.test(label)) { progress.dataset.jumped = "1"; progress.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+  }
+  function splitGenerationBatches(source, size = GENERATION_BATCH_SIZE) {
+    const batches = [];
+    for (let index = 0; index < source.length; index += size) batches.push(source.slice(index, index + size));
+    return batches;
+  }
+  async function runGenerationWorkers(source, worker, onSettled, concurrency = GENERATION_CONCURRENCY) {
+    const results = new Array(source.length);
+    let cursor = 0;
+    const consume = async () => {
+      while (!quickFillStopRequested) {
+        const index = cursor++;
+        if (index >= source.length) return;
+        try {
+          results[index] = { index, item: source[index], status: "fulfilled", value: await worker(source[index], index) };
+        } catch (error) {
+          results[index] = { index, item: source[index], status: "rejected", reason: error };
+          if (error?.name === "AbortError") quickFillStopRequested = true;
+        }
+        onSettled?.(results[index], index, source.length);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(concurrency, source.length) }, consume));
+    return { results: results.filter(Boolean), stopped: quickFillStopRequested };
   }
   function stopQuickFill(mask) {
     if (!mask?.dataset.qfRunning) return;
@@ -533,9 +559,9 @@
     const report = reportId(), overwrite = $("input[name=qf-overwrite]:checked", mask)?.value === "overwrite", start = $("#qfStartButton", mask);
     const oneClick = $("[data-qf-one-click]", mask), stopButton = $("#qfStopButton", mask), controls = [start, oneClick].filter(Boolean);
     const profile = $("#qfProfile", mask)?.value.trim().slice(0, 3000) || defaultQuickProfile();
-    const industry = $("#industryName")?.value.trim().slice(0, 120) || "通用制造业";
+    const industry = $("#industryName")?.value.trim().slice(0, 120) || "管理咨询与专业服务";
     const profileKey = quickProfileStorageKey(); if (profileKey) localStorage.setItem(profileKey, profile);
-    const sharedInstruction = `按模板快速填写参考稿。企业简档（全报告共享背景）：${profile || "未提供企业简档"}。适用行业：${industry}。允许使用现有数据库中的同行业原始 PDF、相近行业写法、适用标准要求和模板建议补齐；参考内容必须保留 [P] 同行业、[A] 相近行业、[S] 标准要求或 [M] 模型/模板建议来源码，并在末尾保留“参考稿，需以企业真实资料复核”提示，不得标成客户已确认事实。`;
+    const sharedInstruction = `逐项生成可供人工审批的完整送审正文，不要写模板化套话，也不要把披露项改写成资料缺失说明。企业简档（全报告共享背景）：${profile || "未提供企业简档"}。适用行业：${industry}。每一项都要结合本企业业务场景写出责任角色、执行流程、控制动作、记录与复核、管理用途；事件类项目写识别、分级、上报、处置、整改和复盘；指标类项目把指标定义、统计边界、数据来源、频率和复核责任写进正文或紧凑统计表。资料没有企业实绩数字时，不得虚构数字，但必须给出有内容的管理事实和数据口径；不得使用“暂未、尚未、待补充、待核实、正在完善”替代作答，不得出现同行企业名称、标准名称、来源码、训练过程或生成说明。正文段落之间不留空行，每段首行缩进两个汉字。`;
     quickFillStopRequested = false;
     quickFillAbortController = new AbortController();
     mask.dataset.qfRunning = "1";
@@ -546,36 +572,49 @@
     const reminders = [];
     try {
       const filing = await request(`/api/filing/?reportId=${encodeURIComponent(report)}`), existing = new Map((filing.data || []).map(row => [String(row.item_id), row]));
-      for (let index = 0; index < selected.length; index += 1) {
-        if (quickFillStopRequested) break;
-        const item = selected[index], old = existing.get(String(item.id));
-        if (!overwrite && old?.content?.trim()) { counts.skipped += 1; updateProgress(mask, index + 1, selected.length, `已处理 ${index + 1} / ${selected.length}`, `跳过：P${item.pageIndex} ${item.item}（已有正文）`); continue; }
-        await window.chengjianNavigateToItem?.(item.id); focusFilingBody();
-        updateProgress(mask, index, selected.length, `第 ${index + 1} / ${selected.length} 项填充中…`, `正在填写：P${item.pageIndex} ${item.item}`);
-        try {
+      const todo = [], writtenItems = [];
+      let settledCount = 0;
+      selected.forEach(item => {
+        const old = existing.get(String(item.id));
+        if (!overwrite && old?.content?.trim()) {
+          counts.skipped += 1; settledCount += 1;
+          updateProgress(mask, settledCount, selected.length, `已处理 ${settledCount} / ${selected.length}`, `跳过：P${item.pageIndex} ${item.item}（已有正文）`);
+        } else todo.push(item);
+      });
+      const batches = splitGenerationBatches(todo);
+      for (let batchIndex = 0; batchIndex < batches.length && !quickFillStopRequested; batchIndex += 1) {
+        const batch = batches[batchIndex];
+        updateProgress(mask, settledCount, selected.length, `第 ${batchIndex + 1} / ${batches.length} 组生成中…`, `本组 ${batch.length} 项同时生成，正文完成后自动写入审批队列。`);
+        await runGenerationWorkers(batch, async item => {
           const generated = await post("/api/filing/generate", { reportId: report, itemId: item.id, pageIndex: item.pageIndex, l1: item.l1, l2: item.l2, itemTitle: item.item, guidance: item.guidance, templates: item.templates, companyProfile: profile, instruction: sharedInstruction, industry, industryName: industry, referenceMode: "reference", mode: "quick" });
           const generatedText = generated.draft?.content || "";
-          const needsReview = /【待补充|请先补充|请填写|尚未填写本项资料|资料不足|\[(?:P|A|S|M)\]/u.test(generatedText);
+          const needsReview = /【待补充|请先补充|请填写|资料不足|待核实|待确认/u.test(generatedText);
           const adopted = await post(`/api/filing/${encodeURIComponent(item.id)}/drafts/${encodeURIComponent(generated.draft.id)}/adopt`, { reportId: report });
-          await post("/api/filing/", { reportId: report, items: [{ itemId: item.id, content: adopted.content || generatedText, reviewStatus: "pending_review" }] }); counts.written += 1;
-          updateProgress(mask, index, selected.length, `第 ${index + 1} / ${selected.length} 项逐字填入中…`, `正在以约 2400 字/秒写入：P${item.pageIndex} ${item.item}`);
-          await revealQuickContent(adopted.content || generated.draft?.content || "");
-          if (needsReview) { counts.reminders += 1; reminders.push(`${item.item}正文已填入，但含待补充提示，请核实事实与口径`); }
-          const reminderCount = reminders.length;
-          if ($("#qfFlow", mask)?.checked || $("#qfTable", mask)?.checked) {
-            try { await createQuickAssets(item, report, mask, counts, reminders); }
-            catch (assetError) { reminders.push(`${item.item}附属内容未完成：${assetError.message}`); }
+          await post("/api/filing/", { reportId: report, items: [{ itemId: item.id, content: adopted.content || generatedText, reviewStatus: "pending_review" }] });
+          return { item, content: adopted.content || generatedText, needsReview };
+        }, row => {
+          if (row.status === "fulfilled") {
+            counts.written += 1; writtenItems.push(row.value.item); settledCount += 1;
+            if (row.value.needsReview) { counts.reminders += 1; reminders.push(`${row.value.item.item}正文已填入，请人工核实数据口径`); }
+            updateProgress(mask, settledCount, selected.length, `已处理 ${settledCount} / ${selected.length}`, `已填入：P${row.value.item.pageIndex} ${row.value.item.item}${row.value.needsReview ? "（需核实数据口径）" : ""}`, row.value.needsReview ? "warning" : "");
+          } else if (row.reason?.name !== "AbortError") {
+            counts.failed += 1; settledCount += 1;
+            updateProgress(mask, settledCount, selected.length, `已处理 ${settledCount} / ${selected.length}`, `失败：${row.item.item} · ${row.reason?.message || "请求失败"}`, "error");
           }
-          counts.reminders += reminders.length - reminderCount;
-          reminders.slice(reminderCount).forEach(reminder => updateProgress(mask, index + 1, selected.length, `已处理 ${index + 1} / ${selected.length}`, `提示：${reminder}`, /暂无可用数据表结构|失败|未完成|手动补充/u.test(reminder) ? "error" : "warning"));
-          updateProgress(mask, index + 1, selected.length, `已处理 ${index + 1} / ${selected.length}`, `已填入：P${item.pageIndex} ${item.item}${needsReview ? "（已生成核实提醒）" : ""}`, needsReview ? "warning" : "");
-        } catch (error) {
-          if (quickFillStopRequested || error?.name === "AbortError") break;
-          counts.failed += 1;
-          updateProgress(mask, index + 1, selected.length, `已处理 ${index + 1} / ${selected.length}`, `失败：${item.item} · ${error.message}`, "error");
-        }
+        });
       }
-      updateProgress(mask, selected.length, selected.length, "本次快速填写完成", `已填入 ${counts.written} 项 · 跳过 ${counts.skipped} 项 · 失败 ${counts.failed} 项 · 表格 ${counts.tables} 项 · 流程图 ${counts.assets} 项 · 提醒 ${counts.reminders} 条`);
+      if (!quickFillStopRequested && writtenItems.length && ($("#qfFlow", mask)?.checked || $("#qfTable", mask)?.checked)) {
+        updateProgress(mask, selected.length, selected.length, "正文已完成，正在整理附属内容…", `正文已写入 ${writtenItems.length} 项；表格和流程图在后台分组处理。`);
+        await runGenerationWorkers(writtenItems, async item => {
+          const before = reminders.length;
+          try { await createQuickAssets(item, report, mask, counts, reminders); }
+          catch (assetError) { reminders.push(`${item.item}附属内容未完成：${assetError.message}`); }
+          return { item, newReminders: reminders.slice(before) };
+        }, row => {
+          if (row.status === "fulfilled") row.value.newReminders.forEach(reminder => { counts.reminders += 1; updateProgress(mask, selected.length, selected.length, "正在整理附属内容…", `提示：${reminder}`, /暂无可用数据表结构|失败|未完成|手动补充/u.test(reminder) ? "error" : "warning"); });
+        }, 3);
+      }
+      updateProgress(mask, selected.length, selected.length, quickFillStopRequested ? "快速填写已停止" : "本次快速填写完成", `${quickFillStopRequested ? "已停止；" : ""}已填入 ${counts.written} 项 · 跳过 ${counts.skipped} 项 · 失败 ${counts.failed} 项 · 表格 ${counts.tables} 项 · 流程图 ${counts.assets} 项 · 提醒 ${counts.reminders} 条`);
       $("#qfStartButton", mask).textContent = "继续选择其他项"; $("#qfStartButton", mask).disabled = false; $("#qfStartButton", mask).onclick = () => continueQuickSelection(mask); mask.querySelectorAll("[data-qf-close]").forEach(button => button.disabled = false);
       if (oneClick) { oneClick.textContent = "继续快速填报"; oneClick.disabled = false; oneClick.onclick = () => continueQuickSelection(mask); }
       mask.dataset.qfRunning = "";

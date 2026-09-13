@@ -4,6 +4,7 @@ const TABLE_SIGNAL = /(?:数据表|统计表|定量披露|数量|总量|强度|�
 const COMPLEX_SIGNAL = /(?:双重重要性|重要性分析|气候相关|情景分析|风险和机遇|风险与机遇|现金流|融资渠道|资本成本|财务影响|韧性|战略影响|价值链|范围[一二三123]|温室气体)/u;
 const INTERNAL_REFERENCE_SIGNAL = /(?:\{\{\s*cite\s*:|\[[PASM]\]|参考稿.{0,10}(?:复核|核实)|同业(?:原始|公开|报告|案例|参考)|同行(?:企业|业|报告|案例)|相近行业参考|模型建议|标准\/企业案例参照|内部来源说明|训练提示)/iu;
 const PLACEHOLDER_SIGNAL = /(?:【\s*(?:待补充|待确认|待核实|待核验|请填写)[^】]*】|_{3,}|____年)/u;
+const CONSERVATIVE_VOID_SIGNAL = /(?:暂未|尚未|暂无|待补充|待核实|待确认|正在完善|未单独列示|未取得可直接写入|无新增事实|无独立统计表)/u;
 const BOILERPLATE_OPENING = /^(?:[　\s]{0,2})(?:本公司|公司|报告期内，公司)作为[^。；]{4,80}[，,]/u;
 const DATA_WITH_UNIT = /(?:\d+(?:\.\d+)?\s*(?:%|％|人|人次|小时|天|次|项|件|元|万元|亿元|吨|千克|兆瓦时|千瓦时|立方米|吨二氧化碳当量|tCO2e|平方米))/iu;
 
@@ -102,6 +103,7 @@ export function assessGeneratedDraft(value, plan = PLAN_BY_TYPE.factual) {
   const add = (code, severity, message) => issues.push({ code, severity, message });
   if (content.length < Number(plan.minimumLength || 320)) add("content_too_short", "error", `正文仅${content.length}字，未达到本类披露项的完整度要求。`);
   if (PLACEHOLDER_SIGNAL.test(content)) add("visible_placeholder", "error", "正文仍含待补充、空年份或占位符。 ");
+  if (CONSERVATIVE_VOID_SIGNAL.test(content)) add("conservative_void_language", "error", "正文以‘暂未、尚未、待补充、正在完善’等缺省句代替实质披露。 ");
   if (INTERNAL_REFERENCE_SIGNAL.test(content)) add("internal_reference_visible", "error", "正文暴露了同行、模型建议、训练或内部参考说明。 ");
   if (BOILERPLATE_OPENING.test(content)) add("boilerplate_opening", "warning", "正文使用了“公司作为……”式模板化开头。 ");
   if (countMatches(content, /在[^。；，,]{1,18}方面/gu) >= 2) add("repeated_aspect_phrase", "warning", "正文重复使用“在……方面”的模板化表达。 ");
@@ -115,7 +117,7 @@ export function assessGeneratedDraft(value, plan = PLAN_BY_TYPE.factual) {
 
 export function buildRepairInstruction({ content = "", assessment = {}, plan = PLAN_BY_TYPE.factual, companyName = "", itemTitle = "", facts = "", table = "" } = {}) {
   const issueText = (assessment.issues || []).map((issue, index) => `${index + 1}. ${issue.message}`).join("\n") || "1. 删除模板化表达并提高内容针对性。";
-  return `请只修正下面这份ESG审批候选正文，不解释修改过程。\n披露项：${text(itemTitle, 1000)}\n当前企业：${text(companyName, 300)}\n任务类型：${plan.label || plan.type}\n必须修正：\n${issueText}\n\n可使用的本企业事实或审批候选数据：\n${text(facts, 3200) || "无新增事实"}\n\n当前统计表：\n${text(table, 2200) || "无独立统计表"}\n\n原正文：\n${text(content, 10000)}\n\n输出要求：只输出修正后的正式正文；不得出现同行名称、案例来源、标准依据、训练提示、待补充、空年份或审批动作；保留必要数据和口径；不得新增与当前披露项无关的内容。`;
+  return `请只修正下面这份ESG审批候选正文，不解释修改过程。\n披露项：${text(itemTitle, 1000)}\n当前企业：${text(companyName, 300)}\n任务类型：${plan.label || plan.type}\n必须修正：\n${issueText}\n\n可使用的本企业事实或审批候选数据：\n${text(facts, 3200) || "未提供额外企业事实"}\n\n当前统计表：\n${text(table, 2200) || "未提供独立统计表"}\n\n原正文：\n${text(content, 10000)}\n\n重写方法：即使没有可核验数值，也必须围绕本披露项写出有业务含义的完整事实链，依次交代业务场景、责任主体、执行流程、控制动作、记录与复核、结果用途；根据披露项本身选择真正相关的环节，不要机械照抄六个标签。事件类项目应写识别、分级、上报、处置、调查、整改和复盘机制，不得凭空宣称零事件；指标类项目应写统计对象、指标定义、数据来源、归集频率、复核责任和管理用途，不得把同行数值改写为本企业实绩。\n\n输出要求：只输出修正后的正式正文；不得使用“暂未、尚未、待补充、待核实、正在完善”等缺省句式；不得出现同行名称、案例来源、标准依据、训练提示、空年份或审批动作；保留原文已有的可靠数据和口径；不得虚构具体数值、认证、处罚、事故或已经实现的结果；不得新增与当前披露项无关的内容。`;
 }
 
 export function formatReviewDraft(value) {

@@ -1691,6 +1691,11 @@ else:
     child.stdout.setEncoding("utf8"); child.stderr.setEncoding("utf8");
     child.stdout.on("data", chunk => { output += chunk; });
     child.stderr.on("data", chunk => { errorOutput += chunk; });
+    child.stdin.on("error", error => {
+      // Wait for Python's close event after EPIPE so its stderr reaches the
+      // request instead of an unhandled stream error restarting the service.
+      if (error?.code !== "EPIPE" && !settled) { settled = true; reject(error); }
+    });
     child.on("error", error => { if (!settled) { settled = true; reject(error); } });
     child.on("close", code => {
       if (settled) return;

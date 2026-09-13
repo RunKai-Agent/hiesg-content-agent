@@ -5,6 +5,7 @@ import {
   assessGeneratedDraft,
   buildFastGenerationPlan,
   buildRepairInstruction,
+  sanitizeIndustryReferenceContext,
 } from "../src/service/fast-generation-policy.mjs";
 
 test("送审正文把保守缺省句式判为需要重写", () => {
@@ -118,6 +119,15 @@ test("企业画像被逐字重复时要求修订", () => {
 
   assert.ok(quality.issues.some(issue => issue.code === "repeated_enterprise_profile"));
   assert.equal(quality.shouldRepair, true);
+});
+
+test("专业服务企业的外部参考资料过滤制造业场景但保留服务业事实", () => {
+  const source = "- 制造业案例：生产车间每月开展设备点检\n- 专业服务案例：办公区每季度检查用电和纸张使用\n- 客户生产经营活动不纳入本公司统计边界";
+  const sanitized = sanitizeIndustryReferenceContext(source, { serviceIndustry: true, limit: 2000 });
+
+  assert.doesNotMatch(sanitized, /生产车间/u);
+  assert.match(sanitized, /办公区每季度检查/u);
+  assert.match(sanitized, /客户生产经营活动不纳入/u);
 });
 
 test("修订指令携带企业业务画像并要求替换错配场景", () => {

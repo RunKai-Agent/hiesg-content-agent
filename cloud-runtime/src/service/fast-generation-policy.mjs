@@ -85,6 +85,17 @@ export function selectRelevantContext(value, { itemTitle = "", guidance = "", li
   return text(chosen || source, limit);
 }
 
+export function sanitizeIndustryReferenceContext(value, { serviceIndustry = false, limit = 4000 } = {}) {
+  const source = text(value, Math.max(limit * 24, 80000));
+  if (!serviceIndustry || !source) return text(source, limit);
+  const safeLines = source
+    .split(/\n+/u)
+    .map(line => line.trim())
+    .filter(Boolean)
+    .filter(line => !hasPositiveManufacturingScene(line));
+  return text(safeLines.join("\n") || "（已过滤与当前专业服务业务不匹配的外部制造业场景）", limit);
+}
+
 export function compactGenerationContext(context = {}, plan = buildFastGenerationPlan()) {
   const selector = (value, key) => selectRelevantContext(value, {
     itemTitle: context.itemTitle,
@@ -93,10 +104,10 @@ export function compactGenerationContext(context = {}, plan = buildFastGeneratio
   });
   return {
     clauses: selector(context.clauses, "clauses"),
-    patterns: selector(context.patterns, "patterns"),
+    patterns: selector(sanitizeIndustryReferenceContext(context.patterns, { serviceIndustry: plan.serviceIndustry, limit: plan.contextLimits.patterns * 24 }), "patterns"),
     facts: selector(context.facts, "facts"),
     evidence: selector(context.evidence, "evidence"),
-    pdfPages: selector(context.pdfPages, "pdfPages"),
+    pdfPages: selector(sanitizeIndustryReferenceContext(context.pdfPages, { serviceIndustry: plan.serviceIndustry, limit: plan.contextLimits.pdfPages * 24 }), "pdfPages"),
     reportSources: selector(context.reportSources, "reportSources"),
     history: text(context.history, plan.contextLimits.history),
     existingContent: text(context.existingContent, plan.contextLimits.existingContent),

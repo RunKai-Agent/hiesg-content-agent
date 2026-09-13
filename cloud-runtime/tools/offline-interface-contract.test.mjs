@@ -51,6 +51,8 @@ test("离线接口契约：长 PDF 全文解析并按披露项检索相关页", 
     ["嵌入式解析脚本保持顶层缩进", /\nprint\(normalized\(parts\)\)`;/],
     ["按当前披露项构造资料查询", /const reportSourceQuery\s*=/],
     ["从全文选择相关页", /selectRelevantSourceText\(row\.extracted_text, relevanceQuery/],
+    ["提取完成后后台整理摘要", /startReportSourceAnalysis\(\{ report, userId: req\.userId/],
+    ["返回后台整理状态", /analysisPending:\s*true/],
     ["文件解析没有固定 30 秒终止器", /child\.stdin\.end\(buffer\)/],
     ["缺数时不得把行业数冒充企业数", /不得把参考数字冒充企业实绩/],
   ]);

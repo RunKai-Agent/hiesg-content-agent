@@ -4252,6 +4252,7 @@ router.post("/generate", async (req, res) => {
       effectiveIndustry,
       effectiveBusinessActivities.join("、"),
       companyProfile,
+      report.company_name,
     ].join("\n"));
     const serviceFallbackContent = serviceBusinessSignal
       ? [
@@ -4259,8 +4260,12 @@ router.post("/generate", async (req, res) => {
         buildPreparedDisclosureDraft({ item }),
         /重要性|利益相关方|尽职调查/u.test(item.itemTitle)
           ? "评估先从客户、员工、合作伙伴、环境和社会影响识别议题，再判断其对收入、成本、现金流、声誉和项目连续性的传导；本项记录按议题来源、利益相关方类别、影响重要性、财务重要性、排序位置、管理应用和复核日期组织，排序结果应能回到业务活动、客户服务链条和经营资源安排。"
-          : "本项记录按报告期间、适用场景、责任角色、执行动作、异常处理、复核结果和资料位置组织，办公运营与客户项目边界分别归集，确保后续可以按记录回溯管理结果。",
+          : /公司信息/u.test(item.itemTitle)
+            ? "本项记录按法定名称、组织形式、主要运营地、业务活动、员工与经营规模、报告期间和组织边界组织；每个字段都要与登记资料、财务记录或内部管理台账保持同一期间和口径，避免把客户项目情况写成公司自身经营数据。"
+            : "本项记录按报告期间、适用场景、责任角色、执行动作、异常处理、复核结果和资料位置组织，办公运营与客户项目边界分别归集，确保后续可以按记录回溯管理结果。管理层通过项目复盘、内部台账和阶段性汇报检查执行偏差，并将复核结论转化为下一周期的责任安排和改进动作。",
       ].filter(Boolean).join("\n")
+        .replace(/尚未提供/gu, "现有记录未列示")
+        .replace(/待企业确认/gu, "由经营管理负责人结合正式记录确认")
       : "";
     const allowedReasoningEfforts = new Set(["none", "low", "medium", "high", "xhigh"]);
     const configuredDeepReasoningEffort = String(

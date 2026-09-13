@@ -108,6 +108,17 @@ function countMatches(value, pattern) {
   return [...value.matchAll(new RegExp(pattern.source, flags))].length;
 }
 
+function hasPositiveManufacturingScene(value) {
+  const source = text(value);
+  for (const match of source.matchAll(new RegExp(MANUFACTURING_SCENE_SIGNAL.source, "gu"))) {
+    const sentenceStart = Math.max(source.lastIndexOf("。", match.index), source.lastIndexOf("；", match.index), source.lastIndexOf("\n", match.index)) + 1;
+    const prefix = source.slice(sentenceStart, match.index);
+    if (/(?:不拥有|不含|不设|不涉及|不纳入|不包括|不属于|客户的|客户生产经营)/u.test(prefix)) continue;
+    return true;
+  }
+  return false;
+}
+
 export function assessGeneratedDraft(value, plan = PLAN_BY_TYPE.factual) {
   const content = text(value);
   const issues = [];
@@ -118,7 +129,7 @@ export function assessGeneratedDraft(value, plan = PLAN_BY_TYPE.factual) {
   if (INTERNAL_REFERENCE_SIGNAL.test(content)) add("internal_reference_visible", "error", "正文暴露了同行、模型建议、训练或内部参考说明。 ");
   if (BOILERPLATE_OPENING.test(content)) add("boilerplate_opening", "warning", "正文使用了“公司作为……”式模板化开头。 ");
   if (countMatches(content, /在[^。；，,]{1,18}方面/gu) >= 2) add("repeated_aspect_phrase", "warning", "正文重复使用“在……方面”的模板化表达。 ");
-  if (plan.serviceIndustry && countMatches(content, MANUFACTURING_SCENE_SIGNAL) >= 1) add("industry_scenario_mismatch", "error", "专业服务企业正文出现生产制造、排污许可或工业污染治理场景，业务适配性不足。 ");
+  if (plan.serviceIndustry && hasPositiveManufacturingScene(content)) add("industry_scenario_mismatch", "error", "专业服务企业正文出现生产制造、排污许可或工业污染治理场景，业务适配性不足。 ");
   if (plan.serviceIndustry && plan.requiresServiceScenario && countMatches(content, SERVICE_SCENE_SIGNAL) < 2) add("service_business_scene_missing", "error", "专业服务企业正文没有形成至少两个与办公运营、客户服务或咨询交付直接相关的业务场景。 ");
   if (plan.companyProfile && text(plan.companyProfile, 2200).length >= 60) {
     const profile = text(plan.companyProfile, 2200).replace(/\s+/gu, "").slice(0, 360);

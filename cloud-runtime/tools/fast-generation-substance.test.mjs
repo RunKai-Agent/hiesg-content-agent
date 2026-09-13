@@ -92,6 +92,19 @@ test("管理咨询企业出现单个制造业专属场景也必须拦截", () =>
   assert.equal(quality.shouldRepair, true);
 });
 
+test("服务企业明确排除自身制造业边界时不误报行业错配", () => {
+  const plan = buildFastGenerationPlan({
+    itemTitle: "公司信息。",
+    guidance: "披露公司基本情况和业务边界。",
+    industry: "管理咨询与专业服务",
+    businessActivities: ["ESG战略咨询"],
+  });
+  const draft = "公司提供ESG战略咨询，日常运营以北京办公场所和咨询项目交付为主，不拥有生产车间、生产线或排污设施。".repeat(4);
+  const quality = assessGeneratedDraft(draft, plan);
+
+  assert.ok(!quality.issues.some(issue => issue.code === "industry_scenario_mismatch"));
+});
+
 test("企业画像被逐字重复时要求修订", () => {
   const profile = "公司提供ESG战略咨询、可持续发展报告编制和政策与标准研究，日常运营以北京办公场所、员工活动、商务差旅和咨询项目交付为主。";
   const plan = buildFastGenerationPlan({

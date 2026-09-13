@@ -71,3 +71,9 @@ test("strict validation rejects an endpoint/protocol mismatch and invalid reason
     /ESG_MODEL_REASONING_EFFORT 不受支持/,
   );
 });
+
+test("strict ESG model config defaults to low reasoning for faster generation", () => {
+  const { ESG_MODEL_REASONING_EFFORT: _omitted, ...env } = PLACEHOLDER_ENV;
+  const metadata = validateStrictTextModelEnv(env);
+  assert.equal(metadata.reasoningEffort, "low");
+});

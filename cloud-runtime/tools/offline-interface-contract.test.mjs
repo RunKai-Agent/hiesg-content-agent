@@ -37,6 +37,23 @@ test("离线接口契约：报告生成保留行业参考与来源快照", async
   ]);
 });
 
+test("离线接口契约：长 PDF 全文解析并按披露项检索相关页", async () => {
+  const filing = await read(path.join("src", "routes", "filing.mjs"));
+  const requirements = await read("requirements.txt");
+  assertSourceContract(filing, "长 PDF 资料解析", [
+    ["使用 pypdf 分页读取", /from pypdf import PdfReader/],
+    ["遍历 PDF 全部页面", /enumerate\(reader\.pages, 1\)/],
+    ["保留页码标识", /【PDF第%d页】/],
+    ["允许保存足够长的全文", /MAX_EXTRACTED_SOURCE_CHARS\s*=\s*600000/],
+    ["按当前披露项构造资料查询", /const reportSourceQuery\s*=/],
+    ["从全文选择相关页", /selectRelevantSourceText\(row\.extracted_text, relevanceQuery/],
+    ["文件解析没有固定 30 秒终止器", /child\.stdin\.end\(buffer\)/],
+    ["缺数时不得把行业数冒充企业数", /不得把参考数字冒充企业实绩/],
+  ]);
+  assert.doesNotMatch(filing, /文件解析超过 30 秒/);
+  assert.match(requirements, /^pypdf==/m);
+});
+
 test("离线接口契约：候选训练导出具备放行筛选和 JSONL 消息结构", async () => {
   const exporter = await read(path.join("src", "db", "export-training-samples.mjs"));
   assertSourceContract(exporter, "候选训练导出", [

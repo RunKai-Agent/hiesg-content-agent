@@ -56,7 +56,7 @@ export function validateStrictTextModelEnv(env = process.env) {
     const expected = protocol === "chat" ? "/v1/chat/completions" : "/v1/responses";
     throw new Error(`ESG_MODEL_API_URL 与 ESG_MODEL_PROTOCOL 不一致：${protocol} 必须以 ${expected} 结尾。`);
   }
-  const reasoningEffort = String(env.ESG_MODEL_REASONING_EFFORT || "medium").trim().toLowerCase();
+  const reasoningEffort = String(env.ESG_MODEL_REASONING_EFFORT || "low").trim().toLowerCase();
   if (!VALID_REASONING_EFFORTS.includes(reasoningEffort)) {
     throw new Error(`ESG_MODEL_REASONING_EFFORT 不受支持：${reasoningEffort}；仅支持 ${VALID_REASONING_EFFORTS.join("、")}。`);
   }

@@ -106,6 +106,16 @@ test("管理咨询企业拦截案例中的制造加工和门窗场景", () => {
   assert.ok(quality.issues.some(issue => issue.code === "industry_scenario_mismatch"));
 });
 
+test("行业字段缺失时仍可从企业画像识别专业服务企业", () => {
+  const plan = buildFastGenerationPlan({
+    itemTitle: "公司环境合规管理流程和措施。",
+    guidance: "披露环境合规管理流程和执行措施。",
+    companyProfile: "公司是一家专业化管理咨询机构，提供ESG战略咨询和报告编制服务。",
+  });
+
+  assert.equal(plan.serviceIndustry, true);
+});
+
 test("服务企业明确排除自身制造业边界时不误报行业错配", () => {
   const plan = buildFastGenerationPlan({
     itemTitle: "公司信息。",

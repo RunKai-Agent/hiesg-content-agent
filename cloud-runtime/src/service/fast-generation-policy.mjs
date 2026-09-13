@@ -35,7 +35,7 @@ export function buildFastGenerationPlan(input = {}) {
     ...base,
     industryProfile,
     companyProfile: text(input.companyProfile, 2200),
-    serviceIndustry: SERVICE_INDUSTRY_SIGNAL.test(industryProfile),
+    serviceIndustry: SERVICE_INDUSTRY_SIGNAL.test(industryProfile) || SERVICE_INDUSTRY_SIGNAL.test(text(input.companyProfile, 2200)),
     requiresServiceScenario: !/(?:公司信息|报告编制说明|报告范围|报告期间|联系我们)/u.test(`${input.itemTitle || ""}${input.guidance || ""}`),
     reasoningEffort: "low",
     temperature: type === "complex" ? 0.45 : 0.35,

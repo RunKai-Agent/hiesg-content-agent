@@ -24,6 +24,34 @@ CREATE TABLE IF NOT EXISTS reports (
 
 CREATE INDEX IF NOT EXISTS idx_reports_user ON reports(user_id, updated_at DESC);
 
+CREATE TABLE IF NOT EXISTS report_contexts (
+  report_id UUID PRIMARY KEY REFERENCES reports(id) ON DELETE CASCADE,
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  context_id VARCHAR(160) NOT NULL,
+  company_id VARCHAR(160) NOT NULL DEFAULT '',
+  company_name VARCHAR(200) NOT NULL DEFAULT '',
+  industry VARCHAR(200) NOT NULL DEFAULT '',
+  industry_code VARCHAR(80) NOT NULL DEFAULT '',
+  business_activities JSONB NOT NULL DEFAULT '[]'::jsonb,
+  ownership VARCHAR(80) NOT NULL DEFAULT '',
+  listed_status VARCHAR(40) NOT NULL DEFAULT 'unknown',
+  listing_place VARCHAR(80) NOT NULL DEFAULT '',
+  reporting_period VARCHAR(100) NOT NULL DEFAULT '',
+  organizational_boundary TEXT NOT NULL DEFAULT '',
+  applicable_framework_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+  catalog_version VARCHAR(120) NOT NULL DEFAULT '',
+  standard_snapshot_id VARCHAR(160) NOT NULL DEFAULT '',
+  fact_snapshot_id VARCHAR(160) NOT NULL DEFAULT '',
+  reference_snapshot_id VARCHAR(160) NOT NULL DEFAULT '',
+  source_version VARCHAR(160) NOT NULL DEFAULT '',
+  style_code VARCHAR(40),
+  model_version VARCHAR(160) NOT NULL DEFAULT '',
+  source_snapshot JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_report_contexts_user ON report_contexts(user_id, updated_at DESC);
+
 -- 同一家公司三种报告风格的关系层；报告正文仍保存在各自 report_id 下，事实和来源通过 report_family_id 隔离/复用。
 CREATE TABLE IF NOT EXISTS report_variant_profiles (
   report_id UUID PRIMARY KEY REFERENCES reports(id) ON DELETE CASCADE,

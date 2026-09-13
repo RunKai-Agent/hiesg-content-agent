@@ -95,6 +95,7 @@ test("离线接口契约：独立服务清单和启动预检覆盖入口依赖",
   const fastV3Smoke = await read(path.join("tools", "fast-v3-test-smoke.mjs"));
   const modelService = await read(path.join("src", "service", "model-service.mjs"));
   const bridge = await read(path.join("src", "config", "api-settings-bridge.mjs"));
+  const runtimeSchema = await read(path.join("src", "db", "runtime-schema.mjs"));
   const expectedDependencies = ["bcryptjs", "cors", "docx", "express", "jsonwebtoken", "pg", "ws"];
   for (const dependency of expectedDependencies) {
     assert.ok(manifest.dependencies?.[dependency], `服务清单应声明 ${dependency}`);
@@ -109,6 +110,8 @@ test("离线接口契约：独立服务清单和启动预检覆盖入口依赖",
   assert.match(server, /app\.get\("\/healthz"/);
   assert.match(server, /status:\s*"ok"/);
   assert.match(server, /process\.env\.SERVICE_VERSION/);
+  assert.match(runtimeSchema, /CREATE TABLE IF NOT EXISTS report_contexts/);
+  assert.match(runtimeSchema, /idx_report_contexts_user/);
   assert.match(manifest.scripts?.["test:offline"] || "", /api-settings-bridge\.test\.mjs/);
   assert.match(preflight, /只读启动预检/);
   assert.match(preflight, /process\.exitCode\s*=\s*1/);

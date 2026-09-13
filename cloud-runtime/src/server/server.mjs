@@ -77,7 +77,7 @@ app.get("/", async (_, res) => {
       .replace('src="/report-template-simple.js"', 'src="/report-template-simple.js?v=20260901-02"')
       .replace('src="/report-template-professional.js"', 'src="/report-template-professional.js?v=20260901-02"')
       .replace('src="/app.js"', 'src="/app.js?v=20260902-03"')
-       .replace('src="/ux-v4.js"', 'src="/ux-v4.js?v=20260909-01"')
+       .replace('src="/ux-v4.js"', 'src="/ux-v4.js?v=20260913-01"')
       .replace('src="/ai-modes.js"', 'src="/ai-modes.js?v=20260831-20"')
        .replace('</head>', '<link rel="stylesheet" href="/draft-overrides.css?v=20260830-04"><link rel="stylesheet" href="/professional-content.css?v=20260902-03"><link rel="stylesheet" href="/review-workbench.css?v=20260903-08"><link rel="stylesheet" href="/report-training-index.css?v=20260903-05"></head>')
        .replace('</body>', '<script src="/professional-content.js?v=20260902-03" defer></script><script src="/review-workbench.js?v=20260903-09" defer></script><script src="/report-training-index.js?v=20260903-05" defer></script></body>');

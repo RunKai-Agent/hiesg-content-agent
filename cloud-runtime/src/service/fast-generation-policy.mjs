@@ -12,9 +12,9 @@ const MANUFACTURING_SCENE_SIGNAL = /(?:生产车间|生产线|生产设备|生�
 const SERVICE_SCENE_SIGNAL = /(?:办公|员工|差旅|咨询项目|客户沟通|客户现场|资料处理|信息设备|采购|供应商|项目交付|研究分析|报告编制)/gu;
 
 const PLAN_BY_TYPE = Object.freeze({
-  factual: Object.freeze({ type: "factual", label: "事实说明类", maxTokens: 850, minimumLength: 320, targetLength: "500—800字", timeoutMs: 18000 }),
-  table: Object.freeze({ type: "table", label: "数据表类", maxTokens: 1100, minimumLength: 360, targetLength: "700—1100字（含表格）", timeoutMs: 28000 }),
-  complex: Object.freeze({ type: "complex", label: "复杂分析类", maxTokens: 1500, minimumLength: 500, targetLength: "900—1400字", timeoutMs: 35000 }),
+  factual: Object.freeze({ type: "factual", label: "事实说明类", maxTokens: 780, minimumLength: 280, maximumLength: 650, targetLength: "正文300—600字", timeoutMs: 18000 }),
+  table: Object.freeze({ type: "table", label: "数据表类", maxTokens: 1100, minimumLength: 280, maximumLength: 650, targetLength: "正文300—600字，Markdown统计表另计", timeoutMs: 28000 }),
+  complex: Object.freeze({ type: "complex", label: "复杂分析类", maxTokens: 900, minimumLength: 280, maximumLength: 650, targetLength: "正文300—600字", timeoutMs: 35000 }),
 });
 
 export function classifyDisclosureItem({ itemTitle = "", guidance = "", tableRows = [], metricDictionary = [] } = {}) {
@@ -130,11 +130,22 @@ function hasPositiveManufacturingScene(value) {
   return false;
 }
 
+export function countProseCharacters(value) {
+  return text(value)
+    .split("\n")
+    .filter(line => !/^\s*\|.*\|\s*$/u.test(line))
+    .join("")
+    .replace(/\s+/gu, "")
+    .length;
+}
+
 export function assessGeneratedDraft(value, plan = PLAN_BY_TYPE.factual) {
   const content = text(value);
+  const proseLength = countProseCharacters(content);
   const issues = [];
   const add = (code, severity, message) => issues.push({ code, severity, message });
-  if (content.length < Number(plan.minimumLength || 320)) add("content_too_short", "error", `正文仅${content.length}字，未达到本类披露项的完整度要求。`);
+  if (proseLength < Number(plan.minimumLength || 280)) add("content_too_short", "error", `正文约${proseLength}字，未达到300字左右的完整度要求。`);
+  if (proseLength > Number(plan.maximumLength || 650)) add("content_too_long", "error", `正文约${proseLength}字，超过600字左右的审批阅读目标。`);
   if (PLACEHOLDER_SIGNAL.test(content)) add("visible_placeholder", "error", "正文仍含待补充、空年份或占位符。 ");
   if (CONSERVATIVE_VOID_SIGNAL.test(content)) add("conservative_void_language", "error", "正文以‘暂未、尚未、待补充、正在完善’等缺省句代替实质披露。 ");
   if (INTERNAL_REFERENCE_SIGNAL.test(content)) add("internal_reference_visible", "error", "正文暴露了同行、模型建议、训练或内部参考说明。 ");
@@ -155,7 +166,7 @@ export function assessGeneratedDraft(value, plan = PLAN_BY_TYPE.factual) {
   const warningCount = issues.length - errorCount;
   const score = Math.max(0, 100 - errorCount * 22 - warningCount * 8);
   const hasTemplatePhraseWarning = issues.some(issue => issue.code === "repeated_aspect_phrase" || issue.code === "boilerplate_opening");
-  return { status: errorCount ? "failed" : warningCount ? "needs_revision" : "passed", score, issues, shouldRepair: errorCount > 0 || warningCount >= 2 || hasTemplatePhraseWarning };
+  return { status: errorCount ? "failed" : warningCount ? "needs_revision" : "passed", score, proseLength, issues, shouldRepair: errorCount > 0 || warningCount >= 2 || hasTemplatePhraseWarning };
 }
 
 export function buildRepairInstruction({ content = "", assessment = {}, plan = PLAN_BY_TYPE.factual, companyName = "", itemTitle = "", facts = "", table = "" } = {}) {
@@ -163,7 +174,7 @@ export function buildRepairInstruction({ content = "", assessment = {}, plan = P
   const businessScenario = plan.serviceIndustry
     ? "当前企业画像包含专业服务或咨询类活动，优先使用办公运营、员工活动、差旅、信息设备、采购供应商、客户沟通、资料处理和项目交付场景。"
     : "当前企业不按专业服务预设处理，只能使用当前行业、主要业务活动和组织边界中能够支持的场景。";
-  return `请只修正下面这份ESG审批候选正文，不解释修改过程。\n披露项：${text(itemTitle, 1000)}\n当前企业：${text(companyName, 300)}\n企业业务画像：${text(plan.industryProfile, 1200) || "以当前报告资料为准"}\n任务类型：${plan.label || plan.type}\n必须修正：\n${issueText}\n\n可使用的本企业事实或审批候选数据：\n${text(facts, 3200) || "未提供额外企业事实"}\n\n当前统计表：\n${text(table, 2200) || "未提供独立统计表"}\n\n原正文：\n${text(content, 10000)}\n\n重写方法：即使没有可核验数值，也必须围绕本披露项写出有业务含义的完整事实链，依次交代业务场景、责任主体、执行流程、控制动作、记录与复核、结果用途；根据披露项本身选择真正相关的环节，不要机械照抄六个标签。企业画像只能作为背景，正文不得逐字重复企业画像，也不要把企业简介当成每个披露项的固定开头。删去“在……方面”式分段起手句，不按治理、制度、执行、成效套用固定段落，改由责任主体、业务动作、流程节点或指标结果自然引出内容。事件类项目应写识别、分级、上报、处置、调查、整改和复盘机制，不得凭空宣称零事件；指标类项目应写统计对象、指标定义、数据来源、归集频率、复核责任和管理用途，不得把同行数值改写为本企业实绩。${businessScenario}\n\n输出要求：只输出修正后的正式正文；不得使用“暂未、尚未、待补充、待核实、正在完善”等缺省句式；不得出现同行名称、案例来源、标准依据、训练提示、空年份或审批动作；保留原文已有的可靠数据和口径；不得虚构具体数值、认证、处罚、事故或已经实现的结果；不得新增与当前披露项无关的内容。`;
+  return `请只修正下面这份ESG审批候选正文，不解释修改过程。\n披露项：${text(itemTitle, 1000)}\n当前企业：${text(companyName, 300)}\n企业业务画像：${text(plan.industryProfile, 1200) || "以当前报告资料为准"}\n任务类型：${plan.label || plan.type}\n篇幅要求：${plan.targetLength || "正文300—600字"}\n必须修正：\n${issueText}\n\n可使用的本企业事实或审批候选数据：\n${text(facts, 3200) || "未提供额外企业事实"}\n\n当前统计表：\n${text(table, 2200) || "未提供独立统计表"}\n\n原正文：\n${text(content, 10000)}\n\n重写方法：即使没有可核验数值，也必须围绕本披露项写出有业务含义的完整事实链，依次交代业务场景、责任主体、执行流程、控制动作、记录与复核、结果用途；根据披露项本身选择真正相关的环节，不要机械照抄六个标签。企业画像只能作为背景，正文不得逐字重复企业画像，也不要把企业简介当成每个披露项的固定开头。删去“在……方面”式分段起手句，不按治理、制度、执行、成效套用固定段落，改由责任主体、业务动作、流程节点或指标结果自然引出内容。事件类项目应写识别、分级、上报、处置、调查、整改和复盘机制，不得凭空宣称零事件；指标类项目应写统计对象、指标定义、数据来源、归集频率、复核责任和管理用途，不得把同行数值改写为本企业实绩。${businessScenario}\n\n输出要求：只输出修正后的正式正文；正文压缩到300—600字，统计表不计入正文篇幅；优先保留最能回答披露要求的企业事实、数据、动作和结果，删除重复背景、同义反复和泛化总结；不得使用“暂未、尚未、待补充、待核实、正在完善”等缺省句式；不得出现同行名称、案例来源、标准依据、训练提示、空年份或审批动作；保留原文已有的可靠数据和口径；不得虚构具体数值、认证、处罚、事故或已经实现的结果；不得新增与当前披露项无关的内容。`;
 }
 
 export function formatReviewDraft(value) {
@@ -174,4 +185,4 @@ export function formatReviewDraft(value) {
   }).join("\n");
 }
 
-export const FAST_GENERATION_POLICY_VERSION = "fast-generation-policy-v1";
+export const FAST_GENERATION_POLICY_VERSION = "fast-generation-policy-v2";

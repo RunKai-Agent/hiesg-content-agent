@@ -5,8 +5,50 @@ import {
   assessGeneratedDraft,
   buildFastGenerationPlan,
   buildRepairInstruction,
+  countProseCharacters,
   sanitizeIndustryReferenceContext,
 } from "../src/service/fast-generation-policy.mjs";
+
+test("三类披露项统一把正文控制在300至600字", () => {
+  const factual = buildFastGenerationPlan({ itemTitle: "公司治理架构", guidance: "披露治理职责。" });
+  const table = buildFastGenerationPlan({ itemTitle: "能源消耗数据表", guidance: "披露总量、强度和单位。", tableRows: [{ metric: "用电量" }] });
+  const complex = buildFastGenerationPlan({ itemTitle: "气候情景分析", guidance: "披露风险、机遇和韧性。" });
+
+  for (const plan of [factual, table, complex]) {
+    assert.match(plan.targetLength, /300—600字/);
+    assert.equal(plan.maximumLength, 650);
+  }
+});
+
+test("正文超过650字会进入自动压缩修订", () => {
+  const plan = buildFastGenerationPlan({ itemTitle: "公司治理架构", guidance: "披露治理职责。" });
+  const quality = assessGeneratedDraft("经营管理负责人根据项目台账审阅执行记录并跟踪整改闭环。".repeat(35), plan);
+
+  assert.ok(quality.proseLength > 650);
+  assert.ok(quality.issues.some(issue => issue.code === "content_too_long"));
+  assert.equal(quality.shouldRepair, true);
+});
+
+test("统计表行不计入300至600字正文篇幅", () => {
+  const prose = "项目负责人按月汇总用电、差旅和采购记录，经营管理负责人复核统计边界、凭证来源和异常波动，结果用于安排节能措施与年度目标。".repeat(3);
+  const table = Array.from({ length: 30 }, (_, index) => `| 指标${index + 1} | ${index + 1} | 项 |`).join("\n");
+
+  assert.equal(countProseCharacters(`${prose}\n${table}`), countProseCharacters(prose));
+});
+
+test("修订指令明确要求正文300至600字", () => {
+  const plan = buildFastGenerationPlan({ itemTitle: "公司治理架构", guidance: "披露治理职责。" });
+  const instruction = buildRepairInstruction({
+    content: "经营管理负责人复核项目记录。".repeat(60),
+    assessment: { issues: [{ code: "content_too_long", severity: "error", message: "正文过长。" }] },
+    plan,
+    companyName: "测试企业",
+    itemTitle: "公司治理架构",
+  });
+
+  assert.match(instruction, /300—600字/);
+  assert.match(instruction, /统计表不计入正文篇幅/);
+});
 
 test("送审正文把保守缺省句式判为需要重写", () => {
   const plan = buildFastGenerationPlan({

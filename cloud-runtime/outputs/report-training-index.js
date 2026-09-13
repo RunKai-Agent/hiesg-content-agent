@@ -2,7 +2,6 @@
   "use strict";
 
   const NS = "ChengjianReportTrainingIndex";
-  const COMPANY_NAME = "北京市金言玉策管理咨询有限公司";
   const TEMPLATE_ITEM_COUNT = 192;
   const VARIANTS = [
     { code: "compliance", name: "ESG报告", style_label: "合规清晰", description: "同一套 ESG 披露要求，突出责任、流程、指标和标准对应关系。" },
@@ -33,7 +32,7 @@
   };
   const numberOrDash = value => Number.isFinite(Number(value)) ? String(Number(value)) : "—";
   const token = () => localStorage.getItem("chengjian_token") || "";
-  const companyFromPage = () => document.querySelector("#companyName")?.value?.trim() || COMPANY_NAME;
+  const companyFromPage = () => document.querySelector("#companyName")?.value?.trim() || "";
   const dispatch = (name, detail = {}) => window.dispatchEvent(new CustomEvent(name, { detail }));
 
   async function requestJSON(url, options = {}) {
@@ -99,14 +98,12 @@
   function currentDataCompany() {
     const payload = state.data?.data || state.data || {};
     if (Array.isArray(payload)) return companyFromPage();
-    return payload.company_name || payload.companyName || payload.company?.legal_name || companyFromPage();
+    return payload.company_name || payload.companyName || payload.company?.legal_name || companyFromPage() || "当前企业";
   }
 
   function normalizedReports() {
     const received = currentDataReports();
-    if (!received.length) return VARIANTS.map((variant, index) => variantFor(variant, index));
-    const byCode = new Map(received.map(item => [String(item.style_code || item.styleCode || item.variant_code || item.variantCode || ""), item]));
-    return VARIANTS.map((variant, index) => variantFor(byCode.get(variant.code) || received[index] || variant, index));
+    return received.map((report, index) => variantFor(report, index));
   }
 
   function valueFromCounts(report, keys) {
@@ -135,6 +132,10 @@
 
   function currentDataPayload() {
     return state.data?.data || state.data || {};
+  }
+
+  function isWorkspaceIndex() {
+    return currentDataPayload().schema_version === "workspace-index.v1";
   }
 
   function currentDataScope() {
@@ -315,20 +316,25 @@
     if (!body) return;
     body.replaceChildren();
     if (state.loading) {
-      const loading = createElement("div", "cji-index-loading", "正在读取三份报告的填报与审批进度…");
+      const loading = createElement("div", "cji-index-loading", "正在读取当前企业报告的填报与审批进度…");
       loading.setAttribute("role", "status");
       body.append(loading);
       return;
     }
     const reports = normalizedReports();
+    const workspaceIndex = isWorkspaceIndex();
     const message = createElement("div", `cji-index-notice ${state.data ? "" : "degraded"}`.trim());
-    message.append(createElement("b", "", state.data ? "三份 ESG 报告正文已准备" : "训练索引暂不可用，现有填报不受影响"));
-    message.append(createElement("span", "", state.data ? "三份报告共用同一套 ESG 披露要求和数据口径，只调整表达风格；现在可以直接逐项审批。" : "当前先展示报告结构；接口恢复后可刷新真实进度。"));
+    message.append(createElement("b", "", state.data ? (workspaceIndex ? "当前企业报告审批进度" : "训练报告审批进度") : "报告工作区暂不可用，现有填报不受影响"));
+    message.append(createElement("span", "", state.data ? (workspaceIndex ? "以下报告均来自当前账号，企业主体、资料和审批记录分别隔离；选择一份即可进入逐项审批。" : "报告共用同一套 ESG 披露要求和数据口径，只调整表达风格；现在可以直接逐项审批。") : "请稍后刷新，或返回当前报告继续填报。"));
     body.append(message);
-    if (state.data) body.append(buildScopeSection(currentDataScope()));
+    if (state.data && !workspaceIndex) body.append(buildScopeSection(currentDataScope()));
     const summary = currentDataSummary();
     if (summary) body.append(buildSummary(summary));
-    if (reports.some(report => !report.report_id)) {
+    if (!reports.length && workspaceIndex) {
+      const empty = createElement("div", "cji-index-setup");
+      empty.append(createElement("div", "cji-index-setup-copy", "当前账号还没有可审批的企业报告。请先点击页面顶部“新建报告”，填写企业名称并上传该企业资料；完成生成后，这里会自动显示审批入口。"));
+      body.append(empty);
+    } else if (!workspaceIndex && reports.some(report => !report.report_id)) {
       const setup = createElement("div", "cji-index-setup");
       setup.append(createElement("div", "cji-index-setup-copy", "当前报告族尚未建立。点击后将一次准备三份独立 ESG 报告正文，每份包含 192 个披露项；之后可直接逐项审批。"));
       const initialize = createElement("button", "cji-index-button primary", "准备三份报告正文");
@@ -364,7 +370,7 @@
     const title = createElement("h2", "", "训练审批");
     title.id = "cji-index-title";
     heading.append(title);
-    heading.append(createElement("p", "", "三份独立报告，共用同一企业事实与披露项。"));
+    heading.append(createElement("p", "", "当前企业报告的逐项人工审批与训练记录入口。"));
     header.append(heading);
     const close = createElement("button", "cji-index-close", "关闭");
     close.type = "button";
@@ -375,7 +381,7 @@
     body.dataset.cjiIndexBody = "1";
     dialog.append(body);
     const footer = createElement("footer", "cji-index-footer");
-    footer.append(createElement("span", "", "最终发布前需人工确认 · 训练只收录已审批记录"));
+    footer.append(createElement("span", "", "最终发布前需人工确认 · 训练只收录已审批记录 · 企业资料按报告隔离"));
     const refresh = createElement("button", "cji-index-refresh", "刷新进度");
     refresh.type = "button";
     refresh.dataset.cjiAction = "refresh-index";
@@ -389,13 +395,11 @@
   }
 
   async function refresh() {
-    const company = companyFromPage();
-    state.lastCompany = company;
+    state.lastCompany = companyFromPage();
     state.loading = true;
     renderPanel();
-    const query = new URLSearchParams({ companyName: company });
     try {
-      state.data = await requestJSON(`/api/filing/reports/training-index?${query.toString()}`);
+      state.data = await requestJSON("/api/filing/reports/workspace-index");
     } catch (error) {
       state.data = null;
     } finally {
@@ -403,25 +407,6 @@
       renderPanel();
     }
     return state.data;
-  }
-
-  async function initializeReports() {
-    const button = state.panel?.querySelector('[data-cji-action="initialize-reports"]');
-    if (button) { button.disabled = true; button.textContent = "正在准备…"; }
-    try {
-      await requestJSON("/api/filing/reports/training-index/initialize", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json", ...(token() ? { Authorization: `Bearer ${token()}` } : {}) },
-        body: JSON.stringify({ companyName: COMPANY_NAME, reportYear: "2026", reportPeriod: "年度" }),
-      });
-      notify("三份独立 ESG 报告正文已准备，每份包含 192 个披露项，可直接进入审批。", "success");
-      await refresh();
-      dispatch("chengjian:report-training-index-refresh", { companyName: COMPANY_NAME });
-    } catch (error) {
-      notify(error.message || "报告正文准备失败", "error");
-    } finally {
-      if (button) { button.disabled = false; button.textContent = "准备三份报告正文"; }
-    }
   }
 
   async function openTrainingRecords(reportId, styleCode) {
@@ -507,7 +492,7 @@
     const button = createElement("button", "btn primary cji-index-entry", "训练审批");
     button.type = "button";
     button.dataset.cjiAction = "open-index";
-    button.title = "打开三份报告的人工训练审批";
+      button.title = "打开当前企业报告的人工训练审批";
     host.append(button);
     state.mounted = true;
   }
@@ -527,7 +512,6 @@
     if (action === "open-index") { event.preventDefault(); openPanel().catch(() => {}); return; }
     if (action === "close-index") { event.preventDefault(); closePanel(); return; }
     if (action === "refresh-index") { event.preventDefault(); refresh().catch(() => {}); return; }
-    if (action === "initialize-reports") { event.preventDefault(); initializeReports().catch(() => {}); return; }
     if (action === "open-scope-confirmation") { event.preventDefault(); if (state.scopeEditing) { state.scopeEditing = false; renderPanel(); } else openScopeEditor().catch(() => {}); return; }
     if (action === "save-scope-pending") { event.preventDefault(); saveScopeConfirmation(false).catch(() => {}); return; }
     if (action === "save-scope-confirmed") { event.preventDefault(); saveScopeConfirmation(true).catch(() => {}); return; }

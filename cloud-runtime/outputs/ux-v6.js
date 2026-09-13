@@ -114,6 +114,46 @@
     } finally { if (card.dataset.sourceLoading === id) card.dataset.sourceLoading = ""; }
   }
 
+  async function confirmUploadedCompanyIdentity(result, reportId, status) {
+    if (result?.sourceRole !== "enterprise_profile") return true;
+    const identity = result.identity || {};
+    const candidate = identity.primary?.legal_name || "";
+    if (!candidate) {
+      status.className = "is-warning";
+      status.innerHTML += '<span class="file-analysis-warning">文件中没有识别出明确企业名称。请先在左侧“企业名称”中填写全称并保存，再重新上传或确认资料。</span>';
+      return false;
+    }
+    const current = identity.current_report_company || "未确认";
+    const message = current === "未确认"
+      ? `系统从资料中识别到企业：${candidate}。确认这是当前报告所属企业吗？`
+      : `当前报告企业为“${current}”，资料中识别到“${candidate}”。确认资料属于当前报告企业吗？`;
+    if (!window.confirm(message)) {
+      status.className = "is-warning";
+      status.innerHTML += '<span class="file-analysis-warning">资料已暂存，但尚未确认企业归属；确认前不会进入披露项生成。</span>';
+      return false;
+    }
+    try {
+      const confirmed = await request(`/api/filing/reports/${encodeURIComponent(reportId)}/sources/${encodeURIComponent(result.sourceId)}/confirm-identity`, {
+        method: "POST",
+        body: JSON.stringify({ companyName: candidate, registrationId: identity.registration_id || "" }),
+      });
+      const report = confirmed.data?.report || {};
+      window.dispatchEvent(new CustomEvent("chengjian-report-identity-confirmed", { detail: { report } }));
+      const companyInput = document.querySelector("#companyName");
+      if (companyInput && report.company_name) {
+        companyInput.value = report.company_name;
+        companyInput.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      status.className = "is-success";
+      status.innerHTML += '<span class="file-analysis-identity-ok">已确认企业主体：' + escape(report.company_name || candidate) + '。后续披露项只使用该企业资料。</span>';
+      return true;
+    } catch (error) {
+      status.className = "is-warning";
+      status.innerHTML += '<span class="file-analysis-warning">企业主体尚未确认：' + escape(error.message || "请新建对应企业报告") + '</span>';
+      return false;
+    }
+  }
+
   function ensureFileAnalysisCard() {
     const top = $(".top"); if (!top) return;
     const existing = $("#fileAnalysisCard");
@@ -139,9 +179,10 @@
       try {
         const dataUrl = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => reject(new Error("文件读取失败")); reader.readAsDataURL(file); });
         const result = await request("/api/filing/reports/" + encodeURIComponent(id) + "/analyze-file", { method: "POST", body: JSON.stringify({ fileName: file.name, mimeType: file.type, dataUrl, sourceRole: role.value, isCurrent: role.value === "enterprise_profile", instruction: "请提取可供本报告全部 ESG 披露项复用的企业事实、数据、口径、统计期间和依据，并列出需要补充或核实的内容。" }) });
-        status.className = result.warning ? "is-warning" : "is-success"; status.innerHTML = "<b>已加入报告共享资料库</b><span>读取 " + Number(result.extractedChars || 0).toLocaleString() + " 字；切换到任一披露项后，AI 都会自动引用相关内容。</span>" + (result.analysisPending ? '<span class="file-analysis-warning">资料已保存，AI摘要正在后台整理；现在即可生成披露项。</span>' : "") + (result.warning ? '<span class="file-analysis-warning">' + escape(result.warning) + "</span>" : "") + '<details class="file-analysis-result"><summary>' + (result.analysisPending ? "查看已提取要点" : "查看本次分析摘要") + "</summary><div>" + escape(result.analysis || "分析已完成") + "</div></details>";
+        status.className = result.warning ? "is-warning" : "is-success"; status.innerHTML = "<b>资料已读取</b><span>读取 " + Number(result.extractedChars || 0).toLocaleString() + " 字；确认企业归属后，披露项才会使用这份本企业资料。</span>" + (result.analysisPending ? '<span class="file-analysis-warning">资料已保存，AI摘要正在后台整理。</span>' : "") + (result.warning ? '<span class="file-analysis-warning">' + escape(result.warning) + "</span>" : "") + '<details class="file-analysis-result"><summary>' + (result.analysisPending ? "查看已提取要点" : "查看本次分析摘要") + "</summary><div>" + escape(result.analysis || "分析已完成") + "</div></details>";
+        await confirmUploadedCompanyIdentity(result, id, status);
         card.dataset.sourceReport = ""; await refreshReportSourceLibrary(card, true);
-        toast(result.warning || (result.analysisPending ? "资料已入库，披露项可以直接生成；AI摘要正在后台整理" : "资料已加入当前报告，所有披露项均可使用"), result.warning ? "info" : "success");
+        toast(result.warning || (result.sourceRole === "enterprise_profile" ? "资料已读取，请先确认企业主体" : result.analysisPending ? "资料已入库，AI摘要正在后台整理" : "资料已加入当前报告"), result.warning ? "info" : "success");
       } catch (error) { status.className = "is-error"; status.textContent = error.message; toast("文件分析失败：" + error.message, "error"); }
       finally { button.disabled = false; input.value = ""; selectedFile = null; name.textContent = "选择资料文件"; }
     };

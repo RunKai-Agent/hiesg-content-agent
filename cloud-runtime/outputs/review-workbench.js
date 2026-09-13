@@ -372,7 +372,7 @@
     const parts = [];
     if (payload.enterprise_source || payload.enterpriseSource) parts.push("企业简介");
     if (payload.standard_basis || payload.standardBasis || payload.standard_sources || payload.standardSources) parts.push("适用披露准则");
-    if (payload.peer_reference_scope || payload.industry_data_reference || payload.industryDataReference || approval?.peer_reference) parts.push("专业服务行业公开案例（口径参考）");
+    if (payload.peer_reference_scope || payload.industry_data_reference || payload.industryDataReference || approval?.peer_reference) parts.push("相近行业公开数据（仅作口径参考）");
     if (/培训|人才发展|员工发展/u.test(topic)) parts.push("GRI 404");
     if (/气候|温室气体|碳排放/u.test(topic)) parts.push("IFRS S1/S2、TCFD");
     if (/数据安全|隐私|产品和服务|供应链/u.test(topic)) parts.push("SASB相关行业指标");

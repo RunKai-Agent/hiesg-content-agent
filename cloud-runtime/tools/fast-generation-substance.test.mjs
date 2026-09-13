@@ -144,6 +144,24 @@ test("企业画像被逐字重复时要求修订", () => {
   assert.equal(quality.shouldRepair, true);
 });
 
+test("不同行业经验不是同行案例泄露", () => {
+  const plan = buildFastGenerationPlan({ itemTitle: "公司治理", guidance: "披露董事会组成和监督职责。" });
+  const draft = "董事会成员具有经济、法律、会计和工商管理背景，并具备不同行业经验和专业资格。董事会依照议事规则审议战略目标、风险事项及整改进展，经营管理层负责把决议转化为年度任务，责任部门按月汇总执行记录，内部审计通过抽样检查和问题台账验证落实情况。对检查发现的偏差，责任部门明确整改负责人和完成时限，复核人员依据会议纪要、业务记录和整改凭证确认闭环结果，相关结论用于下一年度风险评估和资源配置。";
+  const quality = assessGeneratedDraft(draft, plan);
+
+  assert.ok(!quality.issues.some(issue => issue.code === "internal_reference_visible"));
+});
+
+test("重复使用在某方面句式会自动进入修订", () => {
+  const plan = buildFastGenerationPlan({ itemTitle: "能源利用管理流程", guidance: "披露能源识别、控制与复核流程。" });
+  const draft = "能源主管按月汇总电力和燃料记录，复核人员核对计量口径与异常波动。".repeat(8)
+    + "在能源采购方面，公司核对采购凭证；在能源使用方面，公司跟踪设备运行记录。";
+  const quality = assessGeneratedDraft(draft, plan);
+
+  assert.ok(quality.issues.some(issue => issue.code === "repeated_aspect_phrase"));
+  assert.equal(quality.shouldRepair, true);
+});
+
 test("专业服务企业的外部参考资料过滤制造业场景但保留服务业事实", () => {
   const source = "- 制造业案例：生产车间每月开展设备点检\n- 专业服务案例：办公区每季度检查用电和纸张使用\n- 客户生产经营活动不纳入本公司统计边界";
   const sanitized = sanitizeIndustryReferenceContext(source, { serviceIndustry: true, limit: 2000 });

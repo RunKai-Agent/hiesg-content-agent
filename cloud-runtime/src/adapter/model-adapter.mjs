@@ -7,6 +7,7 @@ export class ModelAdapter {
     // connection checks still send a model when the caller omits an option.
     this.model = config.model || "";
     this.reasoningEffort = config.reasoningEffort || "";
+    this.thinkingMode = config.thinkingMode || "";
     this.pricing = config.pricing || { input: 0, output: 0 };
     this.apiKey = config.apiKey || "";
   }

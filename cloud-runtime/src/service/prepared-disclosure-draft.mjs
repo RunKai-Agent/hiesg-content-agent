@@ -2,18 +2,19 @@ import { standardBasisForDisclosure } from "./disclosure-standard-basis.mjs";
 
 export const PREPARED_DISCLOSURE_DRAFT_VERSION = "prepared-disclosure-draft-v36-standard-aware-flexible";
 
-const COMPANY_NAME = "北京市金言玉策管理咨询有限公司";
-const COMPANY_PROFILE = "公司是一家专业化管理咨询机构，聚焦 ESG 与企业可持续发展，围绕本土企业经营、监管政策和资本市场要求，提供 ESG/CSR 战略制定及体系搭建、ESG 金融赋能、报告辅导、数据归集、风险诊断、报告编制、修订审核、排版发布和后续体系迭代等专业服务。";
-const COMPANY_BOUNDARY = "公司自身办公场所、咨询项目交付、客户沟通、资料处理、行业交流和员工发展构成运营边界；客户项目中的生产、排放和供应链数据不并入公司自身经营数据。";
+// 这里只保留跨行业都成立的兜底表达。企业名称、行业、业务活动和组织边界
+// 必须从当前报告上下文或上传资料取得，不能把历史演示企业写进通用生成器。
+const COMPANY_PROFILE = "报告主体的经营活动、业务规模和组织边界以当前报告已确认的企业资料为准。";
+const COMPANY_BOUNDARY = "公司自身经营活动、员工、场所、设备、供应商和客户交付边界分别识别；不属于公司责任边界的客户或合作方经营结果不并入公司自身数据。";
 
 // 企业简介中能够直接支撑正文的事实只在对应主题使用；没有企业数值的主题
 // 不用同行数字替代，而是把统计口径和人工确认边界写清楚。
 const ENTERPRISE_FACTS = Object.freeze({
-  profile: "企业简介将公司定位为专业化管理咨询机构，业务聚焦 ESG 与企业可持续发展，覆盖战略制定、体系搭建、数据归集、风险诊断、报告编制和后续体系迭代。",
-  method: "企业简介说明，公司在项目开始前开展政策梳理、监管对标和同行研究，并使用信息采集模板、尽职调查清单、风险诊断框架和行业基准数据库；项目完成后持续开展政策更新、数据复盘和体系迭代。",
-  engagement: "企业简介列示，公司自 2024 年起与北京企业联合会、北京企业家协会联合开展 ESG 与高质量发展企业领导高级研修班；课程包括理论授课、标杆分享和实地研学，简介列示甘肃天水、重庆、云南昆明、江苏南京和江西南昌五期异地研学安排。",
-  exchange: "企业简介列示 2023—2026 年企业社会责任和管理创新交流活动，并说明公司长期参与优秀企业社会责任案例的征集、梳理和整编。",
-  externalTrainingBoundary: "企业简介中的研修班和培训参与情况属于公司对外提供的培训与知识传播服务，不能直接当作公司员工培训人数、员工培训时长或员工培训覆盖率。",
+  profile: "企业资料可用于说明主体名称、主营业务、经营场所、组织边界和报告期间；具体业务事实以当前报告确认的资料为准。",
+  method: "企业资料、制度文件、业务台账和财务人事记录分别支撑业务描述、管理安排和定量结果；不同来源的统计期间、单位和责任边界应保持一致。",
+  engagement: "利益相关方沟通应按对象、渠道、关注事项、回应责任、处理时限和结果留存记录；沟通次数不能单独代表沟通效果。",
+  exchange: "行业交流、知识传播、公益服务和商业项目分别归类；活动背景不能替代投入金额、参与人数、受益对象或成效记录。",
+  externalTrainingBoundary: "面向客户、合作方或公众的培训与知识传播活动，应与企业内部员工培训分开统计，不相互折算。",
 });
 
 function companyBoundaryFor(plan) {
@@ -66,11 +67,11 @@ const STANDARD_BASIS = Object.freeze({
 const PEER_REFERENCES = Object.freeze({
   professional: "Accenture 360° Value Report 2025（p3、p5-p12）把客户关系、客户价值衡量、伙伴协作和员工体验放在同一价值链中；Deloitte Global 2025以业务、人才、社会、治理和环境分章呈现；EY Value Realized 2025关注客户与社会影响；KPMG Brazil 2025（p7、p9-p10）将客户与供应链、人才、社会和环境纳入四个影响支柱，并列示客户反馈、培训、质量、公益和排放等指标。案例数字仅作指标设计参考。",
   talent: "Randstad Annual Report 2025（p3、p6-p8、p12-p14）把客户与人才体验、就业公平、培训、员工参与度和数据保护连接到 Partner for Talent 战略；北京人力/FESCO 2025（p3-p6、p12）把报告边界、正式数据审核、就业促进、平台服务和 AI 人才服务结合披露；上海外服 FSG 2025用于补充人才服务和员工权益视角。案例数字仅作指标设计参考。",
-  methodology: "Deloitte C-suite Sustainability Report 2025（p14-p17）强调利益相关方压力、行动路线图、指标追踪和从战略到执行的落差；Capgemini A world in balance 2025（p8-p11、p14-p18）强调可信行动、气候适应、数据系统、循环利用和负责任 AI。方法论样本用于议题和结构参考，不作为金言玉策经营数据。",
+  methodology: "Deloitte C-suite Sustainability Report 2025（p14-p17）强调利益相关方压力、行动路线图、指标追踪和从战略到执行的落差；Capgemini A world in balance 2025（p8-p11、p14-p18）强调可信行动、气候适应、数据系统、循环利用和负责任 AI。方法论样本用于议题和结构参考，不作为当前报告企业经营数据。",
 });
 
 // 这些数字只用于告诉审核人“同行公开报告通常写到什么颗粒度”。
-// 它们不进入公司正文，也不构成金言玉策的经营结果；正式披露仍须回到公司自己的台账、凭证和核算底稿。
+// 它们不进入公司正文，也不构成当前报告企业的经营结果；正式披露仍须回到企业自己的台账、凭证和核算底稿。
 const INDUSTRY_DATA_REFERENCES = Object.freeze({
   materiality: {
     label: "重要性分析方法案例",
@@ -190,17 +191,7 @@ const REFERENCE_DATA_EXTENSIONS = Object.freeze({
       { entity: "中远海科", metric: "员工总数", value: "1,019", unit: "人", period: "2025", source: "员工概况" },
     ],
     source_locator: "ESG_DeepResearch_Package_2026-08-29/MinerU解析结果_20260830/05_科技/启明星辰_2025/full.md#员工概况；普天科技_2025/full.md#L1172；中远海科_2025/full.md#L1472",
-    use: "用于对照主体信息中员工人数、统计时点和组织边界的写法，不作为金言玉策公司规模。",
-  },
-  stakeholder: {
-    label: "企业沟通活动资料参考",
-    text: "企业简介列示 2023—2026 年社会责任和管理创新交流活动，并列示 5 期异地研学安排；这些是公司资料中的活动线索，沟通对象、参加人数和反馈结果仍需按活动台账确认。",
-    rows: [
-      { entity: "金言玉策企业简介", metric: "社会责任与管理创新交流活动覆盖年份", value: "4", unit: "年（2023—2026）", period: "企业简介所载", source: "交流活动年份" },
-      { entity: "金言玉策企业简介", metric: "异地研学安排", value: "5", unit: "期", period: "企业简介所载", source: "研学安排" },
-    ],
-    source_locator: "pdf:北京金言玉策管理咨询有限公司-简介(1).pdf#p8-p16",
-    use: "用于对照公司已有活动线索与正式沟通台账之间的字段差异，不把活动年份直接当作沟通成效。",
+    use: "用于对照主体信息中员工人数、统计时点和组织边界的写法，不作为当前报告企业规模。",
   },
   governance: {
     label: "治理运行量化案例",
@@ -214,7 +205,7 @@ const REFERENCE_DATA_EXTENSIONS = Object.freeze({
       { entity: "中远海科", metric: "重大风险预警事件", value: "0", unit: "起", period: "2025", source: "风险管理" },
     ],
     source_locator: "ESG_DeepResearch_Package_2026-08-29/MinerU解析结果_20260830/05_科技/启明星辰_2025/full.md#治理运行；中远海科_2025/full.md#L762",
-    use: "用于对照会议、报告、制度和风险预警等治理记录的量化颗粒度，不作为金言玉策公司治理结果。",
+    use: "用于对照会议、报告、制度和风险预警等治理记录的量化颗粒度，不作为当前报告企业治理结果。",
   },
   environment_compliance: {
     label: "环境合规结果案例",
@@ -236,7 +227,7 @@ const REFERENCE_DATA_EXTENSIONS = Object.freeze({
       { entity: "启明星辰", metric: "办公用水", value: "25,680", unit: "吨", period: "2025", source: "环境数据" },
     ],
     source_locator: "ESG_DeepResearch_Package_2026-08-29/MinerU解析结果_20260830/05_科技/博彦科技_2025/full.md#L936；启明星辰_2025/full.md#环境数据",
-    use: "用于对照总量、场所用水和单位的写法，不作为金言玉策公司用水量。",
+    use: "用于对照总量、场所用水和单位的写法，不作为当前报告企业用水量。",
   },
   water_pollution: {
     label: "水污染事件案例",
@@ -245,7 +236,7 @@ const REFERENCE_DATA_EXTENSIONS = Object.freeze({
       { entity: "中远海科", metric: "违法排放事件", value: "0", unit: "起", period: "2025", source: "环境合规" },
     ],
     source_locator: "ESG_DeepResearch_Package_2026-08-29/MinerU解析结果_20260830/05_科技/中远海科_2025/full.md#L1276",
-    use: "用于对照办公服务企业的异常事件字段，不作为金言玉策公司排水结果。",
+    use: "用于对照办公服务企业的异常事件字段，不作为当前报告企业排水结果。",
   },
   air_pollution: {
     label: "大气排放边界案例",
@@ -272,7 +263,7 @@ const REFERENCE_DATA_EXTENSIONS = Object.freeze({
       { entity: "中远海科", metric: "噪声排放", value: "无", unit: "适用性结论", period: "2025", source: "环境边界" },
     ],
     source_locator: "ESG_DeepResearch_Package_2026-08-29/MinerU解析结果_20260830/05_科技/中远海科_2025/full.md#L1288",
-    use: "用于对照服务企业说明噪声适用性和反馈记录的方式，不作为金言玉策公司结论。",
+    use: "用于对照服务企业说明噪声适用性和反馈记录的方式，不作为当前报告企业结论。",
   },
   waste: {
     label: "废弃物量化案例",
@@ -283,7 +274,7 @@ const REFERENCE_DATA_EXTENSIONS = Object.freeze({
       { entity: "武汉凡谷", metric: "废弃物规范处置率", value: "100", unit: "%", period: "2025", source: "废弃物处置" },
     ],
     source_locator: "ESG_DeepResearch_Package_2026-08-29/MinerU解析结果_20260830/05_科技/博彦科技_2025/full.md#L937；通鼎互联_2025/full.md#废弃物数据；武汉凡谷_2025/full.md#废弃物处置",
-    use: "用于对照总量、有害/无害分类和处置率字段，不作为金言玉策公司废弃物结果。",
+    use: "用于对照总量、有害/无害分类和处置率字段，不作为当前报告企业废弃物结果。",
   },
   circular: {
     label: "资源循环案例",
@@ -294,7 +285,7 @@ const REFERENCE_DATA_EXTENSIONS = Object.freeze({
       { entity: "通鼎互联", metric: "柴油消耗", value: "63.60", unit: "吨", period: "2025", source: "能源消耗" },
     ],
     source_locator: "ESG_DeepResearch_Package_2026-08-29/MinerU解析结果_20260830/05_科技/通鼎互联_2025/full.md#能源与循环",
-    use: "用于对照能源来源、清洁能源比例和资源循环字段，不作为金言玉策公司资源结果。",
+    use: "用于对照能源来源、清洁能源比例和资源循环字段，不作为当前报告企业资源结果。",
   },
   employment: {
     label: "员工权益量化案例",
@@ -307,7 +298,7 @@ const REFERENCE_DATA_EXTENSIONS = Object.freeze({
       { entity: "启明星辰", metric: "主动离职率", value: "10.46", unit: "%", period: "2025", source: "员工流动" },
     ],
     source_locator: "ESG_DeepResearch_Package_2026-08-29/MinerU解析结果_20260830/05_科技/启明星辰_2025/full.md#员工概况与员工权益",
-    use: "用于对照人数、结构、合同、保险和流动率字段，不作为金言玉策公司员工结果。",
+    use: "用于对照人数、结构、合同、保险和流动率字段，不作为当前报告企业员工结果。",
   },
   health: {
     label: "职业健康安全案例",
@@ -318,7 +309,7 @@ const REFERENCE_DATA_EXTENSIONS = Object.freeze({
       { entity: "启明星辰", metric: "安全培训时长", value: "77", unit: "小时", period: "2025", source: "安全培训" },
     ],
     source_locator: "ESG_DeepResearch_Package_2026-08-29/MinerU解析结果_20260830/05_科技/启明星辰_2025/full.md#安全培训；中远海科_2025/full.md#L844",
-    use: "用于对照安全培训的次数、参与和时长，不作为金言玉策公司事故或安全绩效。",
+    use: "用于对照安全培训的次数、参与和时长，不作为当前报告企业事故或安全绩效。",
   },
   training: {
     label: "人才培训量化补充案例",
@@ -345,7 +336,7 @@ const REFERENCE_DATA_EXTENSIONS = Object.freeze({
       { entity: "中远海科", metric: "年度误差", value: "≤3", unit: "%", period: "公开报告期", source: "质量指标" },
     ],
     source_locator: "ESG_DeepResearch_Package_2026-08-29/MinerU解析结果_20260830/05_科技/中远海科_2025/full.md#L1304",
-    use: "用于对照工具数量、应用范围和输出误差等数字化服务指标，不作为金言玉策公司 AI 绩效。",
+    use: "用于对照工具数量、应用范围和输出误差等数字化服务指标，不作为当前报告企业 AI 绩效。",
   },
   service_quality: {
     label: "客户服务质量补充案例",
@@ -356,7 +347,7 @@ const REFERENCE_DATA_EXTENSIONS = Object.freeze({
       { entity: "启明星辰", metric: "客户投诉解决率", value: "100", unit: "%", period: "2025", source: "客户服务" },
     ],
     source_locator: "ESG_DeepResearch_Package_2026-08-29/MinerU解析结果_20260830/05_科技/中远海科_2025/full.md#L152；启明星辰_2025/full.md#L1883",
-    use: "用于对照满意度、投诉量和解决率的组合披露方式，不作为金言玉策客户结果。",
+    use: "用于对照满意度、投诉量和解决率的组合披露方式，不作为当前报告企业客户结果。",
   },
   rural: {
     label: "乡村振兴与公益投入案例",
@@ -366,7 +357,7 @@ const REFERENCE_DATA_EXTENSIONS = Object.freeze({
       { entity: "启明星辰", metric: "乡村振兴受益人次", value: "10,000", unit: "人次（约）", period: "2025", source: "乡村振兴" },
     ],
     source_locator: "ESG_DeepResearch_Package_2026-08-29/MinerU解析结果_20260830/05_科技/启明星辰_2025/full.md#社会贡献",
-    use: "用于对照项目投入和受益对象字段，不作为金言玉策公司乡村振兴结果。",
+    use: "用于对照项目投入和受益对象字段，不作为当前报告企业乡村振兴结果。",
   },
   anti_bribery: {
     label: "廉洁培训量化案例",
@@ -378,7 +369,7 @@ const REFERENCE_DATA_EXTENSIONS = Object.freeze({
       { entity: "中远海科", metric: "廉洁培训参与人次", value: "173", unit: "人次", period: "2025", source: "廉洁培训" },
     ],
     source_locator: "ESG_DeepResearch_Package_2026-08-29/MinerU解析结果_20260830/05_科技/启明星辰_2025/full.md#反腐败培训；中远海科_2025/full.md#L772",
-    use: "用于对照董事、管理层、员工培训覆盖和时长字段，不作为金言玉策公司廉洁结果。",
+    use: "用于对照董事、管理层、员工培训覆盖和时长字段，不作为当前报告企业廉洁结果。",
   },
   index: {
     label: "索引结构参考",
@@ -967,15 +958,6 @@ function enterpriseEvidenceFor(plan, context = {}, facts = []) {
   if (factRows.length) return `当前报告企业事实库已提供${factRows.map(fact => draftFactLabel(fact)).join("、")}，正文只使用与本披露项对应的事实值。`;
   if (Object.keys(context || {}).length) return "当前报告已提供企业上下文，但本披露项尚未取得可直接写入正文的企业定量事实。";
   return "当前未提供本披露项对应的企业事实；正文只保留披露要求和统计口径，不把标准或行业参考改写为企业结果。";
-  /*
-  if (plan.topic === "stakeholder") return `${ENTERPRISE_FACTS.engagement}${ENTERPRISE_FACTS.exchange}`;
-  if (plan.topic === "service_quality" || plan.topic === "innovation") return `${ENTERPRISE_FACTS.profile}${ENTERPRISE_FACTS.method}`;
-  if (plan.topic === "social") return `${ENTERPRISE_FACTS.exchange}${ENTERPRISE_FACTS.engagement}`;
-  if (plan.topic === "training") return ENTERPRISE_FACTS.externalTrainingBoundary;
-  if (plan.topic === "climate") return "企业简介披露公司提供碳足迹、气候相关披露和供应链转型等专业服务方向；该信息说明服务能力，不等同于公司自身温室气体排放或气候绩效。";
-  if (plan.topic === "data_security") return "企业简介披露公司开展信息采集、数据归集、资料处理和报告服务；企业自身数据安全事件、客户隐私事件和量化损失不由该简介直接给出。";
-  return "企业简介提供公司业务画像和运营边界，但未为本项直接提供可代替企业台账的定量结果。";
-  */
 }
 
 function enterpriseEvidenceLocator(plan, context = {}) {
@@ -984,13 +966,6 @@ function enterpriseEvidenceLocator(plan, context = {}) {
   if (locator) return String(locator.source_locator || locator.sourceLocator || locator.id || locator.file_name || locator.fileName).trim();
   if (Object.keys(context || {}).length) return "当前报告企业资料与事实库（定位信息由上传资料解析结果提供）";
   return "当前报告企业资料与事实库（尚未提供本项可定位事实）";
-  /*
-  if (plan.topic === "stakeholder" || plan.topic === "social") return `pdf:${"北京金言玉策管理咨询有限公司-简介(1).pdf"}#p8-p16`;
-  if (plan.topic === "training") return `pdf:${"北京金言玉策管理咨询有限公司-简介(1).pdf"}#p10-p11`;
-  if (plan.topic === "service_quality" || plan.topic === "innovation") return `pdf:${"北京金言玉策管理咨询有限公司-简介(1).pdf"}#p3-p7`;
-  if (plan.topic === "climate") return `pdf:${"北京金言玉策管理咨询有限公司-简介(1).pdf"}#p5,p7,p18`;
-  return `pdf:${"北京金言玉策管理咨询有限公司-简介(1).pdf"}#p3-p19`;
-  */
 }
 
 function standardApplicabilityNote(plan) {
@@ -1037,7 +1012,13 @@ function specificOverview(plan) {
   const { topic, title } = plan;
   if (plan.isDataTable) return dataTableOverview(plan);
   if (TOPIC_OPERATIONAL_CONTEXTS[topic]) return topicLevelOverview(plan);
-  if (topic === "company_info") return `${COMPANY_PROFILE}公司以北京为主要经营地，围绕企业客户提供政策梳理、监管对标、信息采集、数据归集、风险诊断、报告编制和后续改进服务。${companyBoundaryFor(plan)}`;
+  if (topic === "company_info") {
+    const profile = clean(plan.companyProfile, 1600);
+    const activities = Array.isArray(plan.businessActivities) ? plan.businessActivities.filter(Boolean).join("、") : clean(plan.businessActivities, 1000);
+    const industry = clean(plan.industryName, 160);
+    const activityLine = activities ? `当前资料列示的主要经营活动包括${activities}${industry ? `，所属行业为${industry}` : ""}。` : "主要经营活动和所属行业以当前报告确认资料为准。";
+    return `${profile || COMPANY_PROFILE}${activityLine}${companyBoundaryFor(plan)}`;
+  }
   if (topic === "materiality") {
     if (has(title, /尽职调查|负面影响|负面风险/u)) return "公司把尽职调查嵌入项目承接和资料审阅：由项目负责人、合规或综合管理人员识别适用法律法规、客户要求、资料来源和潜在负面影响，覆盖公司办公、客户沟通、资料处理、供应商协作及客户项目边界；实际执行使用要求清单与更新记录、制度文件与培训记录、检查报告和整改记录，发现风险后记录影响对象、严重程度、责任接口、处置措施和跟踪结果，重要事项提交经营管理层判断。";
     if (has(title, /评估方法及评估结果排序|结果排序|排序/u)) return "公司将重要性判断拆分为影响重要性和财务重要性两个维度：先识别公司活动对客户、员工、环境、合作伙伴和社会的实际或潜在影响，再判断议题对收入、成本、现金流、融资、声誉和业务连续性的可能影响。公司综合影响范围、严重程度、发生可能性和时间范围形成排序，排序结果用于确定报告重点、管理层关注事项、指标配置和下一年度改进顺序。";
@@ -1055,13 +1036,13 @@ function specificOverview(plan) {
     if (has(title, /纳入决策/u)) return "公司在客户项目承接、重大合同、资源投入、风险管理和年度经营计划中考虑 ESG 影响、风险和机遇，相关判断由项目负责人和职能人员提出，重要事项由经营管理层审议，并在会议纪要、合同审查、资源安排或风险台账中保留决策依据。";
     return "公司由经营管理层统筹 ESG 相关影响、风险和机遇，项目负责人连接客户需求和报告交付，合规、财务、人事、行政和信息管理人员提供专业支持。重大议题、重要风险、资源投入和年度目标通过经营管理层沟通或审议，执行情况由责任人员形成记录并反馈。";
   }
-  if (topic === "biodiversity") return `公司属于专业化管理咨询机构，生物多样性相关影响主要从办公场所、差旅、现场调研和供应商活动的运营边界识别，不把客户生产设施或客户项目的生态影响直接归入公司自身结果。当前管理重点是场地和项目地点筛查、减少不必要的现场扰动、优先采用电子化交付，并对进入生态敏感区域的活动单独留痕。`;
-  if (topic === "service_quality") return `${ENTERPRISE_FACTS.profile}${ENTERPRISE_FACTS.method}公司将需求沟通、资料采集、风险诊断、报告编制、修订审核、排版发布和后续体系迭代作为连续服务链条管理；客户项目的最终经营绩效不等同于公司自身服务质量指标。`;
-  if (topic === "training" && has(title, /员工|培训与发展/u)) return `公司内部员工培训与外部 ESG 研修服务分开统计。内部培训以人事台账、签到、考核和项目复盘记录为依据；企业简介另载公司自 2024 年起联合行业组织开展面向企业的 ESG 高级研修班，包含理论授课、标杆分享和实地研学，对外服务数据与员工培训指标分开列示。`;
-  if (topic === "social") return `企业简介列示公司长期参与企业社会责任和管理创新交流，并开展优秀企业社会责任案例的征集、梳理和整编；公司将这类专业知识传播与实际发生的慈善捐赠、志愿服务、公益项目分开归集，避免把行业交流活动重复计入社会贡献金额或志愿服务数据。`;
-  if (topic === "innovation") return `${ENTERPRISE_FACTS.profile}${ENTERPRISE_FACTS.method}企业简介还列示信息采集模板、尽职调查清单、风险诊断框架和行业基准数据库等方法工具。相关事实可支撑方法和服务创新的描述，但研发投入、研发人员和专利数量以财务、人事和知识产权记录为准。`;
-  if (topic === "data_security") return `企业简介披露公司开展信息采集、数据归集、资料处理和报告服务，因此客户资料的接收、使用、保存、传输和交付属于本项业务边界。报告只将经确认的安全事件、隐私事件、损失和处置结果写入公司结果，不以同行服务机构的安全指标或“未发生事件”替代本公司记录。`;
-  if (topic === "climate") return `企业简介披露公司提供碳足迹、气候相关披露和供应链转型等专业服务方向；这些内容体现公司的服务能力和客户议题范围，不等同于公司自身温室气体排放、减排量或气候风险金额。公司自身气候数据仍按办公、差旅、IT/云服务和供应商边界单独核算。`;
+  if (topic === "biodiversity") return "生物多样性相关影响从企业自身办公、生产、项目现场、差旅和供应商活动的实际边界识别；客户或合作方经营场所的生态影响不直接归入本企业结果。涉及敏感区域或特殊项目时，单独记录地点、活动、影响和控制措施。";
+  if (topic === "service_quality") return `${ENTERPRISE_FACTS.profile}${ENTERPRISE_FACTS.method}企业将需求确认、交付、反馈、修订和关闭结果按自身业务流程连接起来；客户项目的最终经营绩效不等同于本企业服务质量指标。`;
+  if (topic === "training" && has(title, /员工|培训与发展/u)) return "企业内部员工培训与面向客户、合作方或公众的培训分开统计。内部培训以人事台账、签到、课程材料、考核和项目复盘记录为依据；外部培训属于业务或知识传播活动，不折算为员工培训人数、时长或覆盖率。";
+  if (topic === "social") return "企业将行业交流、知识传播、公益服务、志愿活动和商业项目分开归集；每类活动分别记录时间、参与对象、投入方式、投入金额或工时、受益对象和反馈结果，避免把活动背景重复计入社会贡献数据。";
+  if (topic === "innovation") return `${ENTERPRISE_FACTS.profile}${ENTERPRISE_FACTS.method}企业将创新活动按问题、投入、试点、应用结果、成果归属和迭代记录；研发投入、研发人员、专利或软件著作权数量以相应财务、人事和知识产权记录为准。`;
+  if (topic === "data_security") return "企业对资料接收、授权、访问、使用、传输、保存、交付和退出进行分环节管理。客户资料、员工信息和企业经营数据分别确定责任边界；只有能够由本企业事件记录、处置记录或正式证明支持的安全事件、隐私事件和损失才写入本企业结果。";
+  if (topic === "climate") return "企业先区分自身温室气体排放、气候风险和气候相关业务能力。办公、生产、差旅、信息设备、供应商及客户项目分别确定边界；客户项目的减排成果、风险金额或转型成效不直接改写为本企业绩效。";
   if (topic === "index") return "公司将报告正文、数据表和适用披露要求建立对应关系，按章节、披露项和页面维护索引。项目负责人负责初步编制，复核人员检查索引是否能够准确定位正文、表格和相关说明，避免章节遗漏或同一数据在不同位置口径不一致。";
   if (topic === "assurance") return "公司对 ESG 报告中的主体范围、管理安排、定量指标和引用来源承担管理责任。项目、职能部门和经营管理层形成内部复核记录；如委托第三方开展鉴证或审验，鉴证范围、采用标准、结论及整改事项以正式协议和最终报告为准。";
   if (topic === "table") return "公司将环境、员工、客户服务、数据安全、治理和社会贡献数据纳入 ESG 指标台账。每项数据均对应责任部门、报告期间、组织边界、计算口径、来源记录和复核人员，形成能够支持正文、分析和后续年度比较的基础数据。";
@@ -2676,11 +2657,12 @@ function itemStyleConclusion(plan, styleCode) {
 
 function companyContext(plan, paragraph) {
   let text = String(paragraph || "").trim();
-  if (!text) return COMPANY_NAME + "未形成可披露内容。";
+  const companyName = clean(plan.companyName, 200) || "公司";
+  if (!text) return `${companyName}未形成可披露内容。`;
   const leadingItem = `针对“${plan.title}”，`;
   if (text.startsWith(leadingItem)) text = text.slice(leadingItem.length).trim();
-  if (text.includes(COMPANY_NAME)) return text;
-  if (/^公司/u.test(text)) return COMPANY_NAME + text.replace(/^公司/u, "");
+  if (text.includes(companyName)) return text;
+  if (/^公司/u.test(text)) return companyName + text.replace(/^公司/u, "");
   return text;
 }
 
@@ -3322,9 +3304,9 @@ function genericItemAction(plan) {
     stakeholder: "按利益相关方类别记录沟通方式、关注事项、回应责任和处理结果",
     governance: "说明责任分工、报告路径、审议节点、监督方式和整改状态",
     climate: "区分物理风险、转型风险、气候机遇及其对经营活动的影响",
-    environment_compliance: "按办公、差旅、设备、物业和供应商场景识别适用要求及异常",
-    energy: "按能源来源、使用环节、期间、单位和强度记录消耗及变化",
-    water: "按取用场所、来源、用量、风险和管理措施记录水资源使用",
+    environment_compliance: "按已确认的经营场所、生产或服务环节、设备、供应商和项目边界识别适用要求及异常",
+    energy: "按能源来源、使用环节、期间、单位和强度记录消耗及变化，并区分企业自身与受托项目数据",
+    water: "按取用场所、来源、用量、风险和管理措施记录水资源使用，并区分企业自身与受托项目数据",
     waste: "按废弃物类别、产生量、交接对象、去向和异常记录处置情况",
     employment: "按员工范围、劳动关系、权益事项和期间统计人员结果",
     health: "按活动场景记录风险提示、培训、事件、损失和整改",
@@ -3344,10 +3326,37 @@ function genericItemAction(plan) {
   return `本项“${title}”重点是${actions[plan.topic] || `围绕${plan.meta.subject || title}明确范围、责任、过程和结果`}；主要记录${metrics}。`;
 }
 
+function genericDataStatement(plan) {
+  const metrics = naturalMetrics(plan, 8);
+  const period = plan.reportingPeriod || plan.reportPeriod || plan.reportYear || "报告期";
+  const sourceByTopic = {
+    materiality: "议题清单、访谈或问卷、评分底稿和管理层复核记录",
+    stakeholder: "沟通台账、会议纪要、回访记录和问题关闭记录",
+    governance: "职责文件、会议纪要、事项台账和整改记录",
+    climate: "能源和差旅记录、风险评估底稿、排放计算表和措施跟踪表",
+    energy: "能源账单、设备台账、物业记录和用能统计表",
+    water: "物业水费单、计量记录、场所巡查表和异常维修记录",
+    waste: "废弃物交接记录、处置凭证、分类台账和供应商记录",
+    employment: "员工名册、劳动合同、薪酬福利台账、申诉和离职记录",
+    health: "风险提示、培训签到、事件台账、保险和整改凭证",
+    training: "员工名册、课程材料、签到记录、培训时长和考核结果",
+    service_quality: "项目台账、交付确认、客户反馈、投诉和修订记录",
+    data_security: "资料目录、授权记录、访问日志、传输记录和事件台账",
+    innovation: "需求清单、试点记录、投入台账、成果登记和复盘记录",
+    tech_ethics: "工具清单、授权记录、人工复核记录、异常纠正和客户反馈",
+    social: "活动台账、投入凭证、参与记录、受益对象和反馈材料",
+    rural: "项目协议、投入凭证、服务记录、受益对象和效果跟踪",
+    anti_bribery: "利益冲突申报、合同审批、举报调查和整改记录",
+    anti_competition: "宣传审查、案例授权、投诉调查和纠正记录",
+  };
+  const source = sourceByTopic[plan.topic] || "业务台账、职能记录、原始凭证和复核记录";
+  return `报告期为${period}，重点字段包括${metrics}；数据从${source}归集，按统一期间、单位和责任边界核对，并保留异常变化及复核结论。`;
+}
+
 function genericPreparedParagraphs(plan, styleCode) {
   const activity = plan.businessActivities.length ? `已确认的经营活动包括${plan.businessActivities.join("、")}。` : "经营活动应以当前报告已确认的企业资料为准。";
   const boundary = plan.organizationalBoundary || "统计范围按企业确认的运营边界执行。";
-  const facts = enterpriseFactNarrative(plan) || `当前资料尚未提供${naturalMetrics(plan, 8)}的可定位企业数值，正式发布前应补入对应期间、单位、边界和来源。`;
+  const facts = enterpriseFactNarrative(plan) || genericDataStatement(plan);
   const action = genericItemAction(plan);
   const profile = plan.companyProfile ? `${plan.companyProfile.replace(/[。；;]+$/u, "")}。` : activity;
   if (plan.topic === "company_info") {
@@ -3785,8 +3794,9 @@ function renderItemPractice(plan) {
 }
 
 function renderCompliance(plan) {
+  const companyName = clean(plan.companyName, 200) || "公司";
   return [
-    `本项“${plan.title}”在${COMPANY_NAME}的披露范围包括${plan.meta.scope}，公司结合专业服务业的实际影响确定责任、流程和结果口径。`,
+    `本项“${plan.title}”在${companyName}的披露范围包括${plan.meta.scope}，公司结合实际经营活动确定责任、流程和结果口径。`,
     styleBridge(plan, "compliance", "opener"),
     requirementFocus(plan),
     levelAnswer(plan),
@@ -3796,8 +3806,9 @@ function renderCompliance(plan) {
 }
 
 function renderStrategy(plan) {
+  const companyName = clean(plan.companyName, 200) || "公司";
   return [
-    `对${COMPANY_NAME}而言，本项“${plan.title}”是管理${plan.meta.subject}的具体抓手，影响范围包括${plan.meta.scope}。`,
+    `对${companyName}而言，本项“${plan.title}”是管理${plan.meta.subject}的具体抓手，影响范围包括${plan.meta.scope}。`,
     styleBridge(plan, "strategy", "opener"),
     requirementFocus(plan),
     strategicAnswer(plan),
@@ -3807,8 +3818,9 @@ function renderStrategy(plan) {
 }
 
 function renderPractice(plan) {
+  const companyName = clean(plan.companyName, 200) || "公司";
   return [
-    `在日常工作中，${COMPANY_NAME}把“${plan.title}”嵌入${workflowFor(plan)}。相关责任由项目负责人和对应职能人员衔接，客户项目边界与公司自身运营边界分别记录。`,
+    `在日常工作中，${companyName}把“${plan.title}”嵌入${workflowFor(plan)}。相关责任由项目负责人和对应职能人员衔接，客户项目边界与公司自身运营边界分别记录。`,
     styleBridge(plan, "practice", "opener"),
     requirementFocus(plan),
     practiceAnswer(plan),
@@ -3945,7 +3957,7 @@ function preparedEnterpriseFactRows(plan, facts = []) {
  * 为人工审批返回“统计表/事实库 + 正文”的结构化包。
  * report_tables 是用户在报告内填写的表格，company_facts 是指标事实库；两者
  * 都不替代人工核验。临时参考值可以进入审批展示，但会保留来源、状态和替换标识，
- * 不作为金言玉策公司的已确认经营结果。
+ * 不作为当前报告企业的已确认经营结果。
  */
 export function buildPreparedDisclosureReviewPayload({ item = {}, tableData = null, reportYear = "", reportPeriod = "", facts = [], enterpriseContext = null, reportContext = null } = {}) {
   const { topic, level, meta } = topicFor(item);
@@ -4152,7 +4164,7 @@ export function preparedDisclosureSourceNotes({ item = {}, variantMetadata = {},
     source_locator_examples: [
       "同行案例包/README.md：核心专业服务、人力资本与人才服务、行业方法论参考组",
       "同行案例包/summary.csv：报告名称、年度、来源、质量说明和 PDF 哈希",
-      "同行案例包/关联行业检索依据.md：金言玉策业务画像与对标口径",
+      "同行案例包/关联行业检索依据.md：行业画像与对标口径",
     ],
     style_code: styleCode,
     style_label: STYLE_COPY[styleCode]?.label || STYLE_COPY.compliance.label,

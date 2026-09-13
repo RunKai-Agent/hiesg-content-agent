@@ -4,6 +4,8 @@ import {
   STRICT_TEXT_MODEL_ENV,
   getProvider,
   loadModelConfig,
+  resolveDraftModelConfig,
+  resolveTextModelConfig,
   validateStrictTextModelEnv,
 } from "../src/service/model-service.mjs";
 
@@ -76,4 +78,49 @@ test("strict ESG model config defaults to low reasoning for faster generation", 
   const { ESG_MODEL_REASONING_EFFORT: _omitted, ...env } = PLACEHOLDER_ENV;
   const metadata = validateStrictTextModelEnv(env);
   assert.equal(metadata.reasoningEffort, "low");
+});
+
+test("legacy cloud text config is accepted as a migration bridge", async () => {
+  const env = {
+    TEXT_API_BASE_URL: "https://api.kensoft.top",
+    RESPONSES_API_KEY: "legacy-test-key",
+    TEXT_MODEL: "gpt-5.5",
+    TEXT_PROVIDER_PROTOCOL: "chat",
+    TEXT_REASONING_EFFORT: "low",
+  };
+  const resolved = resolveTextModelConfig(env);
+  assert.equal(resolved.source, "legacy-compatible");
+  assert.equal(resolved.apiUrl, "https://api.kensoft.top/v1/chat/completions");
+  assert.equal(resolved.protocol, "chat");
+  await loadModelConfig({ env });
+  const configured = getProvider("draft");
+  assert.equal(configured.provider.protocol, "chat");
+  assert.equal(configured.provider.apiKey, "legacy-test-key");
+  assert.equal(configured.provider.model, "gpt-5.5");
+});
+
+test("dedicated DeepSeek Flash route only replaces draft and rewrite", async () => {
+  const env = {
+    ...PLACEHOLDER_ENV,
+    ESG_DRAFT_API_KEY: "deepseek-test-key",
+  };
+  const draft = resolveDraftModelConfig(env);
+  assert.equal(draft.apiUrl, "https://api.deepseek.com/chat/completions");
+  assert.equal(draft.model, "deepseek-v4-flash");
+  assert.equal(draft.thinkingMode, "disabled");
+
+  await loadModelConfig({ env });
+  assert.equal(getProvider("chat").provider.id, "responses");
+  assert.equal(getProvider("chat").model, PLACEHOLDER_ENV.ESG_MODEL_NAME);
+  assert.equal(getProvider("draft").provider.id, "draft-fast");
+  assert.equal(getProvider("draft").model, "deepseek-v4-flash");
+  assert.equal(getProvider("draft").provider.thinkingMode, "disabled");
+  assert.equal(getProvider("rewrite").provider.id, "draft-fast");
+});
+
+test("dedicated draft route rejects partial non-secret configuration without a key", () => {
+  assert.throws(
+    () => resolveDraftModelConfig({ ESG_DRAFT_MODEL: "deepseek-v4-flash" }),
+    error => error instanceof Error && /ESG_MODEL_API_KEY/.test(error.message),
+  );
 });

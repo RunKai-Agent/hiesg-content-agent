@@ -6,6 +6,25 @@ import POOL from "./pool.mjs";
 const TRAINING_SCHEMA_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), "training-schema.sql");
 
 export async function ensureRuntimeSchema() {
+  // Keep long-lived cloud databases aligned with the generic multi-company
+  // report model. These are additive migrations so existing reports remain
+  // readable while new uploads can establish their own company identity.
+  await POOL.query("ALTER TABLE reports ADD COLUMN IF NOT EXISTS company_key VARCHAR(160) NOT NULL DEFAULT ''");
+  await POOL.query("ALTER TABLE reports ADD COLUMN IF NOT EXISTS company_id VARCHAR(160) NOT NULL DEFAULT ''");
+  await POOL.query("ALTER TABLE reports ADD COLUMN IF NOT EXISTS company_identity_status VARCHAR(32) NOT NULL DEFAULT 'unconfirmed'");
+  await POOL.query("ALTER TABLE reports ADD COLUMN IF NOT EXISTS company_identity_source_id UUID");
+  await POOL.query("ALTER TABLE reports ADD COLUMN IF NOT EXISTS company_identity_confirmed_at TIMESTAMPTZ");
+  await POOL.query("ALTER TABLE reports ADD COLUMN IF NOT EXISTS profile_source_id UUID");
+  await POOL.query("ALTER TABLE reports ADD COLUMN IF NOT EXISTS profile_source_hash CHAR(64) NOT NULL DEFAULT ''");
+  await POOL.query("ALTER TABLE reports ADD COLUMN IF NOT EXISTS source_version VARCHAR(160) NOT NULL DEFAULT ''");
+  await POOL.query("ALTER TABLE reports ADD COLUMN IF NOT EXISTS industry_code VARCHAR(80) NOT NULL DEFAULT ''");
+  await POOL.query("ALTER TABLE reports ADD COLUMN IF NOT EXISTS industry_name VARCHAR(200) NOT NULL DEFAULT ''");
+  await POOL.query("ALTER TABLE reports ADD COLUMN IF NOT EXISTS business_activities JSONB NOT NULL DEFAULT '[]'::jsonb");
+  await POOL.query("ALTER TABLE reports ADD COLUMN IF NOT EXISTS organizational_boundary TEXT NOT NULL DEFAULT ''");
+  await POOL.query("ALTER TABLE reports ADD COLUMN IF NOT EXISTS reporting_boundary TEXT NOT NULL DEFAULT ''");
+  await POOL.query("ALTER TABLE reports ADD COLUMN IF NOT EXISTS applicable_frameworks JSONB NOT NULL DEFAULT '[]'::jsonb");
+  await POOL.query("ALTER TABLE reports ADD COLUMN IF NOT EXISTS style_code VARCHAR(40) NOT NULL DEFAULT 'compliance'");
+  await POOL.query("CREATE INDEX IF NOT EXISTS idx_reports_user_company ON reports(user_id, company_id, updated_at DESC)");
   await POOL.query(`
     CREATE TABLE IF NOT EXISTS report_contexts (
       report_id UUID PRIMARY KEY REFERENCES reports(id) ON DELETE CASCADE,
@@ -143,6 +162,7 @@ export async function ensureRuntimeSchema() {
       source_sha256 CHAR(64) NOT NULL DEFAULT '',
       source_role VARCHAR(32) NOT NULL DEFAULT 'reference',
       is_current BOOLEAN NOT NULL DEFAULT TRUE,
+      identity_status VARCHAR(32) NOT NULL DEFAULT 'not_applicable',
       created_at TIMESTAMP NOT NULL DEFAULT NOW()
     )
   `);
@@ -150,6 +170,7 @@ export async function ensureRuntimeSchema() {
   await POOL.query("ALTER TABLE report_sources ADD COLUMN IF NOT EXISTS source_sha256 CHAR(64) NOT NULL DEFAULT ''");
   await POOL.query("ALTER TABLE report_sources ADD COLUMN IF NOT EXISTS source_role VARCHAR(32) NOT NULL DEFAULT 'reference'");
   await POOL.query("ALTER TABLE report_sources ADD COLUMN IF NOT EXISTS is_current BOOLEAN NOT NULL DEFAULT TRUE");
+  await POOL.query("ALTER TABLE report_sources ADD COLUMN IF NOT EXISTS identity_status VARCHAR(32) NOT NULL DEFAULT 'not_applicable'");
   await POOL.query("CREATE INDEX IF NOT EXISTS idx_report_sources_current ON report_sources(report_id, user_id, source_role, source_sha256, is_current)");
   await POOL.query(`
     CREATE TABLE IF NOT EXISTS report_focus_versions (

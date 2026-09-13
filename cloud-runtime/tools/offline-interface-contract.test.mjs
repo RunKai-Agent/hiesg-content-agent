@@ -26,7 +26,7 @@ test("离线接口契约：报告生成保留行业参考与来源快照", async
     ["接收 industry 参数", /industry\s*=\s*""/],
     ["接收 industryName 兼容参数", /industryName\s*=\s*""/],
     ["接收 referenceMode 参数并默认为 reference", /referenceMode\s*=\s*"reference"/],
-    ["按规范化行业参数调用知识检索", /retrieveKnowledgeContext\([\s\S]*industry:\s*cleanText\(industry\s*\|\|\s*industryName/],
+    ["按当前报告主体优先的规范化行业参数调用知识检索", /const effectiveIndustry\s*=\s*cleanText\(report\.industry_name\s*\|\|\s*report\.industry_code\s*\|\|\s*industry\s*\|\|\s*industryName[\s\S]*retrieveKnowledgeContext\([\s\S]*industry:\s*effectiveIndustry/],
     ["把 retrieval snapshot 写入 generation context", /retrieved_context:\s*retrievalContextSnapshot\(knowledge\)/],
     ["把参考回退状态写入 generation context", /reference_fallback:\s*knowledge\?\.referenceFallback\s*\|\|\s*null/],
     ["保留页级 PDF 参考计数", /raw_pdf_reference_count:\s*knowledge\?\.pdfReference\?\.results\?\.length/],
@@ -41,6 +41,7 @@ test("离线接口契约：长 PDF 全文解析并按披露项检索相关页", 
   const filing = await read(path.join("src", "routes", "filing.mjs"));
   const requirements = await read("requirements.txt");
   const uploadUi = await read(path.join("outputs", "ux-v6.js"));
+  const modelDiagnostic = await read(path.join("outputs", "model-runtime-diagnostic.js"));
   assertSourceContract(filing, "长 PDF 资料解析", [
     ["使用 pypdf 分页读取", /from pypdf import PdfReader/],
     ["遍历 PDF 全部页面", /enumerate\(reader\.pages, 1\)/],
@@ -51,6 +52,10 @@ test("离线接口契约：长 PDF 全文解析并按披露项检索相关页", 
     ["嵌入式解析脚本保持顶层缩进", /\nprint\(normalized\(parts\)\)`;/],
     ["按当前披露项构造资料查询", /const reportSourceQuery\s*=/],
     ["从全文选择相关页", /selectRelevantSourceText\(row\.extracted_text, relevanceQuery/],
+    ["上传后生成页级证据切片", /indexUploadedEvidence[\s\S]{0,1600}sliceParsedParagraphs/],
+    ["参考资料不写入企业证据切片", /REFERENCE_SOURCE_ROLES\.has\(String\(sourceRole/],
+    ["扩大后台资料分析上下文", /buildSourceAnalysisSample\(extracted, 60000\)/],
+    ["后台分析等待时间可配置", /ESG_SOURCE_ANALYSIS_TIMEOUT_MS/],
     ["提取完成后后台整理摘要", /startReportSourceAnalysis\(\{ report, userId: req\.userId/],
     ["返回后台整理状态", /analysisPending:\s*true/],
     ["区分参考资料来源角色", /REFERENCE_SOURCE_ROLES/],
@@ -66,6 +71,9 @@ test("离线接口契约：长 PDF 全文解析并按披露项检索相关页", 
   assert.match(uploadUi, /enterpriseFileRole/);
   assert.match(uploadUi, /sourceRole:\s*role\.value/);
   assert.match(uploadUi, /同行 \/ 标准参考/);
+  assert.match(modelDiagnostic, /\/api\/filing\/model-status/);
+  assert.match(modelDiagnostic, /\/api\/filing\/model-test/);
+  assert.match(modelDiagnostic, /真实调用成功/);
 });
 
 test("离线接口契约：候选训练导出具备放行筛选和 JSONL 消息结构", async () => {
@@ -134,15 +142,21 @@ test("离线接口契约：独立服务清单和启动预检覆盖入口依赖",
   assert.match(modelService, /env\[API_MODEL_KEY_ENV\]/);
   assert.match(modelService, /env\.ESG_MODEL_API_URL/);
   assert.match(modelService, /env\.ESG_MODEL_NAME/);
-  assert.match(modelService, /env\.ESG_MODEL_API_KEY/);
+  assert.match(modelService, /ESG_MODEL_API_KEY/);
   assert.match(modelService, /env\.ESG_MODEL_PROTOCOL/);
   assert.match(modelService, /ESG_MODEL_REASONING_EFFORT/);
   assert.match(modelService, /validateStrictTextModelEnv/);
-  assert.match(modelService, /taskMap\[task\]\.model\s*=\s*strictTextModel\.model/);
-  assert.doesNotMatch(modelService, /TEXT_API_BASE_URL|TEXT_MODEL(?!_ENV)|TEXT_PROVIDER_PROTOCOL|TEXT_REASONING_EFFORT|OPENAI_REASONING_EFFORT/);
+  assert.match(modelService, /taskMap\[task\]\.model\s*=\s*draftTextModel\?\.model\s*\|\|\s*strictTextModel\.model/);
+  assert.match(modelService, /ESG_DRAFT_API_KEY/);
+  assert.match(modelService, /deepseek-v4-flash/);
+  assert.match(modelService, /taskMap\[task\]\.provider\s*=\s*"draft-fast"/);
+  assert.match(modelService, /TEXT_API_BASE_URL/);
+  assert.match(modelService, /TEXT_PROVIDER_PROTOCOL/);
+  assert.match(modelService, /RESPONSES_API_KEY/);
+  assert.match(modelService, /legacy-compatible/);
   assert.match(modelService, /不会回退到旧 Provider/);
   assert.match(modelService, /isText\s*\?\s*strictTextModel\.apiUrl/);
-  assert.match(modelService, /isText\s*\?\s*env\.ESG_MODEL_API_KEY/);
+  assert.match(modelService, /isText\s*\?\s*textModelApiKey/);
   assert.doesNotMatch(modelService, /bridgeSettings\.(apiKey|token|secret|password)/i);
   const responseProvider = await read(path.join("src", "adapter", "providers", "responses.mjs"));
   const chatProvider = await read(path.join("src", "adapter", "providers", "chat.mjs"));
@@ -153,6 +167,10 @@ test("离线接口契约：独立服务清单和启动预检覆盖入口依赖",
   assert.match(chatProvider, /const\s+contentText\s*=\s*value\s*=>/);
   assert.match(chatProvider, /contentText\(msg\?\.content\s*\?\?\s*msg\?\.text\s*\?\?\s*response\.choices\[0\]\.text\)/);
   assert.match(chatProvider, /body\.reasoning_effort\s*=\s*selectedReasoning/);
+  assert.match(chatProvider, /body\.thinking\s*=\s*\{\s*type:\s*selectedThinking\s*\}/);
+  assert.match(chatProvider, /body\.response_format\s*=\s*\{\s*type:\s*"json_object"\s*\}/);
+  assert.match(chatProvider, /const\s+useCurl\s*=/);
+  assert.match(chatProvider, /spawn\(process\.platform\s*===\s*"win32"\s*\?\s*"curl\.exe"/);
   assert.match(modelAdapter, /this\.reasoningEffort\s*=\s*config\.reasoningEffort/);
   assert.match(modelAdapter, /this\.model\s*=\s*config\.model/);
   assert.match(imageProvider, /from\s+"\.\.\/openai-compatible\.mjs"/);

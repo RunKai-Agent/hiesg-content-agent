@@ -65,4 +65,19 @@ test("快速填报页面使用分组并发，并把质量约束传给每一项",
   assert.match(source, /validationStatus === "failed"/);
   assert.match(source, /质量门未通过/);
   assert.doesNotMatch(source, /按模板快速填写参考稿/);
+  assert.match(source, /每项单独调用轻量模型生成/);
+  assert.match(source, /每组最多10项、每组6项并行调用轻量模型/);
+  assert.doesNotMatch(source, /companyProfile:\s*profile/);
+});
+
+test("快速生成默认走逐项模型链路，不静默回退旧模板", async () => {
+  const routes = await readFile(new URL("../src/routes/filing.mjs", import.meta.url), "utf8");
+  const app = await readFile(new URL("../outputs/app.js", import.meta.url), "utf8");
+
+  assert.match(routes, /ESG_FAST_GENERATION_PIPELINE\s*!==\s*"0"/);
+  assert.match(routes, /UNIFIED_TEXT_MODEL_GENERATION\s*!==\s*"0"/);
+  assert.match(app, /快速生成按披露项逐条调用轻量模型，结果先进入审批队列/);
+  assert.doesNotMatch(app, /快速填写按模板直接写入/);
+  assert.match(routes, /report\.industry_name\s*\|\|\s*report\.industry_code/);
+  assert.match(routes, /companyProfile 不作为企业事实或主体依据/);
 });

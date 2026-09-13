@@ -1,6 +1,8 @@
 import { ModelAdapter } from "../model-adapter.mjs";
-import https from "node:https";
 import { spawn } from "node:child_process";
+import os from "node:os";
+import path from "node:path";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 
 const curlConfigValue = value => String(value ?? "").replace(/\\/g, "\\\\").replace(/"/g, "\\\"").replace(/\r/g, "\\r").replace(/\n/g, "\\n");
 const contentText = value => {
@@ -11,10 +13,10 @@ const contentText = value => {
     return typeof part?.text === "string" ? part.text : "";
   }).filter(Boolean).join("\n");
 };
-function curlJsonRequest(apiKey, endpoint, requestOptions, timeoutMs) {
+async function curlJsonRequest(apiKey, endpoint, requestOptions, timeoutMs) {
   const config = [
-    "silent = true",
-    "show-error = true",
+    "silent",
+    "show-error",
     `max-time = ${Math.ceil(timeoutMs / 1000)}`,
     `url = "${curlConfigValue(endpoint)}"`,
     `request = "${curlConfigValue(requestOptions.method || "GET")}"`,
@@ -23,29 +25,52 @@ function curlJsonRequest(apiKey, endpoint, requestOptions, timeoutMs) {
     `header = "Content-Type: application/json"`,
     `header = "Accept-Encoding: identity"`,
     `user-agent = "undici"`,
-    typeof requestOptions.body === "string" ? `data-raw = "${curlConfigValue(requestOptions.body)}"` : "",
-    `write-out = "__HIESG_STATUS__%{http_code}"`,
-  ].filter(Boolean).join("\n");
-  return new Promise((resolve, reject) => {
-    const child = spawn("curl", ["--config", "-"], { stdio: ["pipe", "pipe", "pipe"] });
-    const output = [], errors = [];
-    let settled = false;
-    const timer = setTimeout(() => { child.kill("SIGTERM"); if (!settled) { settled = true; reject(new Error(`图片备用传输超过 ${Math.ceil(timeoutMs / 1000)} 秒未返回。`)); } }, timeoutMs + 5000);
-    child.stdout.on("data", chunk => output.push(Buffer.from(chunk)));
-    child.stderr.on("data", chunk => errors.push(Buffer.from(chunk)));
-    child.on("error", error => { if (!settled) { settled = true; clearTimeout(timer); reject(error); } });
-    child.on("close", code => {
-      if (settled) return;
-      settled = true; clearTimeout(timer);
-      const raw = Buffer.concat(output).toString("utf8");
-      const marker = raw.lastIndexOf("__HIESG_STATUS__");
-      if (code !== 0 || marker < 0) return reject(new Error(`图片备用传输失败${errors.length ? `：${Buffer.concat(errors).toString("utf8").slice(0, 240)}` : "。"}`));
-      const status = Number(raw.slice(marker + 16).trim()) || 500;
-      const body = raw.slice(0, marker);
-      resolve({ ok: status >= 200 && status < 300, status, text: async () => body });
+  ].filter(Boolean).join("\n") + "\n";
+  const tempDir = await mkdtemp(path.join(os.tmpdir(), "hiesg-model-curl-"));
+  const configPath = path.join(tempDir, "request.conf");
+  const bodyPath = path.join(tempDir, "request.body");
+  await writeFile(configPath, config, { encoding: "utf8", mode: 0o600 });
+  const args = ["--config", configPath, "--write-out", "__HIESG_STATUS__%{http_code}"];
+  if (typeof requestOptions.body === "string") {
+    await writeFile(bodyPath, requestOptions.body, { encoding: "utf8", mode: 0o600 });
+    args.push("--data-binary", `@${bodyPath}`);
+  }
+  try {
+    return await new Promise((resolve, reject) => {
+      const child = spawn(process.platform === "win32" ? "curl.exe" : "curl", args, { stdio: ["ignore", "pipe", "pipe"] });
+      const output = [], errors = [];
+      let settled = false;
+      const cleanup = async () => {
+        try { await rm(tempDir, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
+      };
+      const settle = async callback => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        await cleanup();
+        callback();
+      };
+      const timer = setTimeout(() => {
+        child.kill("SIGTERM");
+        void settle(() => reject(new Error(`模型兼容传输超过 ${Math.ceil(timeoutMs / 1000)} 秒未返回。`)));
+      }, timeoutMs + 5000);
+      child.stdout.on("data", chunk => output.push(Buffer.from(chunk)));
+      child.stderr.on("data", chunk => errors.push(Buffer.from(chunk)));
+      child.on("error", error => { void settle(() => reject(error)); });
+      child.on("close", code => {
+        void settle(() => {
+          const raw = Buffer.concat(output).toString("utf8");
+          const marker = raw.lastIndexOf("__HIESG_STATUS__");
+          if (code !== 0 || marker < 0) return reject(new Error(`模型兼容传输失败${errors.length ? `：${Buffer.concat(errors).toString("utf8").slice(0, 240)}` : "。"}`));
+          const status = Number(raw.slice(marker + 16).trim()) || 500;
+          const body = raw.slice(0, marker);
+          resolve({ ok: status >= 200 && status < 300, status, text: async () => body });
+        });
+      });
     });
-    child.stdin.end(config);
-  });
+  } finally {
+    try { await rm(tempDir, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
+  }
 }
 
 export class ChatProvider extends ModelAdapter {
@@ -53,7 +78,7 @@ export class ChatProvider extends ModelAdapter {
     super(config);
     const url = new URL(this.baseUrl);
     const basePath = url.pathname.replace(/\/+$/, "");
-    if (!/\/v1\/chat\/completions$/i.test(basePath)) {
+    if (!/\/(?:v1\/)?chat\/completions$/i.test(basePath)) {
       url.pathname = /\/v1$/i.test(basePath) ? `${basePath}/chat/completions` : `${basePath}/v1/chat/completions`;
     } else {
       url.pathname = basePath;
@@ -84,10 +109,13 @@ export class ChatProvider extends ModelAdapter {
     // Chat Completions. Keep the field opt-in so ordinary compatible models
     // receive the same payload as before.
     const selectedReasoning = options.reasoningEffort || this.reasoningEffort;
+    const selectedThinking = options.thinkingMode || this.thinkingMode;
+    if (["enabled", "disabled"].includes(selectedThinking)) body.thinking = { type: selectedThinking };
     // `none` is the neutral/default setting. Omitting it keeps the payload
     // compatible with providers such as DeepSeek that do not expose this
     // optional field on ordinary chat completions.
-    if (selectedReasoning && selectedReasoning !== "none") body.reasoning_effort = selectedReasoning;
+    if (selectedThinking !== "disabled" && selectedReasoning && selectedReasoning !== "none") body.reasoning_effort = selectedReasoning;
+    if (options.responseFormat === "json_object") body.response_format = { type: "json_object" };
 
     const response = await this._fetch(this.apiKey, this._chatUrl, {
       method: "POST",
@@ -175,30 +203,21 @@ export class ChatProvider extends ModelAdapter {
     const requestOptions = { ...options };
     delete requestOptions.timeoutMs;
     delete requestOptions.maxAttempts;
-    const useNativeHttps = /\/images\/generations/i.test(endpoint);
+    const transportMode = String(process.env.ESG_MODEL_TRANSPORT || "auto").trim().toLowerCase();
+    const endpointHost = (() => {
+      try { return new URL(endpoint).hostname.toLowerCase(); } catch { return ""; }
+    })();
+    // The saved custom gateway is reachable through the system curl/proxy
+    // path while Node's undici connection is reset. Keep official OpenAI on
+    // native fetch by default; custom gateways can opt into curl explicitly
+    // or use the auto rule below.
+    const useCurl = transportMode === "curl"
+      || (transportMode === "auto" && endpointHost && !["api.openai.com", "openai.com"].includes(endpointHost));
     const requestOnce = async () => {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
-        if (useNativeHttps) return await curlJsonRequest(apiKey, endpoint, requestOptions, timeoutMs);
-        if (useNativeHttps) {
-          const nativeHeaders = { ...(requestOptions.headers || {}), "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json", "Accept": "application/json", "User-Agent": "undici", "Accept-Encoding": "identity" };
-          if (typeof requestOptions.body === "string" && !nativeHeaders["Content-Length"] && !nativeHeaders["content-length"]) nativeHeaders["Content-Length"] = Buffer.byteLength(requestOptions.body);
-          return await new Promise((resolve, reject) => {
-            const request = https.request(endpoint, { method: requestOptions.method || "GET", headers: nativeHeaders }, response => {
-              const chunks = [];
-              response.on("data", chunk => chunks.push(Buffer.from(chunk)));
-              response.on("end", () => {
-                const body = Buffer.concat(chunks).toString("utf8");
-                resolve({ ok: (response.statusCode || 500) >= 200 && (response.statusCode || 500) < 300, status: response.statusCode || 500, text: async () => body });
-              });
-            });
-            request.setTimeout(timeoutMs, () => request.destroy(new Error(`模型请求超过 ${Math.ceil(timeoutMs / 1000)} 秒未返回，请检查接口地址或稍后重试。`)));
-            request.on("error", reject);
-            if (typeof requestOptions.body === "string") request.write(requestOptions.body);
-            request.end();
-          });
-        }
+        if (useCurl) return await curlJsonRequest(apiKey, endpoint, requestOptions, timeoutMs);
         return await fetch(endpoint, {
           ...requestOptions,
           signal: controller.signal,
@@ -262,7 +281,7 @@ export class ChatProvider extends ModelAdapter {
     try { return JSON.parse(body); }
     catch {
       if (maxAttempts > 1) {
-        if (useNativeHttps) {
+        if (useCurl) {
           try {
             const alternate = await curlJsonRequest(apiKey, endpoint, requestOptions, timeoutMs);
             const alternateBody = await alternate.text();

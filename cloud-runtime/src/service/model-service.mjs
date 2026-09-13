@@ -18,8 +18,65 @@ export const STRICT_TEXT_MODEL_ENV = Object.freeze([
   "ESG_MODEL_PROTOCOL",
 ]);
 
+export const DRAFT_TEXT_MODEL_ENV = Object.freeze([
+  "ESG_DRAFT_API_URL",
+  "ESG_DRAFT_API_KEY",
+  "ESG_DRAFT_MODEL",
+  "ESG_DRAFT_PROTOCOL",
+]);
+
 const VALID_PROTOCOLS = Object.freeze(["chat", "responses"]);
 const VALID_REASONING_EFFORTS = Object.freeze(["none", "low", "medium", "high", "xhigh"]);
+
+function firstValue(env, names) {
+  for (const name of names) {
+    const value = String(env?.[name] || "").trim();
+    if (value) return value;
+  }
+  return "";
+}
+
+function completeLegacyEndpoint(baseUrl, protocol) {
+  const value = String(baseUrl || "").trim().replace(/\/$/, "");
+  if (!value) return "";
+  if (protocol === "chat" && /\/v1\/chat\/completions$/i.test(value)) return value;
+  if (protocol === "responses" && /\/v1\/responses$/i.test(value)) return value;
+  const suffix = protocol === "chat" ? "chat/completions" : "responses";
+  return /\/v1$/i.test(value) ? `${value}/${suffix}` : `${value}/v1/${suffix}`;
+}
+
+function validateTextModelValues({ apiUrl, apiKey, model, protocol, reasoningEffort, source }) {
+  const missing = [
+    ["ESG_MODEL_API_URL", apiUrl],
+    ["ESG_MODEL_API_KEY", apiKey],
+    ["ESG_MODEL_NAME", model],
+    ["ESG_MODEL_PROTOCOL", protocol],
+  ].filter(([, value]) => !value).map(([name]) => name);
+  if (missing.length) throw new Error(`严格模型配置缺失：${missing.join("、")}；服务不会回退到本地兜底稿。`);
+  const normalizedProtocol = String(protocol).trim().toLowerCase();
+  if (!VALID_PROTOCOLS.includes(normalizedProtocol)) {
+    throw new Error(`模型协议不受支持：${normalizedProtocol}；仅支持 chat 或 responses。`);
+  }
+  const normalizedUrl = String(apiUrl).trim().replace(/\/$/, "");
+  const expectedSuffix = normalizedProtocol === "chat" ? /\/(?:v1\/)?chat\/completions$/i : /\/v1\/responses$/i;
+  if (!expectedSuffix.test(normalizedUrl)) {
+    const expected = normalizedProtocol === "chat" ? "/v1/chat/completions" : "/v1/responses";
+    throw new Error(`模型接口地址与协议不一致：${normalizedProtocol} 必须以 ${expected} 结尾。`);
+  }
+  const normalizedReasoning = String(reasoningEffort || "low").trim().toLowerCase();
+  if (!VALID_REASONING_EFFORTS.includes(normalizedReasoning)) {
+    throw new Error(`推理强度不受支持：${normalizedReasoning}；仅支持 ${VALID_REASONING_EFFORTS.join("、")}。`);
+  }
+  return Object.freeze({
+    apiUrl: normalizedUrl,
+    apiKey,
+    model: String(model).trim(),
+    protocol: normalizedProtocol,
+    reasoningEffort: normalizedReasoning,
+    source,
+    apiKeyConfigured: true,
+  });
+}
 
 /**
  * Validate the only text-model configuration accepted by the service.
@@ -51,7 +108,7 @@ export function validateStrictTextModelEnv(env = process.env) {
   if (!VALID_PROTOCOLS.includes(protocol)) {
     throw new Error(`ESG_MODEL_PROTOCOL 不受支持：${protocol}；仅支持 chat 或 responses。`);
   }
-  const expectedSuffix = protocol === "chat" ? /\/v1\/chat\/completions$/i : /\/v1\/responses$/i;
+  const expectedSuffix = protocol === "chat" ? /\/(?:v1\/)?chat\/completions$/i : /\/v1\/responses$/i;
   if (!expectedSuffix.test(apiUrl)) {
     const expected = protocol === "chat" ? "/v1/chat/completions" : "/v1/responses";
     throw new Error(`ESG_MODEL_API_URL 与 ESG_MODEL_PROTOCOL 不一致：${protocol} 必须以 ${expected} 结尾。`);
@@ -70,16 +127,73 @@ export function validateStrictTextModelEnv(env = process.env) {
   });
 }
 
+/**
+ * Keep the deployed service compatible with the configuration names used by
+ * the previously working cloud runtime. ESG_* remains preferred; the legacy
+ * TEXT_* / RESPONSES_API_KEY names are accepted only as a migration bridge.
+ */
+export function resolveTextModelConfig(env = process.env) {
+  const strictValues = {
+    apiUrl: firstValue(env, ["ESG_MODEL_API_URL"]),
+    apiKey: firstValue(env, ["ESG_MODEL_API_KEY"]),
+    model: firstValue(env, ["ESG_MODEL_NAME"]),
+    protocol: firstValue(env, ["ESG_MODEL_PROTOCOL"]),
+  };
+  if (strictValues.apiUrl && strictValues.apiKey && strictValues.model && strictValues.protocol) {
+    return { ...validateStrictTextModelEnv(env), source: "strict" };
+  }
+
+  const legacyValues = {
+    apiUrl: completeLegacyEndpoint(firstValue(env, ["TEXT_API_BASE_URL"]), firstValue(env, ["TEXT_PROVIDER_PROTOCOL"]).toLowerCase()),
+    apiKey: firstValue(env, ["RESPONSES_API_KEY", "TEXT_API_KEY"]),
+    model: firstValue(env, ["TEXT_MODEL"]),
+    protocol: firstValue(env, ["TEXT_PROVIDER_PROTOCOL"]),
+    reasoningEffort: firstValue(env, ["TEXT_REASONING_EFFORT", "OPENAI_REASONING_EFFORT"]) || "low",
+  };
+  if (legacyValues.apiUrl || legacyValues.apiKey || legacyValues.model || legacyValues.protocol) {
+    return validateTextModelValues({ ...legacyValues, source: "legacy-compatible" });
+  }
+  return validateStrictTextModelEnv(env);
+}
+
+/**
+ * Optionally route disclosure drafting and quality rewrites to a dedicated
+ * fast model.  Document analysis remains on the primary ESG_MODEL_* route.
+ * Supplying only the secret is sufficient for the official DeepSeek Flash
+ * defaults; non-secret values can still be overridden by deployment config.
+ */
+export function resolveDraftModelConfig(env = process.env) {
+  const requested = DRAFT_TEXT_MODEL_ENV.some(name => String(env?.[name] || "").trim());
+  if (!requested) return null;
+  const apiUrl = firstValue(env, ["ESG_DRAFT_API_URL"]) || "https://api.deepseek.com/chat/completions";
+  const apiKey = firstValue(env, ["ESG_DRAFT_API_KEY"]);
+  const model = firstValue(env, ["ESG_DRAFT_MODEL"]) || "deepseek-v4-flash";
+  const protocol = firstValue(env, ["ESG_DRAFT_PROTOCOL"]) || "chat";
+  const reasoningEffort = firstValue(env, ["ESG_DRAFT_REASONING_EFFORT"]) || "low";
+  const thinkingMode = firstValue(env, ["ESG_DRAFT_THINKING_MODE"]) || "disabled";
+  if (!["enabled", "disabled"].includes(thinkingMode)) throw new Error("ESG_DRAFT_THINKING_MODE 仅支持 enabled 或 disabled。");
+  const validated = validateTextModelValues({ apiUrl, apiKey, model, protocol, reasoningEffort, source: "draft-dedicated" });
+  return Object.freeze({ ...validated, thinkingMode });
+}
+
 export async function loadModelConfig({ env = process.env } = {}) {
-  const strictTextModel = validateStrictTextModelEnv(env);
+  const strictTextModel = resolveTextModelConfig(env);
+  const draftTextModel = resolveDraftModelConfig(env);
+  const textModelApiKey = firstValue(env, ["ESG_MODEL_API_KEY", "RESPONSES_API_KEY", "TEXT_API_KEY"]);
   const raw = await fs.readFile(CONFIG_FILE, "utf8");
   config = JSON.parse(raw.replace(/^\uFEFF/, ""));
+  config.textModelSource = strictTextModel.source || "strict";
+  config.draftTextModelSource = draftTextModel?.source || "shared-with-analysis";
   taskMap = structuredClone(config.taskModelMap || {});
   const apiSettingsBridge = await resolveApiSettingsBridge({ env }).catch(() => ({ enabled: false, settings: null }));
-  // Text tasks are intentionally never sourced from api-settings.json or the
-  // legacy TEXT_* variables. The strict ESG_* environment is the sole source
-  // of truth for the commercial model endpoint, protocol, model and key.
-  for (const task of ["chat", "draft", "rewrite"]) if (taskMap[task]) taskMap[task].model = strictTextModel.model;
+  // ESG_* is the preferred source. The resolved migration bridge is retained
+  // here so a previously working cloud deployment keeps its text API while
+  // its environment variables are renamed in a controlled release.
+  if (taskMap.chat) taskMap.chat.model = strictTextModel.model;
+  for (const task of ["draft", "rewrite"]) if (taskMap[task]) {
+    taskMap[task].model = draftTextModel?.model || strictTextModel.model;
+    if (draftTextModel) taskMap[task].provider = "draft-fast";
+  }
   if (env.IMAGE_MODEL) {
     for (const task of ["image", "image_edit"]) if (taskMap[task]) taskMap[task].imageModel = env.IMAGE_MODEL;
   } else if (apiSettingsBridge.enabled && apiSettingsBridge.settings?.imageModel) {
@@ -105,8 +219,18 @@ export async function loadModelConfig({ env = process.env } = {}) {
         ? strictTextModel.reasoningEffort
         : (useApiSettingsBridge ? bridgeSettings.reasoningEffort : p.reasoningEffort),
       apiKey: isText
-        ? env.ESG_MODEL_API_KEY
+        ? textModelApiKey
         : ((useApiSettingsBridge ? env[API_MODEL_KEY_ENV] : env[envKey]) || p.apiKey || ""),
+    });
+    if (isText && draftTextModel) providers["draft-fast"] = createProvider({
+      ...p,
+      id: "draft-fast",
+      protocol: draftTextModel.protocol,
+      baseUrl: draftTextModel.apiUrl,
+      model: draftTextModel.model,
+      reasoningEffort: draftTextModel.reasoningEffort,
+      thinkingMode: draftTextModel.thinkingMode,
+      apiKey: draftTextModel.apiKey,
     });
   }
   return config;
@@ -118,6 +242,37 @@ export function getProvider(taskType) {
   const provider = providers[mapping.provider];
   if (!provider) throw new Error(`Provider 未找到: ${mapping.provider}`);
   return { provider, model: mapping.model, imageModel: mapping.imageModel };
+}
+
+/**
+ * Return non-secret runtime metadata for the authenticated diagnostics page.
+ * Never expose the endpoint or key: the useful distinction here is whether the
+ * strict text model was loaded and which task/model/protocol will be used.
+ */
+export function getModelRuntimeStatus() {
+  const textTasks = ["chat", "draft", "rewrite"];
+  if (!providers || !taskMap) {
+    return Object.freeze({ loaded: false, textModelConfigured: false, tasks: {} });
+  }
+  const tasks = Object.fromEntries(textTasks.map(task => {
+    const mapping = taskMap[task] || {};
+    const provider = providers[mapping.provider];
+    return [task, {
+      providerId: provider?.id || mapping.provider || "",
+      model: mapping.model || provider?.model || "",
+      protocol: provider?.protocol || "",
+      reasoningEffort: provider?.reasoningEffort || "",
+      thinkingMode: provider?.thinkingMode || "",
+    }];
+  }));
+  const draft = tasks.draft || {};
+  return Object.freeze({
+    loaded: true,
+    textModelConfigured: Boolean(draft.providerId && draft.model && draft.protocol),
+    configurationSource: config?.textModelSource || "strict",
+    draftConfigurationSource: config?.draftTextModelSource || "shared-with-analysis",
+    tasks,
+  });
 }
 
 export async function generate(taskType, messages, options = {}) {

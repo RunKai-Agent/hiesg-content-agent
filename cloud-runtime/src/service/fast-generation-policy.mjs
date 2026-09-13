@@ -2,7 +2,7 @@ const text = (value, limit = 20000) => String(value ?? "").replace(/\r\n?/gu, "\
 
 const TABLE_SIGNAL = /(?:数据表|统计表|定量披露|数量|总量|强度|比例|比率|覆盖率|发生率|排放量|消耗量|用水量|能源利用|员工结构|培训时长|金额|人次)/u;
 const COMPLEX_SIGNAL = /(?:双重重要性|重要性分析|气候相关|情景分析|风险和机遇|风险与机遇|现金流|融资渠道|资本成本|财务影响|韧性|战略影响|价值链|范围[一二三123]|温室气体)/u;
-const INTERNAL_REFERENCE_SIGNAL = /(?:\{\{\s*cite\s*:|\[[PASM]\]|参考稿.{0,10}(?:复核|核实)|同业(?:原始|公开|报告|案例|参考)|同行(?:企业|业|报告|案例)|相近行业参考|模型建议|标准\/企业案例参照|内部来源说明|训练提示)/iu;
+const INTERNAL_REFERENCE_SIGNAL = /(?:\{\{\s*cite\s*:|\[[PASM]\]|参考稿.{0,10}(?:复核|核实)|同业(?:原始|公开|报告|案例|参考)|(?<!不)同行(?:企业|业|报告|案例)|相近行业参考|模型建议|标准\/企业案例参照|内部来源说明|训练提示)/iu;
 const PLACEHOLDER_SIGNAL = /(?:【\s*(?:待补充|待确认|待核实|待核验|请填写)[^】]*】|_{3,}|____年)/u;
 const CONSERVATIVE_VOID_SIGNAL = /(?:暂未|尚未|暂无|待补充|待核实|待确认|正在完善|未单独列示|未取得可直接写入|无新增事实|无独立统计表)/u;
 const BOILERPLATE_OPENING = /^(?:[　\s]{0,2})(?:本公司|公司|报告期内，公司)作为[^。；]{4,80}[，,]/u;
@@ -154,12 +154,16 @@ export function assessGeneratedDraft(value, plan = PLAN_BY_TYPE.factual) {
   const errorCount = issues.filter(issue => issue.severity === "error").length;
   const warningCount = issues.length - errorCount;
   const score = Math.max(0, 100 - errorCount * 22 - warningCount * 8);
-  return { status: errorCount ? "failed" : warningCount ? "needs_revision" : "passed", score, issues, shouldRepair: errorCount > 0 || warningCount >= 2 };
+  const hasTemplatePhraseWarning = issues.some(issue => issue.code === "repeated_aspect_phrase" || issue.code === "boilerplate_opening");
+  return { status: errorCount ? "failed" : warningCount ? "needs_revision" : "passed", score, issues, shouldRepair: errorCount > 0 || warningCount >= 2 || hasTemplatePhraseWarning };
 }
 
 export function buildRepairInstruction({ content = "", assessment = {}, plan = PLAN_BY_TYPE.factual, companyName = "", itemTitle = "", facts = "", table = "" } = {}) {
   const issueText = (assessment.issues || []).map((issue, index) => `${index + 1}. ${issue.message}`).join("\n") || "1. 删除模板化表达并提高内容针对性。";
-  return `请只修正下面这份ESG审批候选正文，不解释修改过程。\n披露项：${text(itemTitle, 1000)}\n当前企业：${text(companyName, 300)}\n企业业务画像：${text(plan.industryProfile, 1200) || "以当前报告资料为准"}\n任务类型：${plan.label || plan.type}\n必须修正：\n${issueText}\n\n可使用的本企业事实或审批候选数据：\n${text(facts, 3200) || "未提供额外企业事实"}\n\n当前统计表：\n${text(table, 2200) || "未提供独立统计表"}\n\n原正文：\n${text(content, 10000)}\n\n重写方法：即使没有可核验数值，也必须围绕本披露项写出有业务含义的完整事实链，依次交代业务场景、责任主体、执行流程、控制动作、记录与复核、结果用途；根据披露项本身选择真正相关的环节，不要机械照抄六个标签。企业画像只能作为背景，正文不得逐字重复企业画像，也不要把企业简介当成每个披露项的固定开头。事件类项目应写识别、分级、上报、处置、调查、整改和复盘机制，不得凭空宣称零事件；指标类项目应写统计对象、指标定义、数据来源、归集频率、复核责任和管理用途，不得把同行数值改写为本企业实绩。管理咨询或其他专业服务企业应优先采用办公运营、员工活动、商务差旅、信息设备、采购和供应商、客户沟通、资料处理及咨询项目交付等真实业务场景，不得照搬生产车间、工艺流程、排污许可和工业污染治理叙事。\n\n输出要求：只输出修正后的正式正文；不得使用“暂未、尚未、待补充、待核实、正在完善”等缺省句式；不得出现同行名称、案例来源、标准依据、训练提示、空年份或审批动作；保留原文已有的可靠数据和口径；不得虚构具体数值、认证、处罚、事故或已经实现的结果；不得新增与当前披露项无关的内容。`;
+  const businessScenario = plan.serviceIndustry
+    ? "当前企业画像包含专业服务或咨询类活动，优先使用办公运营、员工活动、差旅、信息设备、采购供应商、客户沟通、资料处理和项目交付场景。"
+    : "当前企业不按专业服务预设处理，只能使用当前行业、主要业务活动和组织边界中能够支持的场景。";
+  return `请只修正下面这份ESG审批候选正文，不解释修改过程。\n披露项：${text(itemTitle, 1000)}\n当前企业：${text(companyName, 300)}\n企业业务画像：${text(plan.industryProfile, 1200) || "以当前报告资料为准"}\n任务类型：${plan.label || plan.type}\n必须修正：\n${issueText}\n\n可使用的本企业事实或审批候选数据：\n${text(facts, 3200) || "未提供额外企业事实"}\n\n当前统计表：\n${text(table, 2200) || "未提供独立统计表"}\n\n原正文：\n${text(content, 10000)}\n\n重写方法：即使没有可核验数值，也必须围绕本披露项写出有业务含义的完整事实链，依次交代业务场景、责任主体、执行流程、控制动作、记录与复核、结果用途；根据披露项本身选择真正相关的环节，不要机械照抄六个标签。企业画像只能作为背景，正文不得逐字重复企业画像，也不要把企业简介当成每个披露项的固定开头。删去“在……方面”式分段起手句，不按治理、制度、执行、成效套用固定段落，改由责任主体、业务动作、流程节点或指标结果自然引出内容。事件类项目应写识别、分级、上报、处置、调查、整改和复盘机制，不得凭空宣称零事件；指标类项目应写统计对象、指标定义、数据来源、归集频率、复核责任和管理用途，不得把同行数值改写为本企业实绩。${businessScenario}\n\n输出要求：只输出修正后的正式正文；不得使用“暂未、尚未、待补充、待核实、正在完善”等缺省句式；不得出现同行名称、案例来源、标准依据、训练提示、空年份或审批动作；保留原文已有的可靠数据和口径；不得虚构具体数值、认证、处罚、事故或已经实现的结果；不得新增与当前披露项无关的内容。`;
 }
 
 export function formatReviewDraft(value) {

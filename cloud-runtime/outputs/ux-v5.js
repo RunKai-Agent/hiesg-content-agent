@@ -587,6 +587,11 @@
         updateProgress(mask, settledCount, selected.length, `第 ${batchIndex + 1} / ${batches.length} 组生成中…`, `本组 ${batch.length} 项同时生成，正文完成后自动写入审批队列。`);
         await runGenerationWorkers(batch, async item => {
           const generated = await post("/api/filing/generate", { reportId: report, itemId: item.id, pageIndex: item.pageIndex, l1: item.l1, l2: item.l2, itemTitle: item.item, guidance: item.guidance, templates: item.templates, companyProfile: profile, instruction: sharedInstruction, industry, industryName: industry, referenceMode: "reference", mode: "quick" });
+          if (generated.draft?.validationStatus === "failed") {
+            const gateError = new Error("质量门未通过，候选稿已保留在审批区，请人工修订后再采用");
+            gateError.code = "QUALITY_GATE_FAILED";
+            throw gateError;
+          }
           const generatedText = generated.draft?.content || "";
           const needsReview = /【待补充|请先补充|请填写|资料不足|待核实|待确认/u.test(generatedText);
           const adopted = await post(`/api/filing/${encodeURIComponent(item.id)}/drafts/${encodeURIComponent(generated.draft.id)}/adopt`, { reportId: report });

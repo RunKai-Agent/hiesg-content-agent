@@ -62,5 +62,7 @@ test("快速填报页面使用分组并发，并把质量约束传给每一项",
   assert.match(source, /Promise\.all\(Array\.from\(\{ length: Math\.min\(concurrency, source\.length\)/);
   assert.match(source, /不得使用“暂未、尚未、待补充、待核实、正在完善”替代作答/);
   assert.match(source, /不得出现同行企业名称、标准名称、来源码、训练过程或生成说明/);
+  assert.match(source, /validationStatus === "failed"/);
+  assert.match(source, /质量门未通过/);
   assert.doesNotMatch(source, /按模板快速填写参考稿/);
 });

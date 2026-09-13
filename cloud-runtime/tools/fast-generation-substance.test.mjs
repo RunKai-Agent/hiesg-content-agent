@@ -78,6 +78,35 @@ test("管理咨询企业正文出现成套制造业场景时要求重写", () =>
   assert.equal(quality.shouldRepair, true);
 });
 
+test("管理咨询企业出现单个制造业专属场景也必须拦截", () => {
+  const plan = buildFastGenerationPlan({
+    itemTitle: "公司环境合规管理流程和措施。",
+    guidance: "披露环境合规管理流程和执行措施。",
+    industry: "管理咨询与专业服务",
+    businessActivities: ["ESG战略咨询", "可持续发展报告编制"],
+  });
+  const draft = "公司将办公场所、员工差旅和咨询项目交付纳入环境管理，项目人员进入客户现场时遵守现场要求；同时公司负责生产车间的排污许可管理。".repeat(4);
+  const quality = assessGeneratedDraft(draft, plan);
+
+  assert.ok(quality.issues.some(issue => issue.code === "industry_scenario_mismatch"));
+  assert.equal(quality.shouldRepair, true);
+});
+
+test("企业画像被逐字重复时要求修订", () => {
+  const profile = "公司提供ESG战略咨询、可持续发展报告编制和政策与标准研究，日常运营以北京办公场所、员工活动、商务差旅和咨询项目交付为主。";
+  const plan = buildFastGenerationPlan({
+    itemTitle: "公司信息。",
+    guidance: "披露公司基本情况。",
+    industry: "管理咨询与专业服务",
+    businessActivities: ["ESG战略咨询"],
+    companyProfile: profile,
+  });
+  const quality = assessGeneratedDraft(`${profile}\n公司基本情况与报告范围保持一致。\n${profile}`, plan);
+
+  assert.ok(quality.issues.some(issue => issue.code === "repeated_enterprise_profile"));
+  assert.equal(quality.shouldRepair, true);
+});
+
 test("修订指令携带企业业务画像并要求替换错配场景", () => {
   const plan = buildFastGenerationPlan({
     itemTitle: "公司环境合规管理目标及相关指标。",

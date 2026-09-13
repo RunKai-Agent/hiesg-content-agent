@@ -4242,6 +4242,7 @@ router.post("/generate", async (req, res) => {
       metricDictionary: Array.isArray(generationRuleContext.metric_dictionary) ? generationRuleContext.metric_dictionary : [],
       industry: effectiveIndustry,
       businessActivities: effectiveBusinessActivities,
+      companyProfile,
     });
     const allowedReasoningEfforts = new Set(["none", "low", "medium", "high", "xhigh"]);
     const configuredDeepReasoningEffort = String(

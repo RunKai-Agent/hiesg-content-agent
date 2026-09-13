@@ -4248,6 +4248,15 @@ router.post("/generate", async (req, res) => {
       serviceIndustry: fastPlan.serviceIndustry,
       limit: 3600,
     });
+    const serviceFallbackContent = fastPlan.serviceIndustry
+      ? [
+        "公司以管理咨询与专业服务为主营业务，日常运营和项目交付落在办公、员工活动、商务差旅、信息设备、采购供应商、客户沟通、资料处理和成果交付等场景；客户自身生产经营活动不纳入公司的运营统计边界。",
+        buildPreparedDisclosureDraft({ item }),
+        /重要性|利益相关方|尽职调查/u.test(item.itemTitle)
+          ? "评估先从客户、员工、合作伙伴、环境和社会影响识别议题，再判断其对收入、成本、现金流、声誉和项目连续性的传导；本项记录按议题来源、利益相关方类别、影响重要性、财务重要性、排序位置、管理应用和复核日期组织，排序结果应能回到业务活动、客户服务链条和经营资源安排。"
+          : "本项记录按报告期间、适用场景、责任角色、执行动作、异常处理、复核结果和资料位置组织，办公运营与客户项目边界分别归集，确保后续可以按记录回溯管理结果。",
+      ].filter(Boolean).join("\n")
+      : "";
     const allowedReasoningEfforts = new Set(["none", "low", "medium", "high", "xhigh"]);
     const configuredDeepReasoningEffort = String(
       process.env.ESG_DEEP_REASONING_EFFORT || process.env.ESG_MODEL_REASONING_EFFORT || "low"
@@ -4399,6 +4408,7 @@ router.post("/generate", async (req, res) => {
         serviceIndustry: fastPlan.serviceIndustry,
         limit: 12000,
       });
+      const fallbackContent = serviceFallbackContent || safeArchivedContent;
       if (referenceDraftMode) {
         quickReferenceDraft = composeReferenceDraft({
           item,
@@ -4418,7 +4428,7 @@ router.post("/generate", async (req, res) => {
             ].join("；"), 1800),
           },
           knowledge,
-          templateContent: safeArchivedContent,
+          templateContent: fallbackContent,
           existingContent,
           // Composer receives the non-visible, sanitized style context. It is
           // intentionally not concatenated into the quick-fill正文.
@@ -4432,7 +4442,7 @@ router.post("/generate", async (req, res) => {
           reviewStatus: quickReferenceDraft.reviewStatus,
         });
       }
-      const base = quickCitationBundle?.body || quickReferenceDraft?.content || safeArchivedContent || quickTemplateDraft(item, inputs, tableRows, `${userInstruction}\n${variantInstruction}`, variantMetadata);
+      const base = quickCitationBundle?.body || quickReferenceDraft?.content || fallbackContent || quickTemplateDraft(item, inputs, tableRows, `${userInstruction}\n${variantInstruction}`, variantMetadata);
       const shared = quickSourceText.length ? `\n\n根据本报告已上传企业资料，识别到以下与本项相关的待核实信息：\n${quickSourceText.join("\n")}\n请确认后再作为正式披露内容使用。` : "";
       const referenceSupplement = referenceDraftMode && !quickReferenceDraft ? `\n\n参考补全依据（仅供初版底稿使用，不代表本企业已确认）：\n${quickReferenceSupplement(knowledge)}\n\n参考稿，需以企业真实资料复核。` : "";
       result = { text: base + shared + referenceSupplement, citationBundle: quickCitationBundle, usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } };
@@ -4459,6 +4469,7 @@ router.post("/generate", async (req, res) => {
           serviceIndustry: fastPlan.serviceIndustry,
           limit: 12000,
         });
+        const fallbackContent = serviceFallbackContent || safeArchivedContent;
         if (referenceDraftMode) {
           quickReferenceDraft = composeReferenceDraft({
             item,
@@ -4475,7 +4486,7 @@ router.post("/generate", async (req, res) => {
               ].filter(Boolean).join("；"), 1800),
             },
             knowledge,
-            templateContent: safeArchivedContent,
+            templateContent: fallbackContent,
             existingContent,
             approvedTrainingReference: approvedReferenceContext,
           });
@@ -4488,11 +4499,18 @@ router.post("/generate", async (req, res) => {
           });
         }
         result = {
-          text: quickCitationBundle?.body || quickReferenceDraft?.content || safeArchivedContent || quickTemplateDraft(item, inputs, tableRows, userInstruction, variantMetadata),
+          text: quickCitationBundle?.body || quickReferenceDraft?.content || fallbackContent || quickTemplateDraft(item, inputs, tableRows, userInstruction, variantMetadata),
           citationBundle: quickCitationBundle,
           usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
         };
       }
+    }
+    if (fastFallbackApplied && serviceFallbackContent) {
+      result = {
+        text: serviceFallbackContent,
+        citationBundle: null,
+        usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+      };
     }
     let initialFastQuality = null;
     let finalFastQuality = null;

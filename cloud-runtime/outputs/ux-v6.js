@@ -120,13 +120,13 @@
     if (existing && existing.closest(".top")) { refreshReportSourceLibrary(existing); return; }
     existing?.remove();
     const card = document.createElement("details"); card.id = "fileAnalysisCard"; card.className = "top-file-analysis";
-    card.innerHTML = '<summary><span>企业资料分析</span><small>全报告共享资料库</small></summary><div class="top-file-analysis-panel"><div class="file-analysis-head"><div><b>分析企业资料</b><small>提取后供当前报告全部披露项使用</small></div><span>全报告共享</span></div><div class="file-analysis-actions"><label class="btn file-analysis-picker"><input id="enterpriseFileInput" type="file" accept=".txt,.md,.csv,.json,.html,.xml,.docx,.xlsx,.pdf,text/plain,text/csv,application/json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><span id="enterpriseFileName">选择企业资料</span></label><button type="button" class="btn primary" id="analyzeEnterpriseFile" disabled>上传并分析</button></div><p class="file-analysis-privacy"><b>隐私提醒：</b>文件内容会发送至 AI 服务进行分析；原文件不长期保存，提取文本与分析结果会保存在当前报告资料库，供本报告所有披露项使用。请上传前完成必要脱敏。</p><div id="fileAnalysisStatus" role="status" aria-live="polite"></div><div class="report-source-library" id="reportSourceLibrary"></div></div>';
+    card.innerHTML = '<summary><span>企业资料分析</span><small>全报告共享资料库</small></summary><div class="top-file-analysis-panel"><div class="file-analysis-head"><div><b>分析企业资料</b><small>提取后供当前报告全部披露项使用</small></div><span>全报告共享</span></div><div class="file-analysis-actions"><label class="btn file-analysis-picker"><input id="enterpriseFileInput" type="file" accept=".txt,.md,.csv,.json,.html,.xml,.docx,.xlsx,.pdf,text/plain,text/csv,application/json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><span id="enterpriseFileName">选择资料文件</span></label><label class="file-analysis-role"><span>资料用途</span><select id="enterpriseFileRole"><option value="enterprise_profile">本企业资料</option><option value="reference">同行 / 标准参考</option></select></label><button type="button" class="btn primary" id="analyzeEnterpriseFile" disabled>上传并分析</button></div><p class="file-analysis-privacy"><b>用途要选对：</b>本企业资料可作为当前报告事实底稿；同行 / 标准参考只用于学习披露结构和口径，不会把对方名称和数字写入本企业正文。</p><div id="fileAnalysisStatus" role="status" aria-live="polite"></div><div class="report-source-library" id="reportSourceLibrary"></div></div>';
     $(".top-actions", top)?.insertAdjacentElement("beforebegin", card) || $(".report-switch", top)?.insertAdjacentElement("afterend", card);
     let selectedFile = null;
-    const input = $("#enterpriseFileInput", card), name = $("#enterpriseFileName", card), button = $("#analyzeEnterpriseFile", card), status = $("#fileAnalysisStatus", card);
+    const role = $("#enterpriseFileRole", card), input = $("#enterpriseFileInput", card), name = $("#enterpriseFileName", card), button = $("#analyzeEnterpriseFile", card), status = $("#fileAnalysisStatus", card);
     input.onchange = () => {
       selectedFile = input.files?.[0] || null;
-      if (!selectedFile) { name.textContent = "选择企业资料"; button.disabled = true; return; }
+      if (!selectedFile) { name.textContent = "选择资料文件"; button.disabled = true; return; }
       name.textContent = selectedFile.name.length > 22 ? selectedFile.name.slice(0, 20) + "…" : selectedFile.name;
       button.disabled = false; status.textContent = (selectedFile.size / 1024 / 1024).toFixed(2) + " MB · 等待上传";
     };
@@ -138,12 +138,12 @@
       button.disabled = true; status.className = "is-loading"; status.textContent = "正在读取文件并交给 AI 分析…";
       try {
         const dataUrl = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => reject(new Error("文件读取失败")); reader.readAsDataURL(file); });
-        const result = await request("/api/filing/reports/" + encodeURIComponent(id) + "/analyze-file", { method: "POST", body: JSON.stringify({ fileName: file.name, mimeType: file.type, dataUrl, instruction: "请提取可供本报告全部 ESG 披露项复用的企业事实、数据、口径、统计期间和依据，并列出需要补充或核实的内容。" }) });
+        const result = await request("/api/filing/reports/" + encodeURIComponent(id) + "/analyze-file", { method: "POST", body: JSON.stringify({ fileName: file.name, mimeType: file.type, dataUrl, sourceRole: role.value, isCurrent: role.value === "enterprise_profile", instruction: "请提取可供本报告全部 ESG 披露项复用的企业事实、数据、口径、统计期间和依据，并列出需要补充或核实的内容。" }) });
         status.className = result.warning ? "is-warning" : "is-success"; status.innerHTML = "<b>已加入报告共享资料库</b><span>读取 " + Number(result.extractedChars || 0).toLocaleString() + " 字；切换到任一披露项后，AI 都会自动引用相关内容。</span>" + (result.analysisPending ? '<span class="file-analysis-warning">资料已保存，AI摘要正在后台整理；现在即可生成披露项。</span>' : "") + (result.warning ? '<span class="file-analysis-warning">' + escape(result.warning) + "</span>" : "") + '<details class="file-analysis-result"><summary>' + (result.analysisPending ? "查看已提取要点" : "查看本次分析摘要") + "</summary><div>" + escape(result.analysis || "分析已完成") + "</div></details>";
         card.dataset.sourceReport = ""; await refreshReportSourceLibrary(card, true);
         toast(result.warning || (result.analysisPending ? "资料已入库，披露项可以直接生成；AI摘要正在后台整理" : "资料已加入当前报告，所有披露项均可使用"), result.warning ? "info" : "success");
       } catch (error) { status.className = "is-error"; status.textContent = error.message; toast("文件分析失败：" + error.message, "error"); }
-      finally { button.disabled = false; input.value = ""; selectedFile = null; name.textContent = "选择企业资料"; }
+      finally { button.disabled = false; input.value = ""; selectedFile = null; name.textContent = "选择资料文件"; }
     };
     refreshReportSourceLibrary(card);
   }

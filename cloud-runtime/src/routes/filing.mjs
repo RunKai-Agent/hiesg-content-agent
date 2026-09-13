@@ -1979,10 +1979,27 @@ const LEGACY_ENTERPRISE_PROFILE_FILE_NAMES = Object.freeze([
   "北京金言玉策管理咨询有限公司(2).pdf",
 ]);
 const REPORT_SOURCE_ROLES = new Set(["enterprise_profile", "company_fact", "peer_reference", "standard_requirement", "evidence", "reference"]);
+const REFERENCE_SOURCE_ROLES = new Set(["peer_reference", "standard_requirement", "reference"]);
 const resolveReportSourceRole = (fileName, requestedRole) => {
   // 文件名不能决定企业归属；未显式选择来源角色时一律按参考资料处理。
   const requested = normalizeSourceRole(requestedRole);
   return REPORT_SOURCE_ROLES.has(requested) ? requested : "reference";
+};
+
+const likelyReferenceCompanyNames = value => [...String(value || "").matchAll(/[\u4e00-\u9fff]{2,24}(?:股份有限公司|有限公司|集团|控股|股份)/gu)]
+  .map(match => match[0])
+  .filter(name => !/^本公司$|^该公司$|^公司的$/u.test(name));
+
+const redactReferenceMaterial = value => {
+  let output = String(value || "");
+  const names = [...new Set(likelyReferenceCompanyNames(output))].sort((a, b) => b.length - a.length);
+  for (const name of names) output = output.split(name).join("参考企业");
+  // Reference material may inform structure and terminology, but its exact
+  // figures, dates and page numbers must never be mistaken for this report's
+  // enterprise results.
+  return output
+    .replace(/\d+(?:[.,]\d+)*(?:\s*[%％]|\s*(?:万|亿|亿元|吨|人|项|次|家|个|小时|天|年|月|日))?/gu, "相关数值")
+    .replace(/【PDF第相关数值页】/gu, "【参考资料页】");
 };
 
 async function getReportSources(reportId, userId, limit = 8) {
@@ -2001,8 +2018,14 @@ function formatReportSourceContext(rows, maxChars = MAX_REPORT_SOURCE_CONTEXT, r
   let remaining = Math.max(0, maxChars), output = "";
   for (const row of Array.isArray(rows) ? rows : []) {
     if (remaining < 120) break;
+    const sourceRole = cleanText(row.source_role || "reference", 40);
+    const isReference = REFERENCE_SOURCE_ROLES.has(sourceRole.toLowerCase());
     const relevantText = selectRelevantSourceText(row.extracted_text, relevanceQuery, relevanceQuery ? 7000 : 3500);
-    const block = `【共享企业资料：${cleanText(row.file_name, 180)}｜来源角色：${cleanText(row.source_role || "reference", 40)}】\n来源 SHA-256：${cleanText(row.source_sha256, 64) || "未登记"}\n分析摘要：\n${cleanText(row.analysis, relevanceQuery ? 5000 : 7000)}\n与当前披露项相关的原文节选：\n${relevantText}\n`;
+    const sourceName = isReference ? "匿名参考资料" : cleanText(row.file_name, 180);
+    const sourceLabel = isReference ? "参考资料（仅用于结构、术语和披露范围）" : `来源角色：${sourceRole}`;
+    const analysisText = isReference ? redactReferenceMaterial(cleanText(row.analysis, relevanceQuery ? 5000 : 7000)) : cleanText(row.analysis, relevanceQuery ? 5000 : 7000);
+    const safeRelevantText = isReference ? redactReferenceMaterial(relevantText) : relevantText;
+    const block = `【${sourceName}｜${sourceLabel}】\n来源 SHA-256：${cleanText(row.source_sha256, 64) || "未登记"}\n分析摘要：\n${analysisText}\n与当前披露项相关的原文节选：\n${safeRelevantText}\n`;
     const chunk = block.slice(0, remaining);
     output += (output ? "\n" : "") + chunk;
     remaining -= chunk.length;
@@ -2030,10 +2053,16 @@ function quickReportSourceNotes(rows, item, limit = 4) {
   for (let index = 0; index < title.length - 1; index += 1) {
     const term = title.slice(index, index + 2); if (!ignored.has(term)) terms.add(term);
   }
-  const candidates = (Array.isArray(rows) ? rows : []).flatMap((row, sourceIndex) => String(row.analysis || "").split(/\r?\n/).map((line, lineIndex) => ({
+  const candidates = (Array.isArray(rows) ? rows : []).flatMap((row, sourceIndex) => {
+    const sourceRole = String(row.source_role || "reference").toLowerCase();
+    const isReference = REFERENCE_SOURCE_ROLES.has(sourceRole);
+    const analysis = isReference ? redactReferenceMaterial(row.analysis) : row.analysis;
+    return String(analysis || "").split(/\r?\n/).map((line, lineIndex) => ({
     line: cleanText(line.replace(/^[-*•\d.、\s]+/u, ""), 260),
-    fileName: cleanText(row.file_name, 100), sourceIndex, lineIndex,
-  }))).filter(row => row.line.length >= 8 && !/^(已读取事实|待核实信息|建议补充项|分析摘要|结论)[:：]?$/u.test(row.line));
+    fileName: isReference ? "匿名参考资料" : cleanText(row.file_name, 100), sourceIndex, lineIndex,
+    isReference,
+  })).filter(row => row.line.length >= 8 && !/^(已读取事实|待核实信息|建议补充项|分析摘要|结论)[:：]?$/u.test(row.line));
+  });
   candidates.forEach(row => { row.score = [...terms].reduce((score, term) => score + (row.line.includes(term) ? 2 : 0), 0) - row.sourceIndex * .02 - row.lineIndex * .001; });
   const relevant = candidates.some(row => row.score > 0) ? candidates.filter(row => row.score > 0) : candidates.slice(0, 2);
   return relevant.sort((a, b) => b.score - a.score).slice(0, limit).map(row => `- ${row.line}（来源：${row.fileName}）`);
@@ -2147,7 +2176,7 @@ function formatKnowledgeContext(knowledge) {
   const patterns = (knowledge?.patterns || []).map(row => `- [${row.industry_code || "通用行业"}] ${cleanText(row.expression_pattern, 900)}\n  推荐指标：${JSON.stringify(row.preferred_kpis || [])}`).join("\n") || "（当前行业写法库没有命中结果）";
   const facts = (knowledge?.facts || []).map(row => `- ${row.metric_code} ${cleanText(row.metric_name, 120)}：${row.value_numeric ?? row.value_text ?? ""} ${cleanText(row.unit, 40)}；期间 ${row.period_start || ""} 至 ${row.period_end || ""}；边界 ${cleanText(row.boundary, 120)}；证据状态 ${row.evidence_status}；审批状态 ${row.approval_status}`).join("\n") || "（当前企业事实库没有已录入事实）";
   const evidence = (knowledge?.evidence || []).map(row => `- 证据 ID=${row.id}；页码 ${row.page_number || "未标注"}；${cleanText(row.section_heading || row.table_reference, 160)}：${cleanText(row.excerpt, 700)}`).join("\n") || "（当前没有页码级证据片段）";
-  const pdfPages = (knowledge?.pdfReference?.results || []).map(row => `- ${row.company_name}｜原始 PDF 第 ${row.page_no} 页｜匹配分 ${row.score}：${cleanText(row.snippet, 900)}（来源码 ${row.source_code || "P"}，${row.reference_stage === "adjacent_industry" ? "相近行业" : "同行业"}参考）`).join("\n") || "（未提供行业，或原始 PDF 页级索引暂无命中）";
+  const pdfPages = (knowledge?.pdfReference?.results || []).map(row => redactReferenceMaterial(`- ${row.company_name}｜原始 PDF 第 ${row.page_no} 页｜匹配分 ${row.score}：${cleanText(row.snippet, 900)}（来源码 ${row.source_code || "P"}，${row.reference_stage === "adjacent_industry" ? "相近行业" : "同行业"}参考）`)).join("\n") || "（未提供行业，或原始 PDF 页级索引暂无命中）";
   const fallback = knowledge?.referenceFallback;
   const referencePlan = fallback
     ? `回退版本：${fallback.version}；实际选中层级：${fallback.selected_stage}；路线：${fallback.route}；各层命中数：${JSON.stringify(Object.fromEntries((fallback.stages || []).map(stage => [stage.id, stage.result_count])))}。`
@@ -3095,20 +3124,15 @@ function quickTemplateDraft(item, inputs, tableRows, instruction, variantMetadat
 }
 
 function quickReferenceSupplement(knowledge = {}) {
-  const references = [];
-  const pdfPages = Array.isArray(knowledge?.pdfReference?.results) ? knowledge.pdfReference.results : [];
-  pdfPages.slice(0, 2).forEach(row => {
-    const code = row.source_code === "A" || row.reference_stage === "adjacent_industry" ? "A" : "P";
-    references.push(`[${code}] ${cleanText(row.company_name, 100) || "同行业报告"}，原始 PDF 第 ${row.page_no || "未标注"} 页：${cleanText(row.snippet, 900)}`);
-  });
-  (knowledge.patterns || []).slice(0, 2).forEach(row => {
-    references.push(`[A] ${cleanText(row.industry_name || row.industry_code, 80) || "相近行业"}写法参考：${cleanText(row.expression_pattern, 900)}`);
-  });
-  (knowledge.clauses || []).slice(0, 2).forEach(row => {
-    references.push(`[S] ${cleanText(row.standard_id, 80)}/${cleanText(row.clause_id, 80)} 标准要求：${cleanText(row.title, 160)}；${cleanText(row.clause_text, 800)}`);
-  });
-  references.push("[M] 模型/模板建议：沿用当前披露项的模板结构、适用字段和报告期口径；缺少企业数据的指标保留待核实说明。" );
-  return references.join("\n");
+  const hasReference = Boolean(
+    knowledge?.pdfReference?.results?.length
+    || knowledge?.patterns?.length
+    || knowledge?.clauses?.length
+  );
+  // Reference details remain in the generation snapshot and citation metadata.
+  // They must not be appended to the reader-facing quick-fill body, where a
+  // peer name or benchmark number could be mistaken for the current company.
+  return hasReference ? "参考资料仅用于确定披露范围、术语和数据口径，正文中的企业事实与数值仍须以本企业资料为准。" : "";
 }
 
 function approvedSampleStyleReferenceEnabled(referenceMode) {

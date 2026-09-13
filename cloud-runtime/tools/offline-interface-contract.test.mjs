@@ -53,12 +53,19 @@ test("离线接口契约：长 PDF 全文解析并按披露项检索相关页", 
     ["从全文选择相关页", /selectRelevantSourceText\(row\.extracted_text, relevanceQuery/],
     ["提取完成后后台整理摘要", /startReportSourceAnalysis\(\{ report, userId: req\.userId/],
     ["返回后台整理状态", /analysisPending:\s*true/],
+    ["区分参考资料来源角色", /REFERENCE_SOURCE_ROLES/],
+    ["参考资料匿名化并去除参考数字", /redactReferenceMaterial/],
+    ["原始 PDF 参考页进入模型前匿名化", /const pdfPages = .*redactReferenceMaterial/],
+    ["快速正文不拼接原始参考详情", /Reference details remain in the generation snapshot/],
     ["文件解析没有固定 30 秒终止器", /child\.stdin\.end\(buffer\)/],
     ["缺数时不得把行业数冒充企业数", /不得把参考数字冒充企业实绩/],
   ]);
   assert.doesNotMatch(filing, /文件解析超过 30 秒/);
   assert.match(requirements, /^pypdf==/m);
   assert.doesNotMatch(uploadUi, /withTimeout\(request\("\/api\/filing\/reports\/"[\s\S]{0,500}analyze-file/);
+  assert.match(uploadUi, /enterpriseFileRole/);
+  assert.match(uploadUi, /sourceRole:\s*role\.value/);
+  assert.match(uploadUi, /同行 \/ 标准参考/);
 });
 
 test("离线接口契约：候选训练导出具备放行筛选和 JSONL 消息结构", async () => {

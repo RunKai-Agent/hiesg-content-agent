@@ -58,3 +58,41 @@ test("具体且不冒充结果的管理披露不触发保守语言缺陷", () =>
 
   assert.ok(!quality.issues.some(issue => issue.code === "conservative_void_language"));
 });
+
+test("管理咨询企业正文出现成套制造业场景时要求重写", () => {
+  const plan = buildFastGenerationPlan({
+    itemTitle: "公司环境合规管理目标及相关指标。",
+    guidance: "披露环境合规目标、管理措施和进展。",
+    industry: "管理咨询与ESG专业服务",
+    businessActivities: ["ESG战略咨询", "可持续发展报告编制", "政策与标准研究"],
+  });
+  const draft = [
+    "公司围绕生产车间、生产设备和工艺流程开展环境管理，建立排污许可台账。",
+    "责任部门核对废水和废气排放，并凭危险废物转移联单确认处置结果。",
+    "管理层根据污染防治设施运行记录安排整改，形成年度目标评价。",
+  ].join("");
+  const quality = assessGeneratedDraft(draft.repeat(3), plan);
+
+  assert.equal(plan.serviceIndustry, true);
+  assert.ok(quality.issues.some(issue => issue.code === "industry_scenario_mismatch"));
+  assert.equal(quality.shouldRepair, true);
+});
+
+test("修订指令携带企业业务画像并要求替换错配场景", () => {
+  const plan = buildFastGenerationPlan({
+    itemTitle: "公司环境合规管理目标及相关指标。",
+    industry: "管理咨询与ESG专业服务",
+    businessActivities: ["ESG战略咨询", "可持续发展报告编制"],
+  });
+  const instruction = buildRepairInstruction({
+    content: "公司管理生产车间、排污许可和危险废物转移联单。".repeat(15),
+    assessment: { issues: [{ code: "industry_scenario_mismatch", severity: "error", message: "业务场景与企业行业不匹配。" }] },
+    plan,
+    companyName: "测试企业",
+    itemTitle: "公司环境合规管理目标及相关指标。",
+  });
+
+  assert.match(instruction, /管理咨询与ESG专业服务/);
+  assert.match(instruction, /ESG战略咨询/);
+  assert.match(instruction, /办公运营/);
+});

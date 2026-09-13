@@ -7,6 +7,8 @@ const PLACEHOLDER_SIGNAL = /(?:【\s*(?:待补充|待确认|待核实|待核验|
 const CONSERVATIVE_VOID_SIGNAL = /(?:暂未|尚未|暂无|待补充|待核实|待确认|正在完善|未单独列示|未取得可直接写入|无新增事实|无独立统计表)/u;
 const BOILERPLATE_OPENING = /^(?:[　\s]{0,2})(?:本公司|公司|报告期内，公司)作为[^。；]{4,80}[，,]/u;
 const DATA_WITH_UNIT = /(?:\d+(?:\.\d+)?\s*(?:%|％|人|人次|小时|天|次|项|件|元|万元|亿元|吨|千克|兆瓦时|千瓦时|立方米|吨二氧化碳当量|tCO2e|平方米))/iu;
+const SERVICE_INDUSTRY_SIGNAL = /(?:管理咨询|专业服务|咨询服务|会计|审计|法律服务|人力资源服务|软件服务|信息服务|商务服务)/u;
+const MANUFACTURING_SCENE_SIGNAL = /(?:生产车间|生产线|生产设备|工艺流程|排污许可|污染防治设施|废水排放|废气排放|危险废物转移联单|危废联单|锅炉|烟气|厂界噪声)/u;
 
 const PLAN_BY_TYPE = Object.freeze({
   factual: Object.freeze({ type: "factual", label: "事实说明类", maxTokens: 850, minimumLength: 320, targetLength: "500—800字", timeoutMs: 18000 }),
@@ -24,8 +26,14 @@ export function classifyDisclosureItem({ itemTitle = "", guidance = "", tableRow
 export function buildFastGenerationPlan(input = {}) {
   const type = classifyDisclosureItem(input);
   const base = PLAN_BY_TYPE[type];
+  const businessActivities = Array.isArray(input.businessActivities)
+    ? input.businessActivities.map(value => text(value, 240)).filter(Boolean).join("、")
+    : text(input.businessActivities, 800);
+  const industryProfile = text([input.industry, businessActivities].filter(Boolean).join("；"), 1200);
   return {
     ...base,
+    industryProfile,
+    serviceIndustry: SERVICE_INDUSTRY_SIGNAL.test(industryProfile),
     reasoningEffort: "low",
     temperature: type === "complex" ? 0.45 : 0.35,
     requiresData: type === "table",
@@ -107,6 +115,7 @@ export function assessGeneratedDraft(value, plan = PLAN_BY_TYPE.factual) {
   if (INTERNAL_REFERENCE_SIGNAL.test(content)) add("internal_reference_visible", "error", "正文暴露了同行、模型建议、训练或内部参考说明。 ");
   if (BOILERPLATE_OPENING.test(content)) add("boilerplate_opening", "warning", "正文使用了“公司作为……”式模板化开头。 ");
   if (countMatches(content, /在[^。；，,]{1,18}方面/gu) >= 2) add("repeated_aspect_phrase", "warning", "正文重复使用“在……方面”的模板化表达。 ");
+  if (plan.serviceIndustry && countMatches(content, MANUFACTURING_SCENE_SIGNAL) >= 2) add("industry_scenario_mismatch", "error", "专业服务企业正文成套使用生产制造、排污许可或工业污染治理场景，业务适配性不足。 ");
   if (plan.requiresData && !DATA_WITH_UNIT.test(content) && !/^\|.+\|$/mu.test(content)) add("quantitative_content_missing", "error", "定量披露项未在正文或表格中出现带单位的候选数值。 ");
   if (/北京市金言玉策|启明星辰|中远海科|其他企业|某公司/u.test(content)) add("foreign_company_name", "error", "正文疑似出现固定案例或其他企业名称。 ");
   const errorCount = issues.filter(issue => issue.severity === "error").length;
@@ -117,7 +126,7 @@ export function assessGeneratedDraft(value, plan = PLAN_BY_TYPE.factual) {
 
 export function buildRepairInstruction({ content = "", assessment = {}, plan = PLAN_BY_TYPE.factual, companyName = "", itemTitle = "", facts = "", table = "" } = {}) {
   const issueText = (assessment.issues || []).map((issue, index) => `${index + 1}. ${issue.message}`).join("\n") || "1. 删除模板化表达并提高内容针对性。";
-  return `请只修正下面这份ESG审批候选正文，不解释修改过程。\n披露项：${text(itemTitle, 1000)}\n当前企业：${text(companyName, 300)}\n任务类型：${plan.label || plan.type}\n必须修正：\n${issueText}\n\n可使用的本企业事实或审批候选数据：\n${text(facts, 3200) || "未提供额外企业事实"}\n\n当前统计表：\n${text(table, 2200) || "未提供独立统计表"}\n\n原正文：\n${text(content, 10000)}\n\n重写方法：即使没有可核验数值，也必须围绕本披露项写出有业务含义的完整事实链，依次交代业务场景、责任主体、执行流程、控制动作、记录与复核、结果用途；根据披露项本身选择真正相关的环节，不要机械照抄六个标签。事件类项目应写识别、分级、上报、处置、调查、整改和复盘机制，不得凭空宣称零事件；指标类项目应写统计对象、指标定义、数据来源、归集频率、复核责任和管理用途，不得把同行数值改写为本企业实绩。\n\n输出要求：只输出修正后的正式正文；不得使用“暂未、尚未、待补充、待核实、正在完善”等缺省句式；不得出现同行名称、案例来源、标准依据、训练提示、空年份或审批动作；保留原文已有的可靠数据和口径；不得虚构具体数值、认证、处罚、事故或已经实现的结果；不得新增与当前披露项无关的内容。`;
+  return `请只修正下面这份ESG审批候选正文，不解释修改过程。\n披露项：${text(itemTitle, 1000)}\n当前企业：${text(companyName, 300)}\n企业业务画像：${text(plan.industryProfile, 1200) || "以当前报告资料为准"}\n任务类型：${plan.label || plan.type}\n必须修正：\n${issueText}\n\n可使用的本企业事实或审批候选数据：\n${text(facts, 3200) || "未提供额外企业事实"}\n\n当前统计表：\n${text(table, 2200) || "未提供独立统计表"}\n\n原正文：\n${text(content, 10000)}\n\n重写方法：即使没有可核验数值，也必须围绕本披露项写出有业务含义的完整事实链，依次交代业务场景、责任主体、执行流程、控制动作、记录与复核、结果用途；根据披露项本身选择真正相关的环节，不要机械照抄六个标签。事件类项目应写识别、分级、上报、处置、调查、整改和复盘机制，不得凭空宣称零事件；指标类项目应写统计对象、指标定义、数据来源、归集频率、复核责任和管理用途，不得把同行数值改写为本企业实绩。管理咨询或其他专业服务企业应优先采用办公运营、员工活动、商务差旅、信息设备、采购和供应商、客户沟通、资料处理及咨询项目交付等真实业务场景，不得照搬生产车间、工艺流程、排污许可和工业污染治理叙事。\n\n输出要求：只输出修正后的正式正文；不得使用“暂未、尚未、待补充、待核实、正在完善”等缺省句式；不得出现同行名称、案例来源、标准依据、训练提示、空年份或审批动作；保留原文已有的可靠数据和口径；不得虚构具体数值、认证、处罚、事故或已经实现的结果；不得新增与当前披露项无关的内容。`;
 }
 
 export function formatReviewDraft(value) {

@@ -4162,6 +4162,15 @@ router.post("/generate", async (req, res) => {
     const variantProfile = variantProfileResult.rows[0] || null;
     const variantMetadata = variantProfile ? buildReportVariantMetadata(variantProfile.variant_code) : null;
     const effectiveIndustry = cleanText(industry || industryName || report.industry_name || report.industry_code, 160);
+    const effectiveBusinessActivities = Array.isArray(report.business_activities)
+      ? report.business_activities.map(value => cleanText(value, 240)).filter(Boolean)
+      : cleanText(report.business_activities, 1200).split(/[、；;\n]/u).map(value => cleanText(value, 240)).filter(Boolean);
+    const enterpriseOperatingProfile = [
+      `企业名称：${cleanText(report.company_name, 200)}`,
+      `行业定位：${effectiveIndustry || "以报告资料为准"}`,
+      `主要业务活动：${effectiveBusinessActivities.join("、") || "以报告资料为准"}`,
+      `报告组织边界：${cleanText(report.organizational_boundary || report.reporting_boundary, 1000) || "以报告资料为准"}`,
+    ].join("\n");
     const reportEnterpriseContext = createEnterpriseContext({
       report: {
         ...report,
@@ -4200,7 +4209,8 @@ router.post("/generate", async (req, res) => {
     const tableRows = cleanTable(storedTable.rows[0]?.table_data || []);
     const questionText = cleanInputs(questions).map(row => `- ${row.label}`).join("\n");
     const reference = Array.isArray(item.templates) ? item.templates.slice(0, 6).map(t => `模板参考（${cleanText(t.source, 80)}）：\n${cleanText(t.text || t.note, 3000)}`).join("\n\n") : "";
-    const facts = inputs.filter(row => row.answer).map(row => `- ${row.label}：${row.answer}`).join("\n") || "（尚未填写本项资料）";
+    const itemInputFacts = inputs.filter(row => row.answer).map(row => `- ${row.label}：${row.answer}`).join("\n");
+    const facts = `${enterpriseOperatingProfile}\n${itemInputFacts || "本项需依据上述业务画像形成可审批的管理事实链。"}`;
     const tableText = tableRows.map(row => `- ${row.metric}：${row.value} ${row.unit}`.trim()).join("\n") || "（无结构化数据表）";
     const existingContent = cleanText(storedContent.rows[0]?.content, 12000);
     const templateTableRows = cleanTable(item.tableTemplate || []);
@@ -4230,6 +4240,8 @@ router.post("/generate", async (req, res) => {
       guidance: item.guidance,
       tableRows: tableRows.length ? tableRows : templateTableRows,
       metricDictionary: Array.isArray(generationRuleContext.metric_dictionary) ? generationRuleContext.metric_dictionary : [],
+      industry: effectiveIndustry,
+      businessActivities: effectiveBusinessActivities,
     });
     const allowedReasoningEfforts = new Set(["none", "low", "medium", "high", "xhigh"]);
     const configuredDeepReasoningEffort = String(
@@ -4374,7 +4386,7 @@ router.post("/generate", async (req, res) => {
     const unifiedTextModel = process.env.UNIFIED_TEXT_MODEL_GENERATION === "1";
     const generationStartedAt = Date.now();
     const fastSystemInstruction = fastPipelineEnabled
-      ? `${generationMode === "deep" ? "当前采用深度思考候选生成策略" : "当前采用快速审批候选生成策略"}（${FAST_GENERATION_POLICY_VERSION}，${fastPlan.label}）。逐条分析本披露项后直接成稿，目标篇幅为${generationMode === "deep" ? "完整、充分展开" : fastPlan.targetLength}：正文必须完整、具体并与企业业务相匹配；不要使用“公司作为……”开头，不要反复使用“在……方面”；不要暴露标准、同行、案例、模型、训练、来源码或待核实字样。资料缺少数值或结果时，不能用‘暂未、尚未、待补充、待核实、正在完善’结束作答，仍要写清与本项有关的业务场景、责任主体、执行流程、控制动作、记录复核和结果用途。事件类项目不得凭空宣称零事件，应重点披露识别、分级、上报、处置、整改和复盘机制；指标类项目不得编造数值，应披露统计对象、指标定义、数据来源、归集频率、复核责任和管理用途。${fastPlan.requiresData ? "只保留一张紧凑的 Markdown 统计表；有企业数值时给出数值、单位、期间和口径，没有企业数值时表格改为展示指标定义、统计边界、数据来源、归集频率和责任部门，不得用行业数冒充企业数。" : "优先采用资料中已有的数量、比例、频次、金额、覆盖率或时间数据；没有可靠数值时使用有信息量的管理和业务事实。"}输出只包含送审正文；正文段落之间不留空行，每段首行缩进两个汉字。`
+      ? `${generationMode === "deep" ? "当前采用深度思考候选生成策略" : "当前采用快速审批候选生成策略"}（${FAST_GENERATION_POLICY_VERSION}，${fastPlan.label}）。逐条分析本披露项后直接成稿，目标篇幅为${generationMode === "deep" ? "完整、充分展开" : fastPlan.targetLength}：正文必须完整、具体并与企业业务相匹配；不要使用“公司作为……”开头，不要反复使用“在……方面”；不要暴露标准、同行、案例、模型、训练、来源码或待核实字样。必须先依据企业行业、主要业务活动和组织边界判断本项在该企业的实际落点；管理咨询等专业服务企业应优先写办公运营、员工活动、商务差旅、信息设备、采购与供应商、客户沟通、资料处理和咨询项目交付，不得照搬生产车间、工艺流程、排污许可或工业污染治理。组织机构和责任机构名称必须来自企业资料；资料没有明确名称时，使用经营管理负责人、项目负责人或相关职能人员等真实角色，不得擅自设立董事会专门委员会。资料缺少数值或结果时，不能用‘暂未、尚未、待补充、待核实、正在完善’结束作答，仍要写清与本项有关的业务场景、责任主体、执行流程、控制动作、记录复核和结果用途。事件类项目不得凭空宣称零事件，应重点披露识别、分级、上报、处置、整改和复盘机制；指标类项目不得编造数值，应披露统计对象、指标定义、数据来源、归集频率、复核责任和管理用途。${fastPlan.requiresData ? "只保留一张紧凑的 Markdown 统计表；有企业数值时给出数值、单位、期间和口径，没有企业数值时表格改为展示指标定义、统计边界、数据来源、归集频率和责任部门，不得用行业数冒充企业数。" : "优先采用资料中已有的数量、比例、频次、金额、覆盖率或时间数据；没有可靠数值时使用有信息量的管理和业务事实。"}输出只包含送审正文；正文段落之间不留空行，每段首行缩进两个汉字。`
       : "";
     if (generationMode === "quick" && !unifiedTextModel) {
       const archivedContent = await getQuickTemplateContent(item.itemTitle);

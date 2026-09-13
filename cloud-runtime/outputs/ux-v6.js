@@ -138,7 +138,7 @@
       button.disabled = true; status.className = "is-loading"; status.textContent = "正在读取文件并交给 AI 分析…";
       try {
         const dataUrl = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => reject(new Error("文件读取失败")); reader.readAsDataURL(file); });
-        const result = await withTimeout(request("/api/filing/reports/" + encodeURIComponent(id) + "/analyze-file", { method: "POST", body: JSON.stringify({ fileName: file.name, mimeType: file.type, dataUrl, instruction: "请提取可供本报告全部 ESG 披露项复用的企业事实、数据、口径、统计期间和依据，并列出需要补充或核实的内容。" }) }), 90000, "文件分析等待时间过长，请稍后重试");
+        const result = await request("/api/filing/reports/" + encodeURIComponent(id) + "/analyze-file", { method: "POST", body: JSON.stringify({ fileName: file.name, mimeType: file.type, dataUrl, instruction: "请提取可供本报告全部 ESG 披露项复用的企业事实、数据、口径、统计期间和依据，并列出需要补充或核实的内容。" }) });
         status.className = result.warning ? "is-warning" : "is-success"; status.innerHTML = "<b>已加入报告共享资料库</b><span>读取 " + Number(result.extractedChars || 0).toLocaleString() + " 字；切换到任一披露项后，AI 都会自动引用相关内容。</span>" + (result.warning ? '<span class="file-analysis-warning">' + escape(result.warning) + "</span>" : "") + '<details class="file-analysis-result"><summary>查看本次分析摘要</summary><div>' + escape(result.analysis || "分析已完成") + "</div></details>";
         card.dataset.sourceReport = ""; await refreshReportSourceLibrary(card, true);
         toast(result.warning || "资料已加入当前报告，所有披露项均可使用", result.warning ? "info" : "success");

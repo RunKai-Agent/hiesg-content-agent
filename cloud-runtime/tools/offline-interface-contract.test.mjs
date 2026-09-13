@@ -40,6 +40,7 @@ test("离线接口契约：报告生成保留行业参考与来源快照", async
 test("离线接口契约：长 PDF 全文解析并按披露项检索相关页", async () => {
   const filing = await read(path.join("src", "routes", "filing.mjs"));
   const requirements = await read("requirements.txt");
+  const uploadUi = await read(path.join("outputs", "ux-v6.js"));
   assertSourceContract(filing, "长 PDF 资料解析", [
     ["使用 pypdf 分页读取", /from pypdf import PdfReader/],
     ["遍历 PDF 全部页面", /enumerate\(reader\.pages, 1\)/],
@@ -55,6 +56,7 @@ test("离线接口契约：长 PDF 全文解析并按披露项检索相关页", 
   ]);
   assert.doesNotMatch(filing, /文件解析超过 30 秒/);
   assert.match(requirements, /^pypdf==/m);
+  assert.doesNotMatch(uploadUi, /withTimeout\(request\("\/api\/filing\/reports\/"[\s\S]{0,500}analyze-file/);
 });
 
 test("离线接口契约：候选训练导出具备放行筛选和 JSONL 消息结构", async () => {

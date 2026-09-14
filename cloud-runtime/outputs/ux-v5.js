@@ -620,24 +620,21 @@
         updateProgress(mask, settledCount, selected.length, `第 ${batchIndex + 1} / ${batches.length} 组生成中…`, `本组 ${batch.length} 项同时生成，正文完成后自动写入审批队列。`);
         await runGenerationWorkers(batch, async item => {
            const generated = await post("/api/filing/generate", { reportId: report, itemId: item.id, pageIndex: item.pageIndex, l1: item.l1, l2: item.l2, itemTitle: item.item, guidance: item.guidance, templates: item.templates, instruction: sharedInstruction, referenceMode: "reference", mode: "quick" });
-          if (generated.draft?.validationStatus === "failed") {
-            const gateError = new Error("质量门未通过，候选稿已保留在审批区，请人工修订后再采用");
-            gateError.code = "QUALITY_GATE_FAILED";
-            throw gateError;
-          }
           const generatedText = generated.draft?.content || "";
-          const needsReview = /【待补充|请先补充|请填写|资料不足|待核实|待确认/u.test(generatedText);
+          const validationStatus = String(generated.draft?.validationStatus || "").toLowerCase();
+          const qualityWarning = ["failed", "pending"].includes(validationStatus);
+          const needsReview = qualityWarning || /【待补充|请先补充|请填写|资料不足|待核实|待确认/u.test(generatedText);
           const adopted = await post(`/api/filing/${encodeURIComponent(item.id)}/drafts/${encodeURIComponent(generated.draft.id)}/adopt`, { reportId: report });
           await post("/api/filing/", { reportId: report, items: [{ itemId: item.id, content: adopted.content || generatedText, reviewStatus: "pending_review" }] });
-          return { item, content: adopted.content || generatedText, needsReview };
+          return { item, content: adopted.content || generatedText, needsReview, qualityWarning };
         }, row => {
           if (row.status === "fulfilled") {
             quickRevealTasks.push(queueQuickReveal(row.value.item, row.value.content).catch(error => {
               updateProgress(mask, settledCount, selected.length, `已处理 ${settledCount} / ${selected.length}`, `已写入但无法自动打开：${error.message}`, "error", row.value.item);
             }));
             counts.written += 1; writtenItems.push(row.value.item); settledCount += 1;
-            if (row.value.needsReview) { counts.reminders += 1; reminders.push(`${row.value.item.item}正文已填入，请人工核实数据口径`); }
-            updateProgress(mask, settledCount, selected.length, `已处理 ${settledCount} / ${selected.length}`, `已填入并定位：P${row.value.item.pageIndex} ${row.value.item.item}${row.value.needsReview ? "（需核实数据口径）" : ""}`, row.value.needsReview ? "warning" : "");
+            if (row.value.needsReview) { counts.reminders += 1; reminders.push(`${row.value.item.item}正文已填入${row.value.qualityWarning ? "，质量检查提示请人工看一眼" : "，请人工核实数据口径"}`); }
+            updateProgress(mask, settledCount, selected.length, `已处理 ${settledCount} / ${selected.length}`, `已填入并定位：P${row.value.item.pageIndex} ${row.value.item.item}${row.value.qualityWarning ? "（质量检查提示，已照常填入）" : row.value.needsReview ? "（需核实数据口径）" : ""}`, row.value.needsReview ? "warning" : "");
           } else if (row.reason?.name !== "AbortError") {
             counts.failed += 1; settledCount += 1;
             updateProgress(mask, settledCount, selected.length, `已处理 ${settledCount} / ${selected.length}`, `失败：${row.item.item} · ${row.reason?.message || "请求失败"}`, "error", row.item);

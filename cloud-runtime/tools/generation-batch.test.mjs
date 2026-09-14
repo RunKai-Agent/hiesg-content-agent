@@ -62,8 +62,8 @@ test("快速填报页面使用分组并发，并把质量约束传给每一项",
   assert.match(source, /Promise\.all\(Array\.from\(\{ length: Math\.min\(concurrency, source\.length\)/);
   assert.match(source, /不得使用“暂未、尚未、待补充、待核实、正在完善”替代作答/);
   assert.match(source, /不得出现同行企业名称、标准名称、来源码、训练过程或生成说明/);
-  assert.match(source, /validationStatus === "failed"/);
-  assert.match(source, /质量门未通过/);
+  assert.match(source, /generated\.draft\?\.validationStatus/);
+  assert.match(source, /质量检查提示，已照常填入/);
   assert.doesNotMatch(source, /按模板快速填写参考稿/);
   assert.match(source, /每项单独调用轻量模型生成/);
   assert.match(source, /每组最多10项、每组6项并行调用轻量模型/);
@@ -71,6 +71,9 @@ test("快速填报页面使用分组并发，并把质量约束传给每一项",
   assert.match(source, /quickRevealTasks\.push\(queueQuickReveal/);
   assert.match(source, /qf-log-link/);
   assert.match(source, /tone, row\.value\.item/);
+  assert.match(source, /qualityWarning/);
+  assert.match(source, /质量检查提示，已照常填入/);
+  assert.doesNotMatch(source, /质量门未通过，候选稿已保留在审批区/);
   assert.match(source, /已有正文默认覆盖/);
   assert.match(source, /value=\"overwrite\" checked/);
   assert.doesNotMatch(source, /runQuickFillOneClick[\s\S]{0,400}skip\.checked\s*=\s*true/);

@@ -519,7 +519,8 @@
     toast("已发出停止请求，正在保留已完成内容。", "info");
   }
 
-  function rowsOf(table) { return Array.isArray(table) ? table : table?.rows || []; }
+  function tableEntriesOf(table) { return Array.isArray(table?.tables) && table.tables.length ? table.tables : [table]; }
+  function rowsOf(table) { return tableEntriesOf(table).flatMap(entry => Array.isArray(entry) ? entry : entry?.rows || []); }
   function parseTableRowsFromText(rawSource) {
     const markers = [...String(rawSource || "").matchAll(/表格名称\s*\d+\s*\/\s*\d+/gu)];
     const source = markers.length ? String(rawSource).slice(markers.at(-1).index + markers.at(-1)[0].length) : String(rawSource || "");
@@ -571,8 +572,8 @@
     if ($("#qfTable", mask)?.checked) {
       const sourceRows = tableRowsFromItem(item).length ? tableRowsFromItem(item) : rows;
       const templateRows = sourceRows.map(row => ({ metric: row.metric || "", value: row.value || "", unit: row.unit || "", series: row.series || "", note: row.note || "" })).filter(row => row.metric || row.value || row.unit || row.series || row.note);
-      const rowsHaveData = rows.some(row => [row?.value, row?.series, row?.note].some(cell => String(cell || "").trim()));
-      if (rowsHaveData) reminders.push(`${item.item}已有数据表内容，已保留原有数据`);
+      const rowsHaveData = rows.some(row => Object.entries(row || {}).some(([key, cell]) => !["metric", "indicator", "name"].includes(key) && String(cell || "").trim()));
+      if (rowsHaveData) { counts.tables += 1; reminders.push(`${item.item}数据表已自动创建并填写`); }
       else if (templateRows.length) {
         await request(`/api/filing/reports/${encodeURIComponent(report)}/items/${encodeURIComponent(item.id)}/context`, { method: "PUT", body: JSON.stringify({ inputs: context.inputs || [], table: { columns: [{ key: "metric", label: "指标 / 披露项" }, { key: "value", label: "报告期数值 / 描述" }, { key: "unit", label: "单位" }, { key: "series", label: "统计期间 / 系列" }, { key: "note", label: "数据口径 / 备注" }], rows: templateRows } }) });
         counts.tables += 1; reminders.push(`${item.item}已生成表格结构，数值需核实`);

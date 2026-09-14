@@ -76,6 +76,8 @@ test("快速填报页面使用分组并发，并把质量约束传给每一项",
   assert.doesNotMatch(source, /质量门未通过，候选稿已保留在审批区/);
   assert.match(source, /已有正文默认覆盖/);
   assert.match(source, /value=\"overwrite\" checked/);
+  assert.match(source, /数据表已自动创建并填写/);
+  assert.match(source, /Object\.entries\(row \|\| \{\}\)/);
   assert.doesNotMatch(source, /runQuickFillOneClick[\s\S]{0,400}skip\.checked\s*=\s*true/);
   assert.doesNotMatch(source, /companyProfile:\s*profile/);
 });
@@ -90,4 +92,7 @@ test("快速生成默认走逐项模型链路，不静默回退旧模板", async
   assert.doesNotMatch(app, /快速填写按模板直接写入/);
   assert.match(routes, /report\.industry_name\s*\|\|\s*report\.industry_code/);
   assert.match(routes, /companyProfile 不作为企业事实或主体依据/);
+  assert.match(routes, /splitGeneratedDraftStructure\(renderedGeneratedContent/);
+  assert.match(routes, /generated_table_data/);
+  assert.match(routes, /INSERT INTO report_tables/);
 });

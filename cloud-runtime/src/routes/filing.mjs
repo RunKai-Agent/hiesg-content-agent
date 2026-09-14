@@ -18,6 +18,7 @@ import { composeReferenceDraft } from "../service/reference-draft-composer.mjs";
 import { buildCitationBundle } from "../service/citation-normalizer.mjs";
 import { buildStructuredCitationBundle } from "../service/structured-citation-bundle.mjs";
 import { cleanReaderDraftContent } from "../service/reader-draft-cleaner.mjs";
+import { splitGeneratedDraftStructure } from "../service/generated-draft-structure.mjs";
 import { FAST_GENERATION_POLICY_VERSION, assessGeneratedDraft, buildFastGenerationPlan, buildRepairInstruction, compactGenerationContext, formatReviewDraft, sanitizeIndustryReferenceContext } from "../service/fast-generation-policy.mjs";
 import { formatStandardReferences, selectStandardReferences } from "../service/standard-reference-policy.mjs";
 import { parseMetricCsv, validateMetricImportRows } from "../service/metric-importer.mjs";
@@ -5092,12 +5093,24 @@ router.post("/generate", async (req, res) => {
       dependency_snapshot_hash: dependencyHash,
       dependency_snapshot_version: DEPENDENCY_SNAPSHOT_VERSION,
     };
-    const generatedContent = cleanReaderDraftContent(quickCitationBundle?.body
+    const renderedGeneratedContent = cleanReaderDraftContent(quickCitationBundle?.body
       || structuredCitationBundle?.body
       || deepPlainCitationBundle?.body
       || (structuredOutput && Object.keys(outputJson).length && outputJson.format !== "plain_text"
       ? renderStructuredDraft(outputJson)
       : modelOutputText));
+    const generatedStructure = structuredOutput
+      ? { content: renderedGeneratedContent, tableData: null, tableCount: 0 }
+      : splitGeneratedDraftStructure(renderedGeneratedContent, { itemId: item.itemId, itemTitle: item.itemTitle });
+    const generatedContent = cleanReaderDraftContent(generatedStructure.content);
+    if (!generatedContent) throw new Error("生成结果仅包含表格，缺少可供审批的披露正文，请重新生成。");
+    if (generatedStructure.tableData) {
+      outputJson = {
+        ...outputJson,
+        generated_table_data: cleanTablePayload(generatedStructure.tableData),
+        generated_table_count: generatedStructure.tableCount,
+      };
+    }
     const id = crypto.randomUUID();
     const modelBackedGeneration = (generationMode !== "quick" || unifiedTextModel) && !fastFallbackApplied;
     const meta = fastFallbackApplied ? { sourceType: "system", providerId: "fast-local-fallback", model: "retrieval-draft-v1" } : !modelBackedGeneration ? { sourceType: "system", providerId: "chengjian-template", model: "chengjian-template-v0.2" } : process.env.DEMO_MOCK_AI === "1" ? { sourceType: "system", providerId: "local", model: "demo-template-v1" } : sourceMeta("draft");
@@ -5127,7 +5140,7 @@ router.post("/generate", async (req, res) => {
       await client.query("ROLLBACK").catch(() => {});
       throw error;
     } finally { client.release(); }
-    res.json({ ok: true, draft: { id, reportId: report.id, itemId: item.itemId, content: generatedContent, citationBundle, status: "pending_review", validationStatus: validation.status, mode: generationMode, generationRunId, ...meta }, usage: result.usage, timing: { generationDurationMs, unifiedTextModel, fastPipelineEnabled, itemType: fastPipelineEnabled ? fastPlan.type : null, repairApplied, repairDurationMs, fallbackApplied: fastFallbackApplied } });
+    res.json({ ok: true, draft: { id, reportId: report.id, itemId: item.itemId, content: generatedContent, tableData: generatedStructure.tableData, tableCount: generatedStructure.tableCount, citationBundle, status: "pending_review", validationStatus: validation.status, mode: generationMode, generationRunId, ...meta }, usage: result.usage, timing: { generationDurationMs, unifiedTextModel, fastPipelineEnabled, itemType: fastPipelineEnabled ? fastPlan.type : null, repairApplied, repairDurationMs, fallbackApplied: fastFallbackApplied } });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
@@ -5203,6 +5216,15 @@ router.post("/:itemId/drafts/:draftId/adopt", async (req, res) => {
       [acceptedText, citationPayload, report.id, req.params.itemId]
     );
     if (!changed.rows[0]) throw new Error("当前披露项尚未初始化");
+    const generatedTableData = draft.rows[0].output_json?.generated_table_data;
+    if (generatedTableData && tableRowsOf(generatedTableData).length) {
+      const tablePayload = cleanTablePayload(generatedTableData);
+      await client.query(
+        `INSERT INTO report_tables (report_id, item_id, user_id, table_data) VALUES ($1,$2,$3,$4::jsonb)
+         ON CONFLICT (report_id, item_id) DO UPDATE SET table_data = EXCLUDED.table_data, updated_at = NOW()`,
+        [report.id, req.params.itemId, req.userId, JSON.stringify(tablePayload)],
+      );
+    }
     await client.query("UPDATE draft_versions SET status = 'adopted' WHERE id = $1", [draft.rows[0].id]);
     await client.query(
       `INSERT INTO feedback_pairs
@@ -5212,7 +5234,7 @@ router.post("/:itemId/drafts/:draftId/adopt", async (req, res) => {
     );
     await client.query("UPDATE reports SET updated_at = NOW() WHERE id = $1", [report.id]);
     await client.query("COMMIT");
-    res.json({ ok: true, content: acceptedText, citationBundle: citationPayload, reviewStatus: "pending_review", preferenceLabel, overridden: validationBlocked });
+    res.json({ ok: true, content: acceptedText, tableData: generatedTableData || null, citationBundle: citationPayload, reviewStatus: "pending_review", preferenceLabel, overridden: validationBlocked });
   } catch (e) {
     await client.query("ROLLBACK").catch(() => {});
     res.status(400).json({ ok: false, error: e.message });

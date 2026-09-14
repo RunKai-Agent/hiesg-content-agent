@@ -9,7 +9,8 @@
     return data;
   };
   const toast = text => { const node = document.createElement("div"); node.className = "toast"; node.textContent = text; document.body.append(node); setTimeout(() => node.remove(), 3200); };
-  const activeItem = () => window.CHENGJIAN_ITEMS?.find(item => String(item.id) === $(".tree-item.active")?.dataset.id);
+  const visibleItems = () => typeof window.chengjianGetActiveItems === "function" ? window.chengjianGetActiveItems() : (window.CHENGJIAN_ITEMS || []);
+  const activeItem = () => visibleItems().find(item => String(item.id) === $(".tree-item.active")?.dataset.id);
   const statusOf = row => {
     const rows = Array.isArray(row.table) ? row.table : (Array.isArray(row.table?.rows) ? row.table.rows : []);
     return row.review_status === "approved" ? "done" : row.review_status === "pending_review" ? "review" : row.content?.trim() || row.inputs?.some(input => input.answer?.trim()) || rows.some(cell => Object.values(cell || {}).some(value => String(value || "").trim())) ? "draft" : "todo";
@@ -160,9 +161,10 @@
     const reportId = $("#reportSelect")?.value; const tree = $("#tree"); if (!reportId || !tree || tree.dataset.loading === reportId) return; tree.dataset.loading = reportId;
     try {
       const result = await request(`/api/filing/?reportId=${encodeURIComponent(reportId)}`); const rows = new Map((result.data || []).map(row => [String(row.item_id), row])); const topics = new Map(); let done = 0, review = 0, draft = 0;
-      tree.querySelectorAll(".tree-item").forEach(button => { const item = window.CHENGJIAN_ITEMS?.find(row => String(row.id) === button.dataset.id); const state = statusOf(rows.get(button.dataset.id) || {}); button.classList.remove("s-done", "s-review", "s-draft"); if (state !== "todo") button.classList.add(`s-${state}`); const serial = item ? (window.CHENGJIAN_ITEMS.filter(row => row.l1 === item.l1 && row.l2 === item.l2).findIndex(row => String(row.id) === String(item.id)) + 1) : ""; button.title = item ? `${item.item}（参考模板第 ${item.pageIndex} 页）` : ""; button.innerHTML = `<i class="dot"></i><span class="tree-index">${serial}</span><span class="tree-label">${escape(item?.item || button.textContent)}</span>`; const key = `${item?.l1}|${item?.l2}`; const value = topics.get(key) || { done: 0, total: 0 }; value.total += 1; value.done += state === "done" ? 1 : 0; topics.set(key, value); if (state === "done") done += 1; else if (state === "review") review += 1; else if (state === "draft") draft += 1; });
-      tree.querySelectorAll(".tree-topic").forEach(node => { const item = node.nextElementSibling && window.CHENGJIAN_ITEMS?.find(row => String(row.id) === node.nextElementSibling.dataset.id); const value = topics.get(`${item?.l1}|${item?.l2}`); if (value) node.innerHTML = `<span>${escape(item.l2)}</span><span class="topic-count">${value.done}/${value.total}</span>`; });
-      const count = $("#count"); if (count) count.className = "ux-count", count.innerHTML = `<b>完成 ${done} · 待确认 ${review}</b><span>填写中 ${draft} · 未填 ${window.CHENGJIAN_ITEMS.length - done - review - draft}</span>`;
+      const catalog = visibleItems();
+      tree.querySelectorAll(".tree-item").forEach(button => { const item = catalog.find(row => String(row.id) === button.dataset.id); const state = statusOf(rows.get(button.dataset.id) || {}); button.classList.remove("s-done", "s-review", "s-draft"); if (state !== "todo") button.classList.add(`s-${state}`); const serial = item ? (catalog.filter(row => row.l1 === item.l1 && row.l2 === item.l2).findIndex(row => String(row.id) === String(item.id)) + 1) : ""; button.title = item ? `${item.item}（参考模板第 ${item.pageIndex} 页）` : ""; button.innerHTML = `<i class="dot"></i><span class="tree-index">${serial}</span><span class="tree-label">${escape(item?.item || button.textContent)}</span>`; const key = `${item?.l1}|${item?.l2}`; const value = topics.get(key) || { done: 0, total: 0 }; value.total += 1; value.done += state === "done" ? 1 : 0; topics.set(key, value); if (state === "done") done += 1; else if (state === "review") review += 1; else if (state === "draft") draft += 1; });
+      tree.querySelectorAll(".tree-topic").forEach(node => { const item = node.nextElementSibling && catalog.find(row => String(row.id) === node.nextElementSibling.dataset.id); const value = topics.get(`${item?.l1}|${item?.l2}`); if (value) node.innerHTML = `<span>${escape(item.l2)}</span><span class="topic-count">${value.done}/${value.total}</span>`; });
+      const count = $("#count"); if (count) count.className = "ux-count", count.innerHTML = `<b>完成 ${done} · 待确认 ${review}</b><span>填写中 ${draft} · 未填 ${catalog.length - done - review - draft}</span>`;
     } catch (_) { tree.dataset.loading = ""; }
   }
   function enhance() {

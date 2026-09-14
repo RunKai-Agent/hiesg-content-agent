@@ -1,7 +1,9 @@
 (() => {
   const items = window.CHENGJIAN_ITEMS || [];
+  const DEMO_REPORT_NAME = "快速演示 ESG 报告";
+  const DEMO_ITEM_IDS = new Set(["0", "1", "7", "22", "108", "126"]);
   const $ = (selector, root = document) => root.querySelector(selector);
-  const state = { token: localStorage.getItem("chengjian_token") || "", report: null, reports: [], index: 0, contents: new Map(), statuses: new Map(), context: null, drafts: [], chat: [], metricDictionary: null, autosave: null, savePromise: null, changeVersion: 0, dirty: false, saving: false };
+  const state = { token: localStorage.getItem("chengjian_token") || "", report: null, reports: [], index: 0, contents: new Map(), statuses: new Map(), context: null, drafts: [], chat: [], metricDictionary: null, autosave: null, savePromise: null, changeVersion: 0, dirty: false, saving: false, workspaceMode: "filing" };
   let authExpired = false;
   window.addEventListener("chengjian-auth-expired", () => {
     if (authExpired && document.querySelector("#auth")) return;
@@ -70,9 +72,13 @@
       openMetricImportPicker();
     });
   };
-  const current = () => items[state.index];
+  const isDemoMode = () => state.workspaceMode === "demo";
+  const activeItems = () => isDemoMode() ? items.filter(item => DEMO_ITEM_IDS.has(String(item.id))) : items;
+  const current = () => activeItems()[state.index];
   const questionsFor = item => [{ key: "fact", label: "实际情况", placeholder: `请说明企业在“${item.item}”方面的真实情况、范围和时间。` }, { key: "data", label: "数据与口径", placeholder: "如有数据，请填写数值、单位、统计期间及计算口径；没有则说明原因。" }, { key: "action", label: "制度与措施", placeholder: "请填写制度、措施、项目或成果的名称、时间及执行情况。" }];
-  const grouped = items.reduce((all, item) => { ((all[item.l1] ||= {})[item.l2] ||= []).push(item); return all; }, {});
+  const activeGrouped = () => activeItems().reduce((all, item) => { ((all[item.l1] ||= {})[item.l2] ||= []).push(item); return all; }, {});
+  window.chengjianGetActiveItems = activeItems;
+  window.chengjianIsDemoMode = isDemoMode;
   const statusLabel = status => ({ approved: "人工审批通过", pending_review: "待人工审批", draft: "填写中" }[status] || "未填写");
   const defaultColumns = () => [{ key: "metric", label: "指标 / 披露项" }, { key: "value", label: "报告期数值 / 描述" }, { key: "unit", label: "单位" }, { key: "series", label: "统计期间 / 系列" }, { key: "note", label: "数据口径 / 备注" }];
   const parseTableRowsFromText = rawSource => {
@@ -216,7 +222,8 @@
 
   function shell() {
     bindMetricImportEvents();
-    $("#app").innerHTML = `<div class="app"><header class="top"><div class="brand"><i class="mark"></i><span>澄见 ESG <small>CHENGJIAN ESG</small></span></div><button class="header-icon menu-toggle" id="navToggle" aria-label="打开报告导航">☰<span>目录</span></button><div class="report-switch"><label>当前报告</label><select id="reportSelect"></select><button class="btn" id="createReport">新建报告</button></div><div class="top-actions"><span class="chip" id="saveState">所有修改已保存</span><button class="btn ghost" id="preview">预览</button><button class="btn ghost" id="exportWord">导出 Word</button><button class="btn ghost" id="printPdf">打印 / PDF</button><button class="btn ghost" id="logout">退出</button></div><button class="header-icon ai-toggle" id="aiToggle" aria-label="打开 AI 填报助手">AI</button></header><button class="panel-mask" id="panelMask" aria-label="关闭侧栏"></button><div class="workspace"><aside class="side"><div class="side-title"><span>报告导航</span><span id="count">0 / ${items.length}</span></div><section class="report-card"><label class="drawer-report-switch">切换报告<select id="drawerReportSelect"></select></label><label>报告名称</label><input id="reportName" placeholder="例如：2026 年 ESG 报告"><label>企业名称</label><input id="companyName" placeholder="填写企业名称"><label>行业（用于匹配披露场景）</label><input id="industryName" placeholder="例如：制造业、科技、金融、能源、医药"><div class="compact-fields"><label>年度<input id="reportYear" placeholder="2026"></label><label>期间<select id="reportPeriod"><option>年度</option><option>半年度</option><option>第一季度</option><option>第二季度</option><option>第三季度</option><option>第四季度</option></select></label></div><p class="template-tag">澄见 ESG 2026 通用填报模板 v0.1</p><div id="identityGate" class="identity-gate" role="status"></div><div class="progress"><i id="progress"></i></div><button class="btn archive-report" id="archiveReport">归档本报告</button></section><nav id="tree"></nav></aside><main class="main" id="main"></main><aside class="copilot"><div class="copilot-title"><div><h2>AI 填报助手</h2><span>基于当前资料与模板生成</span></div><span class="state online">受控生成</span></div><div class="assistant-note">每项按披露要求独立调用轻量模型；资料不足时写清管理事实和数据口径，不把同行数据当成本企业结果。</div><div class="chat" id="chat"></div><div class="quick"><button data-q="请根据当前资料生成候选正文。">生成候选正文</button><button data-q="请列出本项仍需补充或确认的事实。">检查待补充项</button><button data-q="请将候选内容改写为正式、审慎的报告表述。">正式改写</button></div><div class="prompt"><textarea id="prompt" placeholder="补充说明或告诉 AI 如何处理…"></textarea><div class="prompt-actions"><span class="chip">候选稿生成后进入人工审批</span><button class="btn primary" id="send">生成候选稿</button></div></div></aside></div></div>`;
+    const demoBar = isDemoMode() ? `<section class="demo-launch-bar" aria-label="快速演示步骤"><div><span>QUICK DEMO · 约 3 分钟</span><b>上传一份企业资料，生成 6 个代表性披露项</b><small>公司信息、重要性评估、ESG 治理、能源管理、员工发展、客户关系</small></div><ol><li><i>1</i>下载资料</li><li><i>2</i>上传并确认</li><li><i>3</i>生成并查看</li></ol><div class="demo-launch-actions"><a class="btn" href="/chengjian-esg-demo-company-profile.docx" download>下载演示资料</a><button type="button" class="btn" id="demoUpload">上传企业资料</button><button type="button" class="btn primary" id="demoGenerate">生成 6 项内容</button></div></section>` : "";
+    $("#app").innerHTML = `<div class="app ${isDemoMode() ? "demo-workspace" : ""}"><header class="top"><div class="brand"><i class="mark"></i><span>澄见 ESG <small>CHENGJIAN ESG</small></span></div><button class="header-icon menu-toggle" id="navToggle" aria-label="打开报告导航">☰<span>目录</span></button><div class="report-switch"><label>当前报告</label><select id="reportSelect"></select><button class="btn ${isDemoMode() ? "demo-only-hidden" : ""}" id="createReport">新建报告</button></div><div class="top-actions"><span class="chip" id="saveState">所有修改已保存</span><button class="btn ghost" id="preview">预览</button><button class="btn ghost" id="exportWord">导出 Word</button><button class="btn ghost" id="printPdf">打印 / PDF</button><button class="btn ghost" id="logout">退出</button></div><button class="header-icon ai-toggle" id="aiToggle" aria-label="打开 AI 填报助手">AI</button></header>${demoBar}<button class="panel-mask" id="panelMask" aria-label="关闭侧栏"></button><div class="workspace"><aside class="side"><div class="side-title"><span>${isDemoMode() ? "演示披露项" : "报告导航"}</span><span id="count">0 / ${activeItems().length}</span></div><section class="report-card"><label class="drawer-report-switch">切换报告<select id="drawerReportSelect"></select></label><label>报告名称</label><input id="reportName" placeholder="例如：2026 年 ESG 报告"><label>企业名称</label><input id="companyName" placeholder="填写企业名称"><label>行业（用于匹配披露场景）</label><input id="industryName" placeholder="例如：制造业、科技、金融、能源、医药"><div class="compact-fields"><label>年度<input id="reportYear" placeholder="2026"></label><label>期间<select id="reportPeriod"><option>年度</option><option>半年度</option><option>第一季度</option><option>第二季度</option><option>第三季度</option><option>第四季度</option></select></label></div><p class="template-tag">${isDemoMode() ? "快速演示 · 6 项代表性披露" : "澄见 ESG 2026 通用填报模板 v0.1"}</p><div id="identityGate" class="identity-gate" role="status"></div><div class="progress"><i id="progress"></i></div><button class="btn archive-report" id="archiveReport">归档本报告</button></section><nav id="tree"></nav></aside><main class="main" id="main"></main><aside class="copilot"><div class="copilot-title"><div><h2>AI 填报助手</h2><span>基于当前资料与模板生成</span></div><span class="state online">受控生成</span></div><div class="assistant-note">每项按披露要求独立调用轻量模型；资料不足时写清管理事实和数据口径，不把同行数据当成本企业结果。</div><div class="chat" id="chat"></div><div class="quick"><button data-q="请根据当前资料生成候选正文。">生成候选正文</button><button data-q="请列出本项仍需补充或确认的事实。">检查待补充项</button><button data-q="请将候选内容改写为正式、审慎的报告表述。">正式改写</button></div><div class="prompt"><textarea id="prompt" placeholder="补充说明或告诉 AI 如何处理…"></textarea><div class="prompt-actions"><span class="chip">候选稿生成后进入人工审批</span><button class="btn primary" id="send">生成候选稿</button></div></div></aside></div></div>`;
     const modeSwitch = document.createElement("button");
     modeSwitch.type = "button";
     modeSwitch.className = "btn ghost";
@@ -224,11 +231,15 @@
     modeSwitch.textContent = "切换模式";
     $(".top-actions")?.prepend(modeSwitch);
     $("#reportPeriod").outerHTML = `<select id="reportPeriod"><option>年度</option><option>半年度</option><option>第一季度</option><option>第二季度</option><option>第三季度</option><option>第四季度</option></select>`;
-    $("#tree").innerHTML = Object.entries(grouped).map(([l1, topics], groupIndex) => `<details class="tree-group" ${groupIndex < 2 ? "open" : ""}><summary>${escape(l1)}</summary>${Object.entries(topics).map(([l2, list]) => `<div class="tree-topic">${escape(l2)} · ${list.length}</div>${list.map(item => `<button class="tree-item" data-id="${item.id}"><b>P${item.pageIndex}</b>${escape(item.item)}</button>`).join("")}`).join("")}</details>`).join("");
-    $("#tree").onclick = event => { const button = event.target.closest(".tree-item"); if (button) { closePanels(); select(Number(button.dataset.id)); } };
+    $("#tree").innerHTML = Object.entries(activeGrouped()).map(([l1, topics], groupIndex) => `<details class="tree-group" ${groupIndex < 2 ? "open" : ""}><summary>${escape(l1)}</summary>${Object.entries(topics).map(([l2, list]) => `<div class="tree-topic">${escape(l2)} · ${list.length}</div>${list.map(item => `<button class="tree-item" data-id="${item.id}"><b>P${item.pageIndex}</b>${escape(item.item)}</button>`).join("")}`).join("")}</details>`).join("");
+    $("#tree").onclick = event => { const button = event.target.closest(".tree-item"); if (button) { closePanels(); select(activeItems().findIndex(item => String(item.id) === button.dataset.id)); } };
     $("#reportSelect").onchange = event => switchReport(event.target.value); $("#drawerReportSelect").onchange = event => switchReport(event.target.value); $("#createReport").onclick = createReport; $("#archiveReport").onclick = archiveReport;
     ["reportName", "companyName", "reportYear", "reportPeriod"].forEach(id => $("#" + id).addEventListener("change", saveReport)); $("#industryName").addEventListener("change", saveIndustry);
     $("#workspaceModeSwitch").onclick = showModeGateway;
+    if (isDemoMode()) {
+      $("#demoUpload").onclick = () => window.dispatchEvent(new CustomEvent("chengjian:demo-upload"));
+      $("#demoGenerate").onclick = () => { if (typeof window.openQuickFillDialog === "function") window.openQuickFillDialog(); else toast("生成工具正在加载，请稍后再点一次"); };
+    }
     $("#logout").onclick = () => { localStorage.removeItem("chengjian_token"); state.token = ""; showLogin(); }; $("#preview").onclick = previewReport; $("#exportWord").onclick = exportWord; $("#printPdf").onclick = printReport; $("#send").onclick = generate;
     $("#prompt").onkeydown = event => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") generate(); }; document.querySelectorAll("[data-q]").forEach(button => button.onclick = () => { $("#prompt").value = button.dataset.q; generate(); }); bindPanels();
   }
@@ -247,7 +258,7 @@
   function closePanels() { $(".side")?.classList.remove("open"); $(".copilot")?.classList.remove("open"); $("#panelMask")?.classList.remove("visible"); }
   function getReportIndustry() { return state.report?.id ? String(state.report.industry_name || localStorage.getItem(`chengjian_industry_${state.report.id}`) || "").trim() : ""; }
   async function saveIndustry() { if (!state.report?.id) return; const value = $("#industryName").value.trim().slice(0, 120); try { const result = await api(`/api/filing/reports/${state.report.id}`, { method: "PATCH", body: JSON.stringify({ industryName: value }) }); state.report = result.data; state.reports = state.reports.map(report => report.id === state.report.id ? state.report : report); localStorage.removeItem(`chengjian_industry_${state.report.id}`); renderReportSelect(); toast(value ? "行业已保存，将用于资料匹配和专业表达" : "行业已清空"); } catch (error) { toast(error.message, "error"); } }
-  function renderReportSelect() { const options = state.reports.map(report => `<option value="${report.id}" ${report.id === state.report.id ? "selected" : ""}>${escape(report.name)}</option>`).join(""); $("#reportSelect").innerHTML = options; $("#drawerReportSelect").innerHTML = options; $("#reportName").value = state.report.name || ""; $("#companyName").value = state.report.company_name || ""; $("#industryName").value = getReportIndustry(); $("#reportYear").value = state.report.report_year || "2026"; $("#reportPeriod").value = state.report.report_period || "年度"; renderIdentityGate(); }
+  function renderReportSelect() { const visibleReports = isDemoMode() ? state.reports.filter(report => report.name === DEMO_REPORT_NAME) : state.reports; const options = visibleReports.map(report => `<option value="${report.id}" ${report.id === state.report.id ? "selected" : ""}>${escape(report.name)}</option>`).join(""); $("#reportSelect").innerHTML = options; $("#drawerReportSelect").innerHTML = options; $("#reportName").value = state.report.name || ""; $("#companyName").value = state.report.company_name || ""; $("#industryName").value = getReportIndustry(); $("#reportYear").value = state.report.report_year || "2026"; $("#reportPeriod").value = state.report.report_period || "年度"; renderIdentityGate(); }
   function renderMain() {
     const item = current(); if (!item) return;
     const content = cleanReaderDraftContent(state.contents.get(item.id) || "");
@@ -314,8 +325,8 @@
     $("#saveButton").onclick = () => persistCurrent(false); $("#completeButton").onclick = () => persistCurrent(true); updateProgress(); updateTree(); renderAssistant();
     window.dispatchEvent(new Event("chengjian:ready"));
   }
-  function updateTree() { document.querySelectorAll(".tree-item").forEach(button => button.classList.toggle("active", Number(button.dataset.id) === state.index)); }
-  function updateProgress() { const filled = [...state.contents.values()].filter(value => String(value ?? "").trim()).length; $("#count").textContent = `${filled} / ${items.length}`; $("#progress").style.width = `${Math.round(filled / Math.max(items.length, 1) * 100)}%`; $("#saveState").textContent = state.saving === "error" ? "保存失败，请点击重试" : state.saving ? "正在保存…" : state.dirty ? "等待保存…" : "所有修改已保存"; }
+  function updateTree() { const activeId = String(current()?.id || ""); document.querySelectorAll(".tree-item").forEach(button => button.classList.toggle("active", button.dataset.id === activeId)); }
+  function updateProgress() { const visible = activeItems(); const filled = visible.filter(item => String(state.contents.get(item.id) ?? "").trim()).length; $("#count").textContent = `${filled} / ${visible.length}`; $("#progress").style.width = `${Math.round(filled / Math.max(visible.length, 1) * 100)}%`; $("#saveState").textContent = state.saving === "error" ? "保存失败，请点击重试" : state.saving ? "正在保存…" : state.dirty ? "等待保存…" : "所有修改已保存"; }
   async function ensureSaved() { const saved = await persistCurrent(false, true); if (!saved.ok) { toast(`保存失败，未执行后续操作：${saved.error}`); return false; } return true; }
   async function select(index) { if (index === state.index) return; const saved = await persistCurrent(false, true); if (!saved.ok) { toast(`保存失败，未切换当前项：${saved.error}`); return; } state.index = index; await loadContext(); renderMain(); $("#main")?.scrollTo({ top: 0, behavior: "smooth" }); requestAnimationFrame(() => document.querySelector(`.tree-item[data-id="${current().id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" })); }
   function tableColumnsFromEditor(root = document) { return [...root.querySelectorAll(".table-head [data-column-key]")].map((cell, index) => ({ key: cell.dataset.columnKey, label: cell.querySelector("[data-column-label]")?.value.trim() || `字段 ${index + 1}` })); }
@@ -648,7 +659,7 @@
   async function hydrateReport() { const filing = await api(`/api/filing/?reportId=${state.report.id}`); filing.data.forEach(row => { state.contents.set(row.item_id, cleanReaderDraftContent(row.content || "")); state.statuses.set(row.item_id, row.review_status); }); await loadContext(); }
   window.chengjianRefreshCurrent = async () => { if (!state.report || !current()) return; await hydrateReport(); renderReportSelect(); renderMain(); };
   window.chengjianNavigateToItem = async itemId => {
-    const nextIndex = items.findIndex(item => String(item.id) === String(itemId));
+    const nextIndex = activeItems().findIndex(item => String(item.id) === String(itemId));
     if (nextIndex < 0 || !state.report) return;
     if (nextIndex !== state.index) { if (!(await ensureSaved())) return; state.index = nextIndex; await loadContext(); renderMain(); }
     $("#main")?.scrollTo({ top: 0, behavior: "smooth" });
@@ -660,11 +671,22 @@
     main.innerHTML = `<div class="workspace-loading" role="status"><span class="workspace-loading-mark"></span><h2>${escape(label)}</h2><p>正在读取报告内容，请稍候。</p></div>`;
   }
   async function hydrate(mode = "filing") {
+    state.workspaceMode = mode;
     shell();
-    renderWorkspaceLoading(mode === "review" ? "正在准备训练审批" : "工作台加载中");
+    renderWorkspaceLoading(mode === "review" ? "正在准备训练审批" : mode === "demo" ? "正在准备快速演示" : "工作台加载中");
     const reports = await api("/api/filing/reports");
     state.reports = Array.isArray(reports.data) ? reports.data : [];
-    state.report = state.reports[0] || null;
+    if (mode === "demo") {
+      state.report = state.reports.find(report => report.name === DEMO_REPORT_NAME) || null;
+      if (!state.report) {
+        const created = await api("/api/filing/reports", { method: "POST", body: JSON.stringify({ name: DEMO_REPORT_NAME, companyName: "北京清衡数字咨询有限公司", industryName: "管理咨询与数字化服务", reportYear: "2026", reportPeriod: "年度", sourceVersion: "demo-lite-v1" }) });
+        state.report = created.data;
+        state.reports.unshift(created.data);
+      }
+    } else state.report = state.reports[0] || null;
+    state.contents.clear();
+    state.statuses.clear();
+    state.index = 0;
     notifyTrainingContext();
     api("/api/filing/metric-dictionary").then(dictionary => { state.metricDictionary = dictionary.data; }).catch(() => { state.metricDictionary = null; });
     if (!state.report) {
@@ -684,12 +706,12 @@
   }
   async function enterWorkspace(mode, button) {
     document.querySelectorAll("[data-workspace-mode]").forEach(item => { item.disabled = true; });
-    if (button) button.querySelector("b").textContent = mode === "review" ? "正在进入训练审批…" : "正在进入正式填报…";
+    if (button) button.querySelector("b").textContent = mode === "review" ? "正在进入训练审批…" : mode === "demo" ? "正在准备快速演示…" : "正在进入正式填报…";
     localStorage.setItem("chengjian_workspace_mode", mode);
     try { await hydrate(mode); } catch (error) { toast(error.message, "error"); showModeGateway(); }
   }
   function showModeGateway() {
-    $("#app").innerHTML = `<main class="mode-gateway"><section class="mode-gateway-card"><div class="login-mark"><i class="mark"></i>澄见 ESG</div><span class="mode-eyebrow">WORKSPACE</span><h1>选择工作模式</h1><p class="mode-intro">审批与填报分开操作，界面更清楚，记录互不丢失。</p><div class="mode-options"><button type="button" class="mode-option featured" data-workspace-mode="review"><span class="mode-number">01</span><span><b>训练审批</b><small>逐项查看披露要求和快速填报内容，完成通过、拒绝或不适用审批。</small></span><em>进入审批</em></button><button type="button" class="mode-option" data-workspace-mode="filing"><span class="mode-number">02</span><span><b>正式填报</b><small>录入企业资料、数据表和披露正文，提交后进入人工审批。</small></span><em>进入填报</em></button></div><button type="button" class="mode-logout" id="modeLogout">退出登录</button></section></main>`;
+    $("#app").innerHTML = `<main class="mode-gateway"><section class="mode-gateway-card"><div class="login-mark"><i class="mark"></i>澄见 ESG</div><span class="mode-eyebrow">WORKSPACE</span><h1>选择工作模式</h1><p class="mode-intro">先用快速演示看完整流程，再进入正式填报或训练审批。</p><div class="mode-options"><button type="button" class="mode-option demo-option" data-workspace-mode="demo"><span class="mode-number">01</span><span><b>快速演示</b><small>上传一份示例企业资料，生成 6 个代表性披露项，约 3 分钟看完流程。</small></span><em>开始演示</em></button><button type="button" class="mode-option featured" data-workspace-mode="review"><span class="mode-number">02</span><span><b>训练审批</b><small>逐项查看披露要求和快速填报内容，完成通过、拒绝或不适用审批。</small></span><em>进入审批</em></button><button type="button" class="mode-option" data-workspace-mode="filing"><span class="mode-number">03</span><span><b>正式填报</b><small>录入企业资料、数据表和披露正文，提交后进入人工审批。</small></span><em>进入填报</em></button></div><button type="button" class="mode-logout" id="modeLogout">退出登录</button></section></main>`;
     document.querySelectorAll("[data-workspace-mode]").forEach(button => button.onclick = () => enterWorkspace(button.dataset.workspaceMode, button));
     $("#modeLogout").onclick = () => { localStorage.removeItem("chengjian_token"); state.token = ""; showLogin(); };
   }

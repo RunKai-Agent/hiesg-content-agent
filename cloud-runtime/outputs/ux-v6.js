@@ -1,6 +1,6 @@
 (() => {
   const $ = (selector, root = document) => (root || document).querySelector(selector);
-  const items = () => window.CHENGJIAN_ITEMS || [];
+  const items = () => typeof window.chengjianGetActiveItems === "function" ? window.chengjianGetActiveItems() : (window.CHENGJIAN_ITEMS || []);
   const escape = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[char]));
   const token = () => localStorage.getItem("chengjian_token") || "";
   const reportId = () => $("#reportSelect")?.value || "";
@@ -323,6 +323,12 @@
   }
   const scheduleTree = () => { clearTimeout(scheduleTree.timer); scheduleTree.timer = setTimeout(refreshTreeProgress, 180); };
   window.addEventListener("chengjian:ready", () => setTimeout(() => { enhance(); refreshTreeProgress(); }, 100));
+  window.addEventListener("chengjian:demo-upload", () => {
+    ensureFileAnalysisCard();
+    const card = $("#fileAnalysisCard"), input = $("#enterpriseFileInput");
+    if (card) card.open = true;
+    setTimeout(() => input?.click(), 80);
+  });
   document.addEventListener("change", event => { if (event.target.matches("#reportSelect, #drawerReportSelect")) setTimeout(() => { enhance(); refreshTreeProgress(); }, 240); });
   document.addEventListener("click", event => { if (event.target.closest(".tree-item")) setTimeout(revealActivePath, 60); if (event.target.closest("#saveButton, #completeButton, #send, [data-adopt], [data-reject]")) scheduleTree(); });
   const observer = new MutationObserver(() => { clearTimeout(observer.timer); observer.timer = setTimeout(enhance, 180); }); observer.observe(document.body, { childList: true, subtree: true });

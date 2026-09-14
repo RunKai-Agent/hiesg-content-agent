@@ -2,7 +2,11 @@
 
 ## 云端运行版本
 
-云端正在运行的完整网站服务已同步到 [`cloud-runtime/`](cloud-runtime/)。该目录对应云端运行版本 `cycle98-r63`，包含服务端、前端、审批工作台、报告生成、数据表、训练审阅、审计脚本和离线测试。生产环境的密钥、运行环境文件、数据库和 `node_modules` 不进入仓库，部署时由运行环境单独注入。
+云端正在运行的完整网站服务已同步到 [`cloud-runtime/`](cloud-runtime/)。该目录对应云端运行版本 `0.2.4-demo`，包含服务端、前端、快速演示、审批工作台、报告生成、数据表、训练审阅、审计脚本和离线测试。生产环境的密钥、运行环境文件、数据库和 `node_modules` 不进入仓库，部署时由运行环境单独注入。
+
+### 网站快速演示
+
+登录网站后选择“快速演示”，系统会建立独立的演示报告并只展示 6 个代表性披露项。按页面顶部的三步引导操作：下载演示资料、上传并确认企业主体、生成 6 项内容。内置资料位于 [`cloud-runtime/outputs/chengjian-esg-demo-company-profile.docx`](cloud-runtime/outputs/chengjian-esg-demo-company-profile.docx)，包含可供解析的企业边界、治理流程和年度数据。切换到“正式填报”后仍为完整 192 项，演示数据不会覆盖正式报告。
 
 本仓库根目录的内容 Agent 与 `cloud-runtime/` 是两个边界清晰的运行单元：根目录保留原有的浏览器自动化与内容计划工具；云端网站服务以后以 `cloud-runtime/` 为同步和发布基准。具体同步范围、版本记录、界面清单和部署注意事项见 [`CLOUD_SYNC.md`](CLOUD_SYNC.md)、[`UI_SYNC.md`](UI_SYNC.md) 与 [`CHANGELOG.md`](CHANGELOG.md)。
 

@@ -1,7 +1,7 @@
 (() => {
   const $ = (selector, root = document) => (root || document).querySelector(selector);
   const escape = value => String(value ?? "").replace(/[&<>\"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[char]));
-  const items = () => window.CHENGJIAN_ITEMS || [];
+  const items = () => typeof window.chengjianGetActiveItems === "function" ? window.chengjianGetActiveItems() : (window.CHENGJIAN_ITEMS || []);
   const reportId = () => $("#reportSelect")?.value || "";
   const currentItem = () => {
     const id = $(".tree-item.active")?.dataset.id;

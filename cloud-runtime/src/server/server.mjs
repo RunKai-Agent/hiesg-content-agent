@@ -11,6 +11,7 @@ import { initWSS } from "../ws/progress-ws.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..", "..");
+const QUALITY_TEST_HTML = path.join(ROOT, "outputs", "quality-tests", "20260914-shunfeng", "quality-analysis.html");
 
 const app = express();
 const server = http.createServer(app);
@@ -35,6 +36,9 @@ app.use(express.static(path.join(ROOT, "outputs"), {
     res.setHeader("Cache-Control", "no-store, max-age=0");
   },
 }));
+app.get("/quality-test", (_, res) => {
+  res.sendFile(QUALITY_TEST_HTML);
+});
 app.get("/healthz", (_, res) => {
   res.status(200).json({
     status: "ok",

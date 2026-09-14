@@ -653,7 +653,7 @@
           catch (assetError) { reminders.push(`${item.item}附属内容未完成：${assetError.message}`); }
           return { item, newReminders: reminders.slice(before) };
         }, row => {
-          if (row.status === "fulfilled") row.value.newReminders.forEach(reminder => { counts.reminders += 1; updateProgress(mask, selected.length, selected.length, "正在整理附属内容…", `提示：${reminder}`, /暂无可用数据表结构|失败|未完成|手动补充/u.test(reminder) ? "error" : "warning"); });
+          if (row.status === "fulfilled") row.value.newReminders.forEach(reminder => { counts.reminders += 1; const tone = /暂无可用数据表结构|失败|未完成|手动补充/u.test(reminder) ? "error" : "warning"; updateProgress(mask, selected.length, selected.length, "正在整理附属内容…", `提示：${reminder}`, tone, row.value.item); });
         }, 3);
       }
       updateProgress(mask, selected.length, selected.length, quickFillStopRequested ? "快速填写已停止" : "本次快速填写完成", `${quickFillStopRequested ? "已停止；" : ""}已填入 ${counts.written} 项 · 跳过 ${counts.skipped} 项 · 失败 ${counts.failed} 项 · 表格 ${counts.tables} 项 · 流程图 ${counts.assets} 项 · 提醒 ${counts.reminders} 条`);

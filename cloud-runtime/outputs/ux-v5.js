@@ -31,6 +31,9 @@
   let quickFillStopRequested = false;
   const GENERATION_BATCH_SIZE = 10;
   const GENERATION_CONCURRENCY = 6;
+  const QUICK_REVEAL_CHARS_PER_SECOND = 1000;
+  const QUICK_REVEAL_INTERVAL_MS = 20;
+  let quickRevealQueue = Promise.resolve();
 
   const deepCommands = [
     ["生成候选正文", "依据当前披露项已填写资料生成候选正文；缺少事实用【待补充：具体信息】标记，不要猜测。"],
@@ -361,12 +364,34 @@
     const editor = $("#editor"), content = String(text || "");
     if (!editor || !content) return;
     editor.value = "";
-    for (let index = 0; index < content.length; index += 12) {
-      const nextIndex = Math.min(index + 12, content.length);
+    const charsPerTick = Math.max(1, Math.round(QUICK_REVEAL_CHARS_PER_SECOND * QUICK_REVEAL_INTERVAL_MS / 1000));
+    for (let index = 0; index < content.length; index += charsPerTick) {
+      const nextIndex = Math.min(index + charsPerTick, content.length);
       editor.value = content.slice(0, nextIndex);
       const count = $("#wordCount"); if (count) count.textContent = `${nextIndex} 字`;
-      if (nextIndex < content.length) await new Promise(resolve => setTimeout(resolve, 5));
+      if (nextIndex < content.length) await new Promise(resolve => setTimeout(resolve, QUICK_REVEAL_INTERVAL_MS));
     }
+  }
+
+  function jumpToQuickItem(itemId) {
+    const item = items().find(row => String(row.id) === String(itemId));
+    if (!item) return;
+    if (typeof window.chengjianNavigateToItem === "function") {
+      Promise.resolve(window.chengjianNavigateToItem(item.id)).catch(error => toast(`打开披露项失败：${error.message}`, "error"));
+      return;
+    }
+    const button = [...document.querySelectorAll(".tree-item")].find(node => String(node.dataset.id) === String(item.id));
+    button?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  function queueQuickReveal(item, content) {
+    const task = quickRevealQueue.catch(() => {}).then(async () => {
+      if (typeof window.chengjianNavigateToItem === "function") await window.chengjianNavigateToItem(item.id);
+      else jumpToQuickItem(item.id);
+      await revealQuickContent(content);
+    });
+    quickRevealQueue = task.catch(() => {});
+    return task;
   }
 
   function continueQuickSelection(mask) {
@@ -397,7 +422,7 @@
 
   function normalizeQuickOptions(mask) {
     const options = $(".qf-options", mask); if (!options || options.querySelector(".qf-overwrite-row")) return;
-    const note = $(".assistant-quick-header p", mask); if (note) note.textContent = "每项单独调用轻量模型生成，完成后进入人工审批；已填写内容默认跳过。";
+    const note = $(".assistant-quick-header p", mask); if (note) note.textContent = "每项单独调用轻量模型生成，完成后进入人工审批；已有正文默认覆盖。";
     options.innerHTML = '<div class="qf-overwrite-row"><div class="qf-option-copy"><b>已填写内容</b><span>范围内已有正文时：</span></div><div class="qf-choice-row"><label><input type="radio" name="qf-overwrite" value="skip">跳过</label><label><input type="radio" name="qf-overwrite" value="overwrite" checked>覆盖</label></div></div><div class="qf-asset-copy"><b>附属生成</b><span>快速填写后同步准备内容：</span></div><div class="qf-asset-row"><label><input type="checkbox" id="qfTable" checked>表格</label><label><input type="checkbox" id="qfFlow">流程图</label></div>';
   }
 
@@ -407,10 +432,9 @@
   }
 
   function runQuickFillOneClick(mask) {
-    const all = $("input[name=qf-method][value=all]", mask), skip = $("input[name=qf-overwrite][value=skip]", mask);
+    const all = $("input[name=qf-method][value=all]", mask), overwrite = $("input[name=qf-overwrite][value=overwrite]", mask);
     if (all) all.checked = true;
-    if (skip) skip.checked = true;
-    const overwrite = $("input[name=qf-overwrite][value=overwrite]", mask); if (overwrite) overwrite.checked = false;
+    if (overwrite) overwrite.checked = true;
     $("#qfTable", mask) && ($("#qfTable", mask).checked = true);
     $("#qfFlow", mask) && ($("#qfFlow", mask).checked = false);
     all?.dispatchEvent(new Event("change", { bubbles: true }));
@@ -431,8 +455,8 @@
       `<div class="qf-methods"><label class="qf-method qf-method-all active"><input type="radio" name="qf-method" value="all" checked><span><b>整本未填写项</b><small>最省事，已填写正文自动跳过</small></span></label><label class="qf-method"><input type="radio" name="qf-method" value="page"><span><b>按页码范围</b><small>适合只处理一个章节</small></span></label><label class="qf-method"><input type="radio" name="qf-method" value="items"><span><b>按披露项选择</b><small>从目录树勾选指定项</small></span></label></div>`,
       `<div class="qf-panel hidden" id="qfPagePanel"><div class="qf-range"><label>从第 <input id="qfStart" type="number" min="1" value="${bounds.start}"> 页</label><span>至</span><label>第 <input id="qfEnd" type="number" min="1" value="${bounds.end}"> 页</label></div><p class="qf-hint">只处理当前章节范围内的披露项。</p></div>`,
       `<div class="qf-panel hidden" id="qfItemsPanel"><div class="qf-tree-toolbar"><input id="qfSearch" placeholder="搜索披露项或章节…"><button class="btn" type="button" data-qf-current>当前章节全选</button></div><div class="qf-tree">${tree}</div></div>`,
-      `<div class="qf-panel" id="qfAllPanel"><p class="qf-all-hint">将按当前顺序分成每组最多10项、每组6项并行调用轻量模型处理全部 <b>${totalItems}</b> 项；已填写正文默认跳过，单项失败不会阻塞其他项。</p></div>`,
-      `<div class="qf-options"><div class="qf-overwrite-row"><div class="qf-option-copy"><b>已有正文</b><span>默认跳过，避免覆盖你已确认的内容</span></div><div class="qf-choice-row"><label><input type="radio" name="qf-overwrite" value="skip" checked>跳过</label><label><input type="radio" name="qf-overwrite" value="overwrite">覆盖</label></div></div><div class="qf-asset-copy"><b>附属内容</b><span>表格默认开启，流程图按需开启</span></div><div class="qf-asset-row"><label><input type="checkbox" id="qfTable" checked>表格</label><label><input type="checkbox" id="qfFlow">流程图</label></div></div>`,
+      `<div class="qf-panel" id="qfAllPanel"><p class="qf-all-hint">将按当前顺序分成每组最多10项、每组6项并行调用轻量模型处理全部 <b>${totalItems}</b> 项；已有正文默认覆盖，单项失败不会阻塞其他项。</p></div>`,
+      `<div class="qf-options"><div class="qf-overwrite-row"><div class="qf-option-copy"><b>已有正文</b><span>默认覆盖；如需保留原文可手动选择跳过</span></div><div class="qf-choice-row"><label><input type="radio" name="qf-overwrite" value="skip">跳过</label><label><input type="radio" name="qf-overwrite" value="overwrite" checked>覆盖</label></div></div><div class="qf-asset-copy"><b>附属内容</b><span>表格默认开启，流程图按需开启</span></div><div class="qf-asset-row"><label><input type="checkbox" id="qfTable" checked>表格</label><label><input type="checkbox" id="qfFlow">流程图</label></div></div>`,
       `</div></details>`,
       `<div class="qf-progress hidden" id="qfProgress"><div class="qf-progress-head"><div class="qf-progress-label">准备开始…</div><button class="btn qf-stop" type="button" id="qfStopButton" disabled>停止</button></div><div class="qf-progress-track"><i></i></div><div class="qf-progress-log"></div></div>`,
       `<footer><button class="btn" type="button" data-qf-close>返回简介</button><button class="btn primary" type="button" id="qfStartButton">开始生成</button></footer>`,
@@ -450,9 +474,15 @@
     refreshMethod();
   }
 
-  function updateProgress(mask, done, total, label, log = "", tone = "") {
+  function updateProgress(mask, done, total, label, log = "", tone = "", item = null) {
     const progress = $("#qfProgress", mask); progress.classList.remove("hidden"); $(".qf-progress-label", progress).textContent = label; $(".qf-progress-track i", progress).style.width = `${Math.round(done / Math.max(total, 1) * 100)}%`;
-    if (log) { const entry = document.createElement("div"); if (tone) entry.className = `qf-log-${tone}`; entry.textContent = log; $(".qf-progress-log", progress)?.append(entry); }
+    if (log) {
+      const entry = document.createElement("div"); if (tone) entry.className = `qf-log-${tone}`;
+      if (tone === "error" && item?.id) {
+        const link = document.createElement("button"); link.type = "button"; link.className = "qf-log-link"; link.textContent = log; link.title = "点击查看对应披露项"; link.onclick = () => jumpToQuickItem(item.id); entry.append(link);
+      } else entry.textContent = log;
+      $(".qf-progress-log", progress)?.append(entry);
+    }
     const logBox = $(".qf-progress-log", progress); if (logBox) logBox.scrollTop = logBox.scrollHeight; if (!progress.dataset.jumped && /填充中|已处理|完成/u.test(label)) { progress.dataset.jumped = "1"; progress.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
   }
   function splitGenerationBatches(source, size = GENERATION_BATCH_SIZE) {
@@ -571,6 +601,8 @@
     const progress = $("#qfProgress", mask); if (progress) { progress.dataset.jumped = ""; $(".qf-progress-log", progress).innerHTML = ""; }
     const counts = { written: 0, skipped: 0, failed: 0, assets: 0, tables: 0, reminders: 0 };
     const reminders = [];
+    const quickRevealTasks = [];
+    quickRevealQueue = Promise.resolve();
     try {
       const filing = await request(`/api/filing/?reportId=${encodeURIComponent(report)}`), existing = new Map((filing.data || []).map(row => [String(row.item_id), row]));
       const todo = [], writtenItems = [];
@@ -600,14 +632,18 @@
           return { item, content: adopted.content || generatedText, needsReview };
         }, row => {
           if (row.status === "fulfilled") {
+            quickRevealTasks.push(queueQuickReveal(row.value.item, row.value.content).catch(error => {
+              updateProgress(mask, settledCount, selected.length, `已处理 ${settledCount} / ${selected.length}`, `已写入但无法自动打开：${error.message}`, "error", row.value.item);
+            }));
             counts.written += 1; writtenItems.push(row.value.item); settledCount += 1;
             if (row.value.needsReview) { counts.reminders += 1; reminders.push(`${row.value.item.item}正文已填入，请人工核实数据口径`); }
-            updateProgress(mask, settledCount, selected.length, `已处理 ${settledCount} / ${selected.length}`, `已填入：P${row.value.item.pageIndex} ${row.value.item.item}${row.value.needsReview ? "（需核实数据口径）" : ""}`, row.value.needsReview ? "warning" : "");
+            updateProgress(mask, settledCount, selected.length, `已处理 ${settledCount} / ${selected.length}`, `已填入并定位：P${row.value.item.pageIndex} ${row.value.item.item}${row.value.needsReview ? "（需核实数据口径）" : ""}`, row.value.needsReview ? "warning" : "");
           } else if (row.reason?.name !== "AbortError") {
             counts.failed += 1; settledCount += 1;
-            updateProgress(mask, settledCount, selected.length, `已处理 ${settledCount} / ${selected.length}`, `失败：${row.item.item} · ${row.reason?.message || "请求失败"}`, "error");
+            updateProgress(mask, settledCount, selected.length, `已处理 ${settledCount} / ${selected.length}`, `失败：${row.item.item} · ${row.reason?.message || "请求失败"}`, "error", row.item);
           }
         });
+        await Promise.all(quickRevealTasks.splice(0));
       }
       if (!quickFillStopRequested && writtenItems.length && ($("#qfFlow", mask)?.checked || $("#qfTable", mask)?.checked)) {
         updateProgress(mask, selected.length, selected.length, "正文已完成，正在整理附属内容…", `正文已写入 ${writtenItems.length} 项；表格和流程图在后台分组处理。`);

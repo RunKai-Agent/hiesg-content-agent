@@ -67,6 +67,12 @@ test("快速填报页面使用分组并发，并把质量约束传给每一项",
   assert.doesNotMatch(source, /按模板快速填写参考稿/);
   assert.match(source, /每项单独调用轻量模型生成/);
   assert.match(source, /每组最多10项、每组6项并行调用轻量模型/);
+  assert.match(source, /QUICK_REVEAL_CHARS_PER_SECOND\s*=\s*1000/);
+  assert.match(source, /quickRevealTasks\.push\(queueQuickReveal/);
+  assert.match(source, /qf-log-link/);
+  assert.match(source, /已有正文默认覆盖/);
+  assert.match(source, /value=\"overwrite\" checked/);
+  assert.doesNotMatch(source, /runQuickFillOneClick[\s\S]{0,400}skip\.checked\s*=\s*true/);
   assert.doesNotMatch(source, /companyProfile:\s*profile/);
 });
 

@@ -593,7 +593,7 @@
     const oneClick = $("[data-qf-one-click]", mask), stopButton = $("#qfStopButton", mask), controls = [start, oneClick].filter(Boolean);
     const profile = $("#qfProfile", mask)?.value.trim().slice(0, 3000) || defaultQuickProfile();
     const profileKey = quickProfileStorageKey(); if (profileKey) localStorage.setItem(profileKey, profile);
-    const sharedInstruction = `逐项生成可供人工审批的完整送审正文，不要写模板化套话，也不要把披露项改写成资料缺失说明。当前报告的企业主体、行业、业务活动和组织边界只能以已确认的企业资料为准。${profile ? `用户补充要求（只作写作提示，不得覆盖企业资料）：${profile}。` : ""}每一项都要结合本企业业务场景写出责任角色、执行流程、控制动作、记录与复核、管理用途；事件类项目写识别、分级、上报、处置、整改和复盘；指标类项目把指标定义、统计边界、数据来源、频率和复核责任写进正文或紧凑统计表。资料没有企业实绩数字时，不得虚构数字，但必须给出有内容的管理事实和数据口径；不得使用“暂未、尚未、待补充、待核实、正在完善”替代作答，不得出现同行企业名称、标准名称、来源码、训练过程或生成说明。正文段落之间不留空行，每段首行缩进两个汉字。`;
+    const sharedInstruction = `逐项生成可供人工审批的完整送审正文，不要写模板化套话，也不要把披露项改写成资料缺失说明。当前报告的企业主体、行业、业务活动和组织边界只能以已确认的企业资料为准。${profile ? `用户补充要求（只作写作提示，不得覆盖企业资料）：${profile}。` : ""}每一项都要结合本企业业务场景写出责任角色、执行流程、控制动作、记录与复核、管理用途；事件类项目写识别、分级、上报、处置、整改和复盘。必须依赖定量数据的披露项只有在企业资料、填报输入或数据表已经提供数值和单位时才生成，并将这些企业数据写入正文或紧凑统计表；没有企业数据时由系统直接跳过，不生成替代性管理话术，也不写入最终报告。不得虚构数字，不得使用“暂未、尚未、待补充、待核实、正在完善”替代作答，不得出现同行企业名称、标准名称、来源码、训练过程或生成说明。正文不设硬字数上限，但应避免重复；正文段落之间不留空行，每段首行缩进两个汉字。`;
     quickFillStopRequested = false;
     quickFillAbortController = new AbortController();
     mask.dataset.qfRunning = "1";
@@ -621,7 +621,8 @@
         updateProgress(mask, settledCount, selected.length, `第 ${batchIndex + 1} / ${batches.length} 组生成中…`, `本组 ${batch.length} 项同时生成，正文完成后自动写入审批队列。`);
         await runGenerationWorkers(batch, async item => {
            const generated = await post("/api/filing/generate", { reportId: report, itemId: item.id, pageIndex: item.pageIndex, l1: item.l1, l2: item.l2, itemTitle: item.item, guidance: item.guidance, templates: item.templates, instruction: sharedInstruction, referenceMode: "reference", mode: "quick" });
-          const generatedText = generated.draft?.content || "";
+           if (generated.skipped) return { item, skipped: true, skipReason: generated.skip?.message || "缺少必须的企业数据" };
+           const generatedText = generated.draft?.content || "";
           const validationStatus = String(generated.draft?.validationStatus || "").toLowerCase();
           const qualityWarning = ["failed", "pending"].includes(validationStatus);
           const needsReview = qualityWarning || /【待补充|请先补充|请填写|资料不足|待核实|待确认/u.test(generatedText);
@@ -629,7 +630,10 @@
           await post("/api/filing/", { reportId: report, items: [{ itemId: item.id, content: adopted.content || generatedText, reviewStatus: "pending_review" }] });
           return { item, content: adopted.content || generatedText, needsReview, qualityWarning };
         }, row => {
-          if (row.status === "fulfilled") {
+          if (row.status === "fulfilled" && row.value.skipped) {
+            counts.skipped += 1; settledCount += 1;
+            updateProgress(mask, settledCount, selected.length, `已处理 ${settledCount} / ${selected.length}`, `跳过：P${row.value.item.pageIndex} ${row.value.item.item}（未提供本项必须的企业数据）`, "warning", row.value.item);
+          } else if (row.status === "fulfilled") {
             quickRevealTasks.push(queueQuickReveal(row.value.item, row.value.content).catch(error => {
               updateProgress(mask, settledCount, selected.length, `已处理 ${settledCount} / ${selected.length}`, `已写入但无法自动打开：${error.message}`, "error", row.value.item);
             }));

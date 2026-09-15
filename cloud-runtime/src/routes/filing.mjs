@@ -19,7 +19,7 @@ import { buildCitationBundle } from "../service/citation-normalizer.mjs";
 import { buildStructuredCitationBundle } from "../service/structured-citation-bundle.mjs";
 import { cleanReaderDraftContent } from "../service/reader-draft-cleaner.mjs";
 import { splitGeneratedDraftStructure } from "../service/generated-draft-structure.mjs";
-import { FAST_GENERATION_POLICY_VERSION, assessGeneratedDraft, buildFastGenerationPlan, buildRepairInstruction, compactGenerationContext, formatReviewDraft, sanitizeIndustryReferenceContext } from "../service/fast-generation-policy.mjs";
+import { FAST_GENERATION_POLICY_VERSION, assessEnterpriseDataAvailability, assessGeneratedDraft, buildFastGenerationPlan, buildRepairInstruction, compactGenerationContext, formatReviewDraft, remainingRepairTokenBudget, sanitizeIndustryReferenceContext } from "../service/fast-generation-policy.mjs";
 import { formatStandardReferences, selectStandardReferences } from "../service/standard-reference-policy.mjs";
 import { parseMetricCsv, validateMetricImportRows } from "../service/metric-importer.mjs";
 import { detectFactConflicts, factIdentity } from "../service/fact-conflict.mjs";
@@ -4535,7 +4535,6 @@ router.post("/generate", async (req, res) => {
     );
     const baseFilingRevision = Number(filingRevisionResult.rows[0]?.revision || 1);
     const userInstruction = `${cleanText(instruction, 3000) || "请根据当前已填写资料生成候选正文。"}\n${variantInstruction}`;
-    await POOL.query("INSERT INTO chat_messages (report_id, item_id, user_id, role, content) VALUES ($1,$2,$3,'user',$4)", [report.id, item.itemId, req.userId, userInstruction]);
     const inputs = storedInputs.rows.map(row => ({ label: row.question_label, answer: row.answer }));
     const tableRows = cleanTable(storedTable.rows[0]?.table_data || []);
     const questionText = cleanInputs(questions).map(row => `- ${row.label}`).join("\n");
@@ -4652,6 +4651,30 @@ router.post("/generate", async (req, res) => {
       history,
       existingContent,
     };
+    const enterpriseDataAvailability = assessEnterpriseDataAvailability({
+      itemTitle: item.itemTitle,
+      guidance: item.guidance,
+      inputs,
+      tableRows,
+      facts: promptContext.facts,
+      evidence: promptContext.evidence,
+      reportSources: promptContext.reportSources,
+    });
+    if (fastPipelineEnabled && fastPlan.requiresEnterpriseData && !enterpriseDataAvailability.available) {
+      return res.json({
+        ok: true,
+        skipped: true,
+        draft: null,
+        skip: {
+          code: "enterprise_data_required",
+          itemId: item.itemId,
+          message: "本披露项必须使用企业提供的定量数据；当前企业资料、填报输入和数据表均未检索到带单位的数值，已跳过且不会写入报告。",
+        },
+        usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+        timing: { generationDurationMs: 0, unifiedTextModel: process.env.UNIFIED_TEXT_MODEL_GENERATION !== "0", fastPipelineEnabled, itemType: fastPlan.type, outputTokenBudget: fastPlan.outputTokenBudget },
+      });
+    }
+    await POOL.query("INSERT INTO chat_messages (report_id, item_id, user_id, role, content) VALUES ($1,$2,$3,'user',$4)", [report.id, item.itemId, req.userId, userInstruction]);
     // Keep the default-off dependency snapshot shape unchanged. When enabled,
     // only the sanitized retrieval context is hashed; sample body is never
     // included in the generation request or audit payload.
@@ -4762,7 +4785,7 @@ router.post("/generate", async (req, res) => {
       ? "当前企业画像显示其包含专业服务或咨询类活动，应优先从办公运营、员工活动、商务差旅、信息设备、采购与供应商、客户沟通、资料处理和项目交付判断本项落点；不得照搬生产车间、工艺流程、排污许可或工业污染治理。"
       : "当前企业不按专业服务企业预设处理，应严格根据已确认的行业、主要业务活动和组织边界判断本项落点；不得把其他行业的生产、工程、金融或专业服务场景套入正文。";
     const fastSystemInstruction = fastPipelineEnabled
-      ? `${generationMode === "deep" ? "当前采用深度思考候选生成策略" : "当前采用快速审批候选生成策略"}（${FAST_GENERATION_POLICY_VERSION}，${fastPlan.label}）。逐条分析本披露项后直接成稿，目标篇幅为${fastPlan.targetLength}；深度模式用于提高分析质量，不增加可见正文长度。正文必须完整、具体并与企业业务相匹配，只保留最能回答本项要求的事实、数据、动作和结果；不要以企业简介、业务介绍或“公司作为……”式概述开头。正文不得使用“在……方面”作为分段起手式；即使披露项标题含有该词，也不得机械复述标题，更不得按“治理方面、制度方面、执行方面、成效方面”排列成固定四段。优先以责任主体、业务动作、流程节点或指标结果开句。企业画像只用于判断业务边界，不得逐字复述，也不得把同一段公司介绍复制到不同披露项。不要暴露标准、同行、案例、模型、训练、来源码或待核实字样。${businessScenarioInstruction}组织机构和责任机构名称必须来自企业资料；资料没有明确名称时，使用经营管理负责人、项目负责人或相关职能人员等真实角色，不得擅自设立董事会专门委员会。资料缺少数值或结果时，不能用‘暂未、尚未、待补充、待核实、正在完善’结束作答，仍要写清与本项有关的业务场景、责任主体、执行流程、控制动作、记录复核和结果用途。事件类项目不得凭空宣称零事件，应重点披露识别、分级、上报、处置、整改和复盘机制；指标类项目不得编造数值，应披露统计对象、指标定义、数据来源、归集频率、复核责任和管理用途。${fastPlan.requiresData ? "只保留一张紧凑的 Markdown 统计表；有企业数值时给出数值、单位、期间和口径，没有企业数值时表格改为展示指标定义、统计边界、数据来源、归集频率和责任部门，不得用行业数冒充企业数；统计表不计入300—600字正文。" : "优先采用资料中已有的数量、比例、频次、金额、覆盖率或时间数据；没有可靠数值时使用有信息量的管理和业务事实。"}输出只包含送审正文；正文段落之间不留空行，每段首行缩进两个汉字。`
+      ? `${generationMode === "deep" ? "当前采用深度思考候选生成策略" : "当前采用快速审批候选生成策略"}（${FAST_GENERATION_POLICY_VERSION}，${fastPlan.label}）。逐条分析本披露项后直接成稿，${fastPlan.targetLength}；深度模式只用于提高分析质量。正文必须完整、具体并与企业业务相匹配，只保留最能回答本项要求的事实、数据、动作和结果；避免重复企业简介或机械复述披露项标题。企业画像只用于判断业务边界，不得逐字复述，也不得把同一段公司介绍复制到不同披露项。不要暴露标准、同行、案例、模型、训练、来源码或待核实字样。${businessScenarioInstruction}组织机构和责任机构名称必须来自企业资料；资料没有明确名称时，使用经营管理负责人、项目负责人或相关职能人员等真实角色，不得擅自设立董事会专门委员会。非定量披露项缺少数值或结果时，仍要写清与本项有关的业务场景、责任主体、执行流程、控制动作、记录复核和结果用途。事件类项目不得凭空宣称零事件，应重点披露识别、分级、上报、处置、整改和复盘机制。${fastPlan.requiresEnterpriseData ? "本项已经通过生成前数据门：必须把当前企业资料中的数值、单位、期间和口径写入正文或一张紧凑的 Markdown 统计表，不得以管理流程代替企业数据，也不得使用行业数。" : "优先采用资料中已有的数量、比例、频次、金额、覆盖率或时间数据；没有可靠数值时使用有信息量的管理和业务事实。"}输出只包含送审正文；正文段落之间不留空行，每段首行缩进两个汉字。`
       : "";
     if (generationMode === "quick" && !unifiedTextModel) {
       const archivedContent = await getQuickTemplateContent(item.itemTitle);
@@ -4875,13 +4898,14 @@ router.post("/generate", async (req, res) => {
     if (fastPipelineEnabled && unifiedTextModel && !structuredOutput && process.env.DEMO_MOCK_AI !== "1") {
       initialFastQuality = assessGeneratedDraft(result.text, fastPlan);
       finalFastQuality = initialFastQuality;
-      if (!fastFallbackApplied && initialFastQuality.shouldRepair && process.env.ESG_AUTO_REPAIR_ON_QUALITY_FAIL !== "0") {
+      const repairTokenBudget = remainingRepairTokenBudget(fastPlan, result.usage);
+      if (!fastFallbackApplied && initialFastQuality.shouldRepair && repairTokenBudget >= 320 && process.env.ESG_AUTO_REPAIR_ON_QUALITY_FAIL !== "0") {
         const repairStartedAt = Date.now();
         try {
           const repaired = await generate("rewrite", [
             { role: "system", content: "你是ESG披露正文质检修订助手。只修正已指出的问题，保留原文中与披露项相关的事实、数据和专业细节。缺少结果数据时仍需写出完整的业务与管理事实链，不得用保守缺省句代替回答。只输出正文，不输出解释、来源或审批提示。" },
-            { role: "user", content: buildRepairInstruction({ content: result.text, assessment: initialFastQuality, plan: fastPlan, companyName: report.company_name, itemTitle: item.itemTitle, facts, table: tableContextText }) },
-          ], { maxTokens: fastPlan.maxTokens, temperature: 0.25, reasoningEffort: "low", timeoutMs: generationMode === "deep" ? deepTimeoutMs : Math.max(20000, fastPlan.timeoutMs), maxAttempts: 1 });
+            { role: "user", content: buildRepairInstruction({ content: result.text, assessment: initialFastQuality, plan: fastPlan, companyName: report.company_name, itemTitle: item.itemTitle, facts: `${facts}\n${promptContext.facts}\n${promptContext.evidence}\n${promptContext.reportSources}`, table: tableContextText }) },
+          ], { maxTokens: Math.min(fastPlan.maxTokens, repairTokenBudget), temperature: 0.25, reasoningEffort: "low", timeoutMs: generationMode === "deep" ? deepTimeoutMs : Math.max(20000, fastPlan.timeoutMs), maxAttempts: 1 });
           await recordUsageSafely(req.userId, "rewrite", repaired.usage);
           const repairedQuality = assessGeneratedDraft(repaired.text, fastPlan);
           if (repairedQuality.score > initialFastQuality.score && String(repaired.text || "").trim()) {
@@ -4903,6 +4927,14 @@ router.post("/generate", async (req, res) => {
         }
       }
     }
+    if (fastPipelineEnabled && fastPlan.requiresEnterpriseData && finalFastQuality?.issues?.some(issue => issue.code === "quantitative_content_missing")) {
+      return res.status(422).json({
+        ok: false,
+        code: "GENERATION_REQUIRED_DATA_NOT_RENDERED",
+        error: "企业已经提供本项定量数据，但模型未能把带单位的数值写入正文或统计表；本次结果未写入报告，请重新生成。",
+        data: { itemId: item.itemId, outputTokenBudget: fastPlan.outputTokenBudget },
+      });
+    }
     const generationDurationMs = Date.now() - generationStartedAt;
     const rawModelOutputText = String(result.text || "").trim();
     const modelOutputText = fastPipelineEnabled && !structuredOutput ? formatReviewDraft(rawModelOutputText) : rawModelOutputText;
@@ -4915,7 +4947,7 @@ router.post("/generate", async (req, res) => {
     } catch { outputJson = { format: "plain_text", migration_note: "当前版本仍兼容纯正文输出，后续改为结构化 JSON 后会自动记录完整字段。" }; }
     if (fastPipelineEnabled) outputJson = {
       ...outputJson,
-      fast_generation: {
+        fast_generation: {
         policy_version: FAST_GENERATION_POLICY_VERSION,
         item_type: fastPlan.type,
         initial_quality: initialFastQuality,
@@ -4925,6 +4957,7 @@ router.post("/generate", async (req, res) => {
         repair_error: repairError || null,
         fallback_applied: fastFallbackApplied,
         primary_error: fastPrimaryError || null,
+        output_token_budget: fastPlan.outputTokenBudget,
       },
     };
     if (quickCitationBundle) outputJson = { ...outputJson, citation_bundle: quickCitationBundle };
@@ -5072,6 +5105,7 @@ router.post("/generate", async (req, res) => {
       fast_generation_pipeline: fastPipelineEnabled,
       fast_generation_policy_version: fastPipelineEnabled ? FAST_GENERATION_POLICY_VERSION : null,
       fast_generation_item_type: fastPipelineEnabled ? fastPlan.type : null,
+      fast_generation_output_token_budget: fastPipelineEnabled ? fastPlan.outputTokenBudget : null,
       initial_fast_quality: initialFastQuality,
       final_fast_quality: finalFastQuality,
       auto_repair_applied: repairApplied,
@@ -5140,7 +5174,7 @@ router.post("/generate", async (req, res) => {
       await client.query("ROLLBACK").catch(() => {});
       throw error;
     } finally { client.release(); }
-    res.json({ ok: true, draft: { id, reportId: report.id, itemId: item.itemId, content: generatedContent, tableData: generatedStructure.tableData, tableCount: generatedStructure.tableCount, citationBundle, status: "pending_review", validationStatus: validation.status, mode: generationMode, generationRunId, ...meta }, usage: result.usage, timing: { generationDurationMs, unifiedTextModel, fastPipelineEnabled, itemType: fastPipelineEnabled ? fastPlan.type : null, repairApplied, repairDurationMs, fallbackApplied: fastFallbackApplied } });
+    res.json({ ok: true, draft: { id, reportId: report.id, itemId: item.itemId, content: generatedContent, tableData: generatedStructure.tableData, tableCount: generatedStructure.tableCount, citationBundle, status: "pending_review", validationStatus: validation.status, mode: generationMode, generationRunId, ...meta }, usage: result.usage, timing: { generationDurationMs, unifiedTextModel, fastPipelineEnabled, itemType: fastPipelineEnabled ? fastPlan.type : null, outputTokenBudget: fastPipelineEnabled ? fastPlan.outputTokenBudget : null, repairApplied, repairDurationMs, fallbackApplied: fastFallbackApplied } });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 

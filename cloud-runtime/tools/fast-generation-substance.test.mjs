@@ -1,32 +1,36 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import {
+  assessEnterpriseDataAvailability,
   assessGeneratedDraft,
   buildFastGenerationPlan,
   buildRepairInstruction,
   countProseCharacters,
+  remainingRepairTokenBudget,
   sanitizeIndustryReferenceContext,
 } from "../src/service/fast-generation-policy.mjs";
 
-test("三类披露项统一把正文控制在300至600字", () => {
+test("三类披露项不设正文硬字数上限但保留输出令牌预算墙", () => {
   const factual = buildFastGenerationPlan({ itemTitle: "公司治理架构", guidance: "披露治理职责。" });
   const table = buildFastGenerationPlan({ itemTitle: "能源消耗数据表", guidance: "披露总量、强度和单位。", tableRows: [{ metric: "用电量" }] });
   const complex = buildFastGenerationPlan({ itemTitle: "气候情景分析", guidance: "披露风险、机遇和韧性。" });
 
   for (const plan of [factual, table, complex]) {
-    assert.match(plan.targetLength, /300—600字/);
-    assert.equal(plan.maximumLength, 650);
+    assert.match(plan.targetLength, /不设正文硬字数上限/);
+    assert.equal(plan.maximumLength, null);
+    assert.ok(plan.outputTokenBudget >= plan.maxTokens);
+    assert.ok(plan.outputTokenBudget <= 2400);
   }
 });
 
-test("正文超过650字会进入自动压缩修订", () => {
+test("正文超过原有650字目标不再被判为错误", () => {
   const plan = buildFastGenerationPlan({ itemTitle: "公司治理架构", guidance: "披露治理职责。" });
   const quality = assessGeneratedDraft("经营管理负责人根据项目台账审阅执行记录并跟踪整改闭环。".repeat(35), plan);
 
   assert.ok(quality.proseLength > 650);
-  assert.ok(quality.issues.some(issue => issue.code === "content_too_long"));
-  assert.equal(quality.shouldRepair, true);
+  assert.ok(!quality.issues.some(issue => issue.code === "content_too_long"));
 });
 
 test("统计表行不计入300至600字正文篇幅", () => {
@@ -36,7 +40,7 @@ test("统计表行不计入300至600字正文篇幅", () => {
   assert.equal(countProseCharacters(`${prose}\n${table}`), countProseCharacters(prose));
 });
 
-test("修订指令明确要求正文300至600字", () => {
+test("修订指令不设字符上限并说明输出令牌预算墙", () => {
   const plan = buildFastGenerationPlan({ itemTitle: "公司治理架构", guidance: "披露治理职责。" });
   const instruction = buildRepairInstruction({
     content: "经营管理负责人复核项目记录。".repeat(60),
@@ -46,8 +50,44 @@ test("修订指令明确要求正文300至600字", () => {
     itemTitle: "公司治理架构",
   });
 
-  assert.match(instruction, /300—600字/);
-  assert.match(instruction, /统计表不计入正文篇幅/);
+  assert.match(instruction, /不设置字符数上限/);
+  assert.match(instruction, /输出令牌预算墙/);
+});
+
+test("生成与修订共享单项输出令牌预算墙", () => {
+  const plan = buildFastGenerationPlan({ itemTitle: "公司治理架构", outputTokenBudget: 1000 });
+  assert.equal(plan.outputTokenBudget, 1000);
+  assert.equal(remainingRepairTokenBudget(plan, { outputTokens: 720 }), 280);
+  assert.equal(remainingRepairTokenBudget(plan, {}), 220);
+});
+
+test("必须依赖数据的披露项只接受企业输入中的数值和单位", () => {
+  const plan = buildFastGenerationPlan({ itemTitle: "能源利用数据表", tableRows: [{ metric: "综合能源消耗量", unit: "吨标煤" }] });
+  assert.equal(plan.requiresEnterpriseData, true);
+  assert.equal(assessEnterpriseDataAvailability({ tableRows: [{ metric: "综合能源消耗量", value: "", unit: "吨标煤" }] }).available, false);
+  assert.equal(assessEnterpriseDataAvailability({ tableRows: [{ metric: "综合能源消耗量", value: "128.6", unit: "吨标煤" }] }).available, true);
+  assert.equal(assessEnterpriseDataAvailability({ itemTitle: "能源利用数据表", reportSources: "2025年度综合能源消耗量为128.6吨标煤。" }).available, true);
+  assert.equal(assessEnterpriseDataAvailability({ itemTitle: "能源利用数据表", reportSources: "2025年度员工总数为1286人。" }).available, false);
+  assert.equal(assessEnterpriseDataAvailability({ reportSources: "行业案例建议披露综合能源消耗量。" }).available, false);
+});
+
+test("只有空表结构时仍判定缺少企业数据", () => {
+  const plan = buildFastGenerationPlan({ itemTitle: "能源利用数据表", tableRows: [{ metric: "综合能源消耗量", unit: "吨标煤" }] });
+  const quality = assessGeneratedDraft("公司按月归集能源记录并形成统计表。\n| 指标 | 数值 | 单位 |\n|---|---:|---|\n| 综合能源消耗量 | | 吨标煤 |".repeat(5), plan);
+  assert.ok(quality.issues.some(issue => issue.code === "quantitative_content_missing"));
+});
+
+test("单项和批量入口都能识别缺数据跳过结果", async () => {
+  const [route, app, quickFill] = await Promise.all([
+    readFile(new URL("../src/routes/filing.mjs", import.meta.url), "utf8"),
+    readFile(new URL("../outputs/app.js", import.meta.url), "utf8"),
+    readFile(new URL("../outputs/ux-v5.js", import.meta.url), "utf8"),
+  ]);
+  assert.match(route, /code:\s*"enterprise_data_required"/u);
+  assert.match(route, /GENERATION_REQUIRED_DATA_NOT_RENDERED/u);
+  assert.match(app, /result\.skipped/u);
+  assert.match(quickFill, /generated\.skipped/u);
+  assert.match(quickFill, /counts\.skipped \+= 1/u);
 });
 
 test("送审正文把保守缺省句式判为需要重写", () => {
@@ -194,14 +234,14 @@ test("不同行业经验不是同行案例泄露", () => {
   assert.ok(!quality.issues.some(issue => issue.code === "internal_reference_visible"));
 });
 
-test("重复使用在某方面句式会自动进入修订", () => {
+test("普通用词表达不再作为质量错误或自动修订依据", () => {
   const plan = buildFastGenerationPlan({ itemTitle: "能源利用管理流程", guidance: "披露能源识别、控制与复核流程。" });
   const draft = "能源主管按月汇总电力和燃料记录，复核人员核对计量口径与异常波动。".repeat(8)
     + "在能源采购方面，公司核对采购凭证；在能源使用方面，公司跟踪设备运行记录。";
   const quality = assessGeneratedDraft(draft, plan);
 
-  assert.ok(quality.issues.some(issue => issue.code === "repeated_aspect_phrase"));
-  assert.equal(quality.shouldRepair, true);
+  assert.ok(!quality.issues.some(issue => issue.code === "repeated_aspect_phrase"));
+  assert.equal(quality.shouldRepair, false);
 });
 
 test("专业服务企业的外部参考资料过滤制造业场景但保留服务业事实", () => {

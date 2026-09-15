@@ -3,8 +3,8 @@
 ## 当前同步基准
 
 - 同步日期：2026-09-15
-- GitHub 代码发布提交：`9276064`（本次后台预算控制变更；本说明随后同步）
-- 云端发布目录：`token-wall-server-side-20260915-9276064`
+- GitHub 代码发布提交：`cecf2c9`（标准条款级检索；本说明随后同步）
+- 云端发布目录：`standard-clause-retrieval-20260915-cecf2c9`
 - 云端运行单元：`hiesg-fast-v3`（公网 80 端口实际代理到该实例）
 - GitHub 同步目录：`cloud-runtime/`
 - 同步方式：从云端正在运行的当前目录制作源码快照后提交到 GitHub
@@ -64,7 +64,7 @@ npm run test:offline
 
 ## 当前线上状态
 
-公网当前运行 `a18fbfe` 的代码内容；GitHub `main` 包含相同运行代码及本同步说明。生产密钥、数据库内容、企业上传资料和审批记录仍由云端独立保管，不进入 GitHub。
+公网当前运行 `cecf2c9` 的代码内容；GitHub `main` 包含相同运行代码及本同步说明。生产密钥、数据库内容、企业上传资料和审批记录仍由云端独立保管，不进入 GitHub。
 
 ## 2026-09-14 标准审查留档上线
 
@@ -78,4 +78,13 @@ npm run test:offline
 - 网站页面、生成接口、候选稿审计记录和模型修订提示词均不再携带预算字段；服务端日志使用 `GENERATION_TOKEN_WALL` 记录实际控制值。
 - 缺少必需企业数据而跳过的定量披露项使用 `GENERATION_SKIP` 记录原因和对应单项预算，不产生报告正文。
 - 本次发布对应代码提交 `9276064`，部署后应检查 `/healthz`、首页资源和单项生成接口返回中不出现预算字段。
+
+## 2026-09-15 标准条款级检索上线
+
+- GitHub `main` 的 `8171436` 新增 378 条标准条款/框架摘要、来源授权清单、可复现构建工具和幂等导库工具；`cecf2c9` 将生成路由改为逐项选择 2—4 个标准并检索最多 4 条正文条款。
+- 云端数据库已写入 6 个官方权威来源、6 条 `authoritative_current / retrieval_only` 治理记录和 378 条现行条款记录；导入只执行 upsert，没有删除原数据。
+- 数据库变更前备份位于 `/opt/hiesg-fast-v3/backups/standard-clause-tables-before-20260915-cecf2c9.dump`；旧运行版本仍保留在原发布目录，可通过恢复 `current` 软链接回滚服务。
+- 新发布目录为 `/opt/hiesg-fast-v3/releases/standard-clause-retrieval-20260915-cecf2c9`，运行环境版本标识为 `0.2.7-cecf2c9`。
+- 本地与云端完整运行快照均通过 71/71 项离线回归；公网 `/healthz` 返回 200，首页返回 200。
+- 生成服务日志新增 `STANDARD_RETRIEVAL`：每次实际生成会记录所选标准、命中条款数量和条款键；`generation_runs.input_context` 同步保存 `selected_standard_ids`、`retrieved_clause_ids` 和 `retrieved_clause_keys`，可区分“只选中标准名称”和“确实读取条款正文”。
 

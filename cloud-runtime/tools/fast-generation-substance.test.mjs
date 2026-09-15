@@ -12,7 +12,7 @@ import {
   sanitizeIndustryReferenceContext,
 } from "../src/service/fast-generation-policy.mjs";
 
-test("三类披露项不设正文硬字数上限但保留输出令牌预算墙", () => {
+test("三类披露项不设正文硬字数上限但保留后台单项预算控制", () => {
   const factual = buildFastGenerationPlan({ itemTitle: "公司治理架构", guidance: "披露治理职责。" });
   const table = buildFastGenerationPlan({ itemTitle: "能源消耗数据表", guidance: "披露总量、强度和单位。", tableRows: [{ metric: "用电量" }] });
   const complex = buildFastGenerationPlan({ itemTitle: "气候情景分析", guidance: "披露风险、机遇和韧性。" });
@@ -40,7 +40,7 @@ test("统计表行不计入300至600字正文篇幅", () => {
   assert.equal(countProseCharacters(`${prose}\n${table}`), countProseCharacters(prose));
 });
 
-test("修订指令不设字符上限并说明输出令牌预算墙", () => {
+test("修订指令不设字符上限且不向模型展示预算控制", () => {
   const plan = buildFastGenerationPlan({ itemTitle: "公司治理架构", guidance: "披露治理职责。" });
   const instruction = buildRepairInstruction({
     content: "经营管理负责人复核项目记录。".repeat(60),
@@ -51,10 +51,10 @@ test("修订指令不设字符上限并说明输出令牌预算墙", () => {
   });
 
   assert.match(instruction, /不设置字符数上限/);
-  assert.match(instruction, /输出令牌预算墙/);
+  assert.doesNotMatch(instruction, /令牌预算|token budget/iu);
 });
 
-test("生成与修订共享单项输出令牌预算墙", () => {
+test("生成与修订共享后台单项预算控制", () => {
   const plan = buildFastGenerationPlan({ itemTitle: "公司治理架构", outputTokenBudget: 1000 });
   assert.equal(plan.outputTokenBudget, 1000);
   assert.equal(remainingRepairTokenBudget(plan, { outputTokens: 720 }), 280);
@@ -85,9 +85,13 @@ test("单项和批量入口都能识别缺数据跳过结果", async () => {
   ]);
   assert.match(route, /code:\s*"enterprise_data_required"/u);
   assert.match(route, /GENERATION_REQUIRED_DATA_NOT_RENDERED/u);
+  assert.match(route, /\[GENERATION_TOKEN_WALL\]/u);
+  assert.match(route, /single_item_output_token_wall/u);
   assert.match(app, /result\.skipped/u);
+  assert.doesNotMatch(app, /令牌预算|outputTokenBudget/iu);
   assert.match(quickFill, /generated\.skipped/u);
   assert.match(quickFill, /counts\.skipped \+= 1/u);
+  assert.doesNotMatch(quickFill, /令牌预算|outputTokenBudget/iu);
 });
 
 test("送审正文把保守缺省句式判为需要重写", () => {

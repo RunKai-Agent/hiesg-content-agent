@@ -4661,6 +4661,7 @@ router.post("/generate", async (req, res) => {
       reportSources: promptContext.reportSources,
     });
     if (fastPipelineEnabled && fastPlan.requiresEnterpriseData && !enterpriseDataAvailability.available) {
+      console.info(`[GENERATION_SKIP] report=${report.id} item=${item.itemId} reason=enterprise_data_required single_item_output_token_wall=${fastPlan.outputTokenBudget}`);
       return res.json({
         ok: true,
         skipped: true,
@@ -4671,8 +4672,11 @@ router.post("/generate", async (req, res) => {
           message: "本披露项必须使用企业提供的定量数据；当前企业资料、填报输入和数据表均未检索到带单位的数值，已跳过且不会写入报告。",
         },
         usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
-        timing: { generationDurationMs: 0, unifiedTextModel: process.env.UNIFIED_TEXT_MODEL_GENERATION !== "0", fastPipelineEnabled, itemType: fastPlan.type, outputTokenBudget: fastPlan.outputTokenBudget },
+        timing: { generationDurationMs: 0, unifiedTextModel: process.env.UNIFIED_TEXT_MODEL_GENERATION !== "0", fastPipelineEnabled, itemType: fastPlan.type },
       });
+    }
+    if (fastPipelineEnabled) {
+      console.info(`[GENERATION_TOKEN_WALL] report=${report.id} item=${item.itemId} type=${fastPlan.type} primary_max_tokens=${fastPlan.maxTokens} single_item_output_token_wall=${fastPlan.outputTokenBudget}`);
     }
     await POOL.query("INSERT INTO chat_messages (report_id, item_id, user_id, role, content) VALUES ($1,$2,$3,'user',$4)", [report.id, item.itemId, req.userId, userInstruction]);
     // Keep the default-off dependency snapshot shape unchanged. When enabled,
@@ -4932,7 +4936,7 @@ router.post("/generate", async (req, res) => {
         ok: false,
         code: "GENERATION_REQUIRED_DATA_NOT_RENDERED",
         error: "企业已经提供本项定量数据，但模型未能把带单位的数值写入正文或统计表；本次结果未写入报告，请重新生成。",
-        data: { itemId: item.itemId, outputTokenBudget: fastPlan.outputTokenBudget },
+        data: { itemId: item.itemId },
       });
     }
     const generationDurationMs = Date.now() - generationStartedAt;
@@ -4957,7 +4961,6 @@ router.post("/generate", async (req, res) => {
         repair_error: repairError || null,
         fallback_applied: fastFallbackApplied,
         primary_error: fastPrimaryError || null,
-        output_token_budget: fastPlan.outputTokenBudget,
       },
     };
     if (quickCitationBundle) outputJson = { ...outputJson, citation_bundle: quickCitationBundle };
@@ -5105,7 +5108,6 @@ router.post("/generate", async (req, res) => {
       fast_generation_pipeline: fastPipelineEnabled,
       fast_generation_policy_version: fastPipelineEnabled ? FAST_GENERATION_POLICY_VERSION : null,
       fast_generation_item_type: fastPipelineEnabled ? fastPlan.type : null,
-      fast_generation_output_token_budget: fastPipelineEnabled ? fastPlan.outputTokenBudget : null,
       initial_fast_quality: initialFastQuality,
       final_fast_quality: finalFastQuality,
       auto_repair_applied: repairApplied,
@@ -5174,7 +5176,7 @@ router.post("/generate", async (req, res) => {
       await client.query("ROLLBACK").catch(() => {});
       throw error;
     } finally { client.release(); }
-    res.json({ ok: true, draft: { id, reportId: report.id, itemId: item.itemId, content: generatedContent, tableData: generatedStructure.tableData, tableCount: generatedStructure.tableCount, citationBundle, status: "pending_review", validationStatus: validation.status, mode: generationMode, generationRunId, ...meta }, usage: result.usage, timing: { generationDurationMs, unifiedTextModel, fastPipelineEnabled, itemType: fastPipelineEnabled ? fastPlan.type : null, outputTokenBudget: fastPipelineEnabled ? fastPlan.outputTokenBudget : null, repairApplied, repairDurationMs, fallbackApplied: fastFallbackApplied } });
+    res.json({ ok: true, draft: { id, reportId: report.id, itemId: item.itemId, content: generatedContent, tableData: generatedStructure.tableData, tableCount: generatedStructure.tableCount, citationBundle, status: "pending_review", validationStatus: validation.status, mode: generationMode, generationRunId, ...meta }, usage: result.usage, timing: { generationDurationMs, unifiedTextModel, fastPipelineEnabled, itemType: fastPipelineEnabled ? fastPlan.type : null, repairApplied, repairDurationMs, fallbackApplied: fastFallbackApplied } });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 

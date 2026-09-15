@@ -4,7 +4,8 @@ const cleanText = (value, max = 12000) => String(value ?? "").trim().slice(0, ma
 // the route or database module to be loaded by local regression tests.
 export function retrievalContextSnapshot(knowledge) {
   return {
-    clauses: (knowledge?.clauses || []).slice(0, 8).map(row => ({
+    selected_standard_ids: Array.isArray(knowledge?.selectedStandardIds) ? knowledge.selectedStandardIds.slice(0, 4).map(value => cleanText(value, 120)) : [],
+    clauses: (knowledge?.clauses || []).slice(0, 4).map(row => ({
       id: row.id,
       standard_id: cleanText(row.standard_id, 120),
       clause_id: cleanText(row.clause_id, 160),

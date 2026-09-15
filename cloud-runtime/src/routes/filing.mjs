@@ -2223,9 +2223,39 @@ function rankRetrieved(rows, terms, textOf, limit) {
     .map(entry => entry.row);
 }
 
-async function retrieveKnowledgeContext(reportId, userId, item, { industry = "", pdfKeywords = [], referenceMode = "reference" } = {}) {
+function rankStandardClauses(rows, terms, standardReferences, limit = 4) {
+  const boundedLimit = Math.min(4, Math.max(2, Number(limit) || 4));
+  const referenceOrder = new Map((standardReferences || []).map((row, index) => [String(row.id), index]));
+  const knownClauses = new Set((standardReferences || []).flatMap(reference => (reference.known_clause_refs || []).map(value => `${reference.id}/article-${value}`)));
+  const ranked = rows.map(row => {
+    const lexical = lexicalScore(`${row.standard_id} ${row.clause_id} ${row.title} ${row.clause_text} ${JSON.stringify(row.applicability || {})}`, terms);
+    const known = knownClauses.has(`${row.standard_id}/${row.clause_id}`);
+    const standardPriority = Math.max(0, 4 - Number(referenceOrder.get(String(row.standard_id)) ?? 4));
+    return { row, lexical, known, score: lexical * 10 + (known ? 24 : 0) + standardPriority };
+  }).sort((left, right) => right.score - left.score || String(left.row.standard_id).localeCompare(String(right.row.standard_id)) || String(left.row.clause_id).localeCompare(String(right.row.clause_id)));
+
+  const selected = [];
+  const selectedIds = new Set();
+  for (const reference of standardReferences || []) {
+    const candidate = ranked.find(entry => entry.row.standard_id === reference.id && (entry.lexical > 0 || entry.known));
+    if (!candidate || selectedIds.has(candidate.row.id)) continue;
+    selected.push(candidate.row);
+    selectedIds.add(candidate.row.id);
+    if (selected.length >= boundedLimit) return selected;
+  }
+  for (const candidate of ranked) {
+    if (selectedIds.has(candidate.row.id) || (candidate.lexical <= 0 && !candidate.known && selected.length >= 2)) continue;
+    selected.push(candidate.row);
+    selectedIds.add(candidate.row.id);
+    if (selected.length >= boundedLimit) break;
+  }
+  return selected;
+}
+
+async function retrieveKnowledgeContext(reportId, userId, item, { industry = "", pdfKeywords = [], referenceMode = "reference", standardReferences = [] } = {}) {
   const terms = retrievalTerms(item);
   const referenceEnabled = String(referenceMode).toLowerCase() !== "strict";
+  const selectedStandardIds = [...new Set((standardReferences || []).map(row => String(row.id || "").trim()).filter(Boolean))];
   const pdfReferencePromise = industry && referenceEnabled
     ? retrieveIndustryReferencePages({
       industry,
@@ -2234,13 +2264,13 @@ async function retrieveKnowledgeContext(reportId, userId, item, { industry = "",
       topK: 5,
     }).catch(() => ({ industry, disclosure_item: item.itemTitle || item.item, total_matches: 0, results: [], warning: "pdf_page_index_unavailable" }))
     : Promise.resolve({ industry, disclosure_item: item.itemTitle || item.item, total_matches: 0, results: [], warning: referenceEnabled ? "industry_not_provided" : "reference_mode_strict" });
-  const [clausesResult, patternsResult, factsResult, evidenceResult, pdfReference] = await Promise.all([
-    POOL.query(
+  const clausePromise = selectedStandardIds.length ? POOL.query(
       `SELECT sc.id, sc.standard_id, sc.clause_id, sc.title, sc.clause_text, sc.applicability, sc.required_fields, sc.metric_schema, sc.report_structure, sc.missing_policy, sc.evidence_requirement, sc.source_record_id
          FROM standard_clauses sc
          LEFT JOIN document_registry dr ON dr.record_id = sc.source_record_id
          LEFT JOIN document_governance dg ON dg.record_id = sc.source_record_id
         WHERE sc.is_current = TRUE
+          AND sc.standard_id = ANY($2::text[])
           AND (
             sc.source_record_id IS NULL
             OR (
@@ -2256,9 +2286,11 @@ async function retrieveKnowledgeContext(reportId, userId, item, { industry = "",
               )
             )
           )
-        ORDER BY sc.id DESC LIMIT 400`,
-      [retrievalLicenseStatuses],
-    ).catch(() => ({ rows: [] })),
+        ORDER BY sc.id DESC LIMIT 800`,
+      [retrievalLicenseStatuses, selectedStandardIds],
+    ).catch(() => ({ rows: [] })) : Promise.resolve({ rows: [] });
+  const [clausesResult, patternsResult, factsResult, evidenceResult, pdfReference] = await Promise.all([
+    clausePromise,
     POOL.query(
       `SELECT id, industry_code, industry_name, item_id, paragraph_plan, recommended_length, preferred_kpis, expression_pattern, prohibited_copy_rules, source_record_ids
          FROM industry_patterns
@@ -2288,7 +2320,7 @@ async function retrieveKnowledgeContext(reportId, userId, item, { industry = "",
     ).catch(() => ({ rows: [] })),
     pdfReferencePromise,
   ]);
-  const clauses = rankRetrieved(clausesResult.rows, terms, row => `${row.standard_id} ${row.clause_id} ${row.title} ${row.clause_text} ${JSON.stringify(row.applicability || {})}`, 8);
+  const clauses = rankStandardClauses(clausesResult.rows, terms, standardReferences, 4);
   const patterns = rankRetrieved(patternsResult.rows, terms, row => `${row.industry_code} ${row.industry_name} ${row.item_id} ${row.expression_pattern} ${JSON.stringify(row.preferred_kpis || [])}`, 6);
   const facts = factsResult.rows.slice(0, 40);
   const evidence = rankRetrieved(evidenceResult.rows, terms, row => `${row.section_heading} ${row.table_reference} ${row.excerpt}`, 30);
@@ -2299,11 +2331,11 @@ async function retrieveKnowledgeContext(reportId, userId, item, { industry = "",
     adjacentResultCount: pdfReference.reference_stage === "adjacent_industry" ? pdfReference.results.length : 0,
     standardResultCount: clauses.length,
   });
-  return { strategy: "lexical-mixed-v1+raw-pdf-pages-v1+reference-fallback-v1", policyVersion: retrievalPolicyVersion, clauses, patterns, facts, evidence, pdfReference, referenceFallback };
+  return { strategy: "lexical-standard-clauses-v2+raw-pdf-pages-v1+reference-fallback-v1", policyVersion: retrievalPolicyVersion, selectedStandardIds, clauses, patterns, facts, evidence, pdfReference, referenceFallback };
 }
 
 function formatKnowledgeContext(knowledge) {
-  const clauses = (knowledge?.clauses || []).map(row => `- [${row.standard_id}/${row.clause_id}] ${cleanText(row.title, 180)}：${cleanText(row.clause_text, 900)}\n  必填字段：${JSON.stringify(row.required_fields || [])}；指标口径：${JSON.stringify(row.metric_schema || {})}`).join("\n") || "（当前标准条款库没有命中结果）";
+  const clauses = (knowledge?.clauses || []).slice(0, 4).map(row => `- [${row.standard_id}/${row.clause_id}] ${cleanText(row.title, 180)}：${cleanText(row.clause_text, 1200)}\n  来源定位：${cleanText(row.applicability?.source_locator, 120) || "已登记来源"}；必填字段：${JSON.stringify(row.required_fields || [])}；指标口径：${JSON.stringify(row.metric_schema || {})}`).join("\n") || "（当前标准条款库没有命中结果）";
   const patterns = (knowledge?.patterns || []).map(row => `- [${row.industry_code || "通用行业"}] ${cleanText(row.expression_pattern, 900)}\n  推荐指标：${JSON.stringify(row.preferred_kpis || [])}`).join("\n") || "（当前行业写法库没有命中结果）";
   const facts = (knowledge?.facts || []).map(row => `- ${row.metric_code} ${cleanText(row.metric_name, 120)}：${row.value_numeric ?? row.value_text ?? ""} ${cleanText(row.unit, 40)}；期间 ${row.period_start || ""} 至 ${row.period_end || ""}；边界 ${cleanText(row.boundary, 120)}；证据状态 ${row.evidence_status}；审批状态 ${row.approval_status}`).join("\n") || "（当前企业事实库没有已录入事实）";
   const evidence = (knowledge?.evidence || []).map(row => `- 证据 ID=${row.id}；页码 ${row.page_number || "未标注"}；${cleanText(row.section_heading || row.table_reference, 160)}：${cleanText(row.excerpt, 700)}`).join("\n") || "（当前没有页码级证据片段）";
@@ -4521,14 +4553,34 @@ router.post("/generate", async (req, res) => {
     const enterpriseProfileSummary = variantMetadata
       ? variantMetadata.source_notes.filter(note => note.category === "enterprise_profile").map(note => `${note.source_locator}：${note.note}`).join("；")
       : "";
-    const [storedInputs, storedTable, recentChat, storedContent, reportSources, knowledge] = await Promise.all([
+    const baseGenerationDataPromise = Promise.all([
       POOL.query("SELECT question_label, answer FROM report_inputs WHERE report_id = $1 AND item_id = $2 ORDER BY id", [report.id, item.itemId]),
       POOL.query("SELECT table_data FROM report_tables WHERE report_id = $1 AND item_id = $2", [report.id, item.itemId]),
       POOL.query("SELECT role, content FROM chat_messages WHERE report_id = $1 AND item_id = $2 AND user_id = $3 ORDER BY created_at DESC LIMIT 12", [report.id, item.itemId, req.userId]),
       POOL.query("SELECT content FROM filing_data WHERE report_id = $1 AND item_id = $2", [report.id, item.itemId]),
       getReportSources(report.id, req.userId, 8),
-      retrieveKnowledgeContext(report.id, req.userId, item, { industry: effectiveIndustry, pdfKeywords: [l1, l2], referenceMode }),
     ]);
+    const generationRuleContext = await loadGenerationRuleContext(item.itemId, {
+      itemTitle: item.itemTitle,
+      guidance: item.guidance,
+      industry: effectiveIndustry,
+      companyProfile: enterpriseOperatingProfile,
+      listedStatus: report.listed_status,
+      listingBoard: report.listing_board,
+      listingVenue: report.listing_board,
+      centralEnterpriseStatus: report.central_enterprise_status,
+    });
+    const [baseGenerationData, knowledge] = await Promise.all([
+      baseGenerationDataPromise,
+      retrieveKnowledgeContext(report.id, req.userId, item, {
+        industry: effectiveIndustry,
+        pdfKeywords: [l1, l2],
+        referenceMode,
+        standardReferences: generationRuleContext.standard_references,
+      }),
+    ]);
+    const [storedInputs, storedTable, recentChat, storedContent, reportSources] = baseGenerationData;
+    console.info(`[STANDARD_RETRIEVAL] report=${report.id} item=${item.itemId} selected_standards=${(knowledge.selectedStandardIds || []).join(",") || "none"} retrieved_clauses=${(knowledge.clauses || []).length} clause_ids=${(knowledge.clauses || []).map(row => `${row.standard_id}/${row.clause_id}`).join(",") || "none"}`);
     const filingRevisionResult = await POOL.query(
       "SELECT revision FROM filing_data WHERE report_id = $1 AND item_id = $2",
       [report.id, item.itemId],
@@ -4552,12 +4604,6 @@ router.post("/generate", async (req, res) => {
     const reportSourceText = `${formatReportSourceContext(reportSources, MAX_REPORT_SOURCE_CONTEXT, reportSourceQuery)}${enterpriseProfilePromptText}`;
     const quickSourceText = quickReportSourceNotes(reportSources, item);
     const knowledgeText = formatKnowledgeContext(knowledge);
-    const generationRuleContext = await loadGenerationRuleContext(item.itemId, {
-      itemTitle: item.itemTitle,
-      guidance: item.guidance,
-      industry: effectiveIndustry,
-      companyProfile: enterpriseOperatingProfile,
-    });
     const generationRuleText = formatGenerationRuleContext(generationRuleContext);
     const approvedReferenceContext = await loadSafeApprovedSampleStyleReference({
       item,
@@ -5079,7 +5125,9 @@ router.post("/generate", async (req, res) => {
       existing_content: existingContent,
       base_filing_revision: baseFilingRevision,
       retrieved_source_ids: reportSources.map(row => String(row.id)),
+      selected_standard_ids: knowledge.selectedStandardIds || [],
       retrieved_clause_ids: (knowledge.clauses || []).map(row => row.id),
+      retrieved_clause_keys: (knowledge.clauses || []).map(row => `${row.standard_id}/${row.clause_id}`),
       retrieved_pattern_ids: (knowledge.patterns || []).map(row => row.id),
       retrieved_fact_ids: (knowledge.facts || []).map(row => row.id),
       retrieved_evidence_ids: (knowledge.evidence || []).map(row => row.id),

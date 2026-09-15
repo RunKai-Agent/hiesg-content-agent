@@ -1,4 +1,4 @@
-runtime_version=0.2.4-demo
-snapshot_date=2026-09-14
+runtime_version=0.2.7-standard-clause-retrieval
+snapshot_date=2026-09-15
 source=github-deployment
 secrets=external-runtime-only

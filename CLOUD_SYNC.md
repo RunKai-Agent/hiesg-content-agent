@@ -3,8 +3,8 @@
 ## 当前同步基准
 
 - 同步日期：2026-09-16
-- GitHub 代码发布提交：`c2837ad`（增加审批错误撤回）
-- 云端发布目录：`quality-review-undo-20260916-c2837ad`
+- GitHub 代码发布提交：`86c9b39`（移除字数提醒质检口径）
+- 云端发布目录：`quality-review-ignore-length-20260916-86c9b39`
 - 云端运行单元：`hiesg-fast-v3`（公网 80 端口实际代理到该实例）
 - GitHub 同步目录：`cloud-runtime/`
 - 同步方式：从云端正在运行的当前目录制作源码快照后提交到 GitHub
@@ -19,6 +19,13 @@
 - `audit/`：线上回归和持久化核查脚本
 - `runtime-fixtures/`：离线测试所需的受控样例数据
 - `package.json`、`package-lock.json`：云端运行单元自己的依赖清单
+
+## 2026-09-16 移除字数提醒质检口径发布记录
+
+- GitHub `main` 的 `86c9b39` 已发布到 `/opt/hiesg-fast-v3/releases/quality-review-ignore-length-20260916-86c9b39`，旧版本已保留在 `backups/current-before-ignore-length-20260916-86c9b39`。
+- 审批页过滤 `content_too_long`，不再显示“正文约多少字，超过600字左右的审批阅读目标”，也不再把单纯超长计入“有质量提醒”。
+- 线上验收：真实内容/标准问题仍正常显示；“只看质量提醒”从原来的 105 项收敛为 17 项；桌面端与移动端均无控制台错误、网络失败或横向溢出。
+- 云端健康版本：`0.2.11-86c9b39`。
 
 ## 2026-09-16 审批错误撤回发布记录
 

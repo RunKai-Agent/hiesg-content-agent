@@ -61,6 +61,7 @@ button { cursor: pointer; }
 .chip.good { color: var(--brand-deep); background: #e5f5ee; border-color: transparent; }
 .chip.warn { color: var(--warn); background: var(--warn-soft); border-color: transparent; }
 .chip.bad { color: var(--bad); background: var(--bad-soft); border-color: transparent; }
+.quality-strip .chip:nth-child(2) { display: none; }
 
 .content-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, .65fr); gap: 20px; padding-top: 16px; }
 .section { border-top: 1px solid #edf3f0; padding-top: 15px; margin-top: 15px; }

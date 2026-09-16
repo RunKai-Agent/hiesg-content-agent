@@ -11,7 +11,7 @@ import { initWSS } from "../ws/progress-ws.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..", "..");
-const QUALITY_TEST_HTML = path.join(ROOT, "outputs", "quality-tests", "20260914-shunfeng", "quality-analysis.html");
+const QUALITY_TEST_HTML = path.join(ROOT, "outputs", "quality-test-review.html");
 
 const app = express();
 const server = http.createServer(app);

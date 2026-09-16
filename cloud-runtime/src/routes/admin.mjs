@@ -5,6 +5,7 @@ import { DISCLOSURE_ITEM_COUNT } from "../service/enterprise-report-variants.mjs
 import { buildStandardApplicabilitySuggestions } from "../service/standard-applicability.mjs";
 import { getClauseCrosswalk, getTemplateItems } from "../templates/chengjian-template.mjs";
 import POOL from "../db/pool.mjs";
+import { loadQualityTestArchive, qualityTestItem, qualityTestSnapshot } from "../service/quality-test-review.mjs";
 
 const router = Router();
 
@@ -13,8 +14,8 @@ const PUBLIC_TRAINING_REVIEW_SERVICE_ERROR = "服务暂时不可用，请稍后�
 
 const isPublicTrainingReviewEnabled = () => process.env.PUBLIC_TRAINING_REVIEW === "1";
 const isPublicTrainingReviewRoute = (req) => isPublicTrainingReviewEnabled() && (
-  (req.method === "GET" && req.path === "/training-samples") ||
-  (req.method === "POST" && /^\/training-samples\/[^/]+\/review$/.test(req.path))
+  (req.method === "GET" && ["/training-samples", "/quality-test"].includes(req.path)) ||
+  (req.method === "POST" && (/^\/training-samples\/[^/]+\/review$/.test(req.path) || /^\/quality-test\/[^/]+\/(?:review|retract)$/.test(req.path)))
 );
 const trainingReviewAdminMiddleware = (req, res, next) => (
   isPublicTrainingReviewRoute(req) ? next() : adminMiddleware(req, res, next)
@@ -379,6 +380,161 @@ router.post("/training-samples/:sampleId/review", trainingReviewAdminMiddleware,
   } catch (e) {
     await client.query("ROLLBACK").catch(() => {});
     res.status(e.statusCode || 400).json({ ok: false, error: e.message });
+  } finally {
+    client.release();
+  }
+});
+
+router.get("/quality-test", trainingReviewAdminMiddleware, async (req, res) => {
+  try {
+    const archive = await loadQualityTestArchive();
+    const reviewsResult = await POOL.query(
+      `SELECT item_id, review_status, review_note, usable_for_training, reviewed_by, reviewed_at, updated_at
+         FROM quality_test_reviews
+        WHERE report_id = $1 AND source_sha256 = $2
+        ORDER BY item_id`,
+      [archive.payload.reportId, archive.payload.sourceSha256],
+    );
+    const reviewByItem = new Map(reviewsResult.rows.map(row => [String(row.item_id), row]));
+    const items = archive.items.map(item => ({
+      ...item,
+      review_status: reviewByItem.get(String(item.id))?.review_status || "pending_review",
+      review_note: reviewByItem.get(String(item.id))?.review_note || "",
+      usable_for_training: Boolean(reviewByItem.get(String(item.id))?.usable_for_training),
+      reviewed_at: reviewByItem.get(String(item.id))?.reviewed_at || null,
+    }));
+    const summary = items.reduce((result, item) => {
+      result.total += 1;
+      result[item.review_status] = (result[item.review_status] || 0) + 1;
+      if (item.quality?.status !== "passed") result.quality_attention += 1;
+      return result;
+    }, { total: 0, pending_review: 0, approved: 0, rejected: 0, not_applicable: 0, quality_attention: 0 });
+    res.json({ ok: true, data: {
+      archive: {
+        reportId: archive.payload.reportId,
+        sourceId: archive.payload.sourceId,
+        sourceFile: archive.payload.sourceFile,
+        sourceSha256: archive.payload.sourceSha256,
+        company: archive.payload.company,
+        industry: archive.payload.industry,
+        testedAt: archive.payload.testedAt,
+        elapsedMs: archive.payload.elapsedMs,
+        model: archive.payload.runtime?.data?.draftConfigurationSource || archive.payload.results[0]?.model || "—",
+      },
+      summary,
+      items,
+      standards: archive.standards,
+    } });
+  } catch (error) {
+    console.error("[QUALITY_TEST_REVIEW] 读取质量测试留档失败:", error.message);
+    res.status(503).json({ ok: false, error: "质量测试留档暂不可用" });
+  }
+});
+
+router.post("/quality-test/:itemId/review", trainingReviewAdminMiddleware, async (req, res) => {
+  const publicReview = isPublicTrainingReviewEnabled();
+  const reviewedBy = publicReview ? getPublicTrainingReviewActorId() : req.userId;
+  if (publicReview && reviewedBy === null) return res.status(500).json({ ok: false, error: PUBLIC_TRAINING_REVIEW_SERVICE_ERROR });
+  const reviewStatus = String(req.body.reviewStatus || "").trim();
+  const reviewNote = String(req.body.reviewNote || "").trim().slice(0, 2000);
+  if (!["approved", "rejected", "not_applicable"].includes(reviewStatus)) return res.status(400).json({ ok: false, error: "审批状态不正确" });
+  if ((reviewStatus === "rejected" || reviewStatus === "not_applicable") && !reviewNote) return res.status(400).json({ ok: false, error: "拒绝或标记不适用时必须填写理由" });
+  const client = await POOL.connect();
+  try {
+    const archive = await loadQualityTestArchive();
+    const item = qualityTestItem(archive.items, req.params.itemId);
+    if (!item) return res.status(404).json({ ok: false, error: "质量测试披露项不存在" });
+    const snapshot = qualityTestSnapshot({ ...archive, item });
+    await client.query("BEGIN");
+    const current = await client.query(
+      `SELECT review_status
+         FROM quality_test_reviews
+        WHERE report_id = $1 AND source_sha256 = $2 AND item_id = $3
+        FOR UPDATE`,
+      [archive.payload.reportId, archive.payload.sourceSha256, item.id],
+    );
+    const currentStatus = current.rows[0]?.review_status || "pending_review";
+    if (currentStatus !== "pending_review") {
+      const error = new Error("该披露项已完成审批，请先撤回后再处理");
+      error.statusCode = 409;
+      throw error;
+    }
+    const note = `${publicReview ? PUBLIC_TRAINING_REVIEW_PREFIX : ""}${reviewNote || "人工查看正文、质检提醒和标准提示后确认"}`.slice(0, 2000);
+    const updated = await client.query(
+      `INSERT INTO quality_test_reviews
+        (report_id, source_sha256, item_id, item_title, review_status, review_note, usable_for_training, snapshot, reviewed_by, reviewed_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,NOW(),NOW())
+       ON CONFLICT (report_id, source_sha256, item_id)
+       DO UPDATE SET item_title = EXCLUDED.item_title,
+                     review_status = EXCLUDED.review_status,
+                     review_note = EXCLUDED.review_note,
+                     usable_for_training = EXCLUDED.usable_for_training,
+                     snapshot = EXCLUDED.snapshot,
+                     reviewed_by = EXCLUDED.reviewed_by,
+                     reviewed_at = EXCLUDED.reviewed_at,
+                     updated_at = EXCLUDED.updated_at
+       RETURNING item_id, review_status, review_note, usable_for_training, reviewed_at`,
+      [archive.payload.reportId, archive.payload.sourceSha256, item.id, item.title, reviewStatus, note, reviewStatus === "approved", JSON.stringify(snapshot), reviewedBy],
+    );
+    await client.query(
+      `INSERT INTO quality_test_review_events
+        (report_id, source_sha256, item_id, from_status, to_status, review_note, snapshot, reviewed_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8)`,
+      [archive.payload.reportId, archive.payload.sourceSha256, item.id, currentStatus, reviewStatus, note, JSON.stringify(snapshot), reviewedBy],
+    );
+    await client.query("COMMIT");
+    res.json({ ok: true, data: updated.rows[0] });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    res.status(error.statusCode || 400).json({ ok: false, error: error.message });
+  } finally {
+    client.release();
+  }
+});
+
+router.post("/quality-test/:itemId/retract", trainingReviewAdminMiddleware, async (req, res) => {
+  const publicReview = isPublicTrainingReviewEnabled();
+  const reviewedBy = publicReview ? getPublicTrainingReviewActorId() : req.userId;
+  if (publicReview && reviewedBy === null) return res.status(500).json({ ok: false, error: PUBLIC_TRAINING_REVIEW_SERVICE_ERROR });
+  const note = String(req.body.reviewNote || "撤回审批，重新查看该披露项").trim().slice(0, 2000);
+  const client = await POOL.connect();
+  try {
+    const archive = await loadQualityTestArchive();
+    const item = qualityTestItem(archive.items, req.params.itemId);
+    if (!item) return res.status(404).json({ ok: false, error: "质量测试披露项不存在" });
+    const snapshot = qualityTestSnapshot({ ...archive, item });
+    await client.query("BEGIN");
+    const current = await client.query(
+      `SELECT review_status, snapshot
+         FROM quality_test_reviews
+        WHERE report_id = $1 AND source_sha256 = $2 AND item_id = $3
+        FOR UPDATE`,
+      [archive.payload.reportId, archive.payload.sourceSha256, item.id],
+    );
+    const currentStatus = current.rows[0]?.review_status || "pending_review";
+    if (currentStatus === "pending_review") {
+      const error = new Error("该披露项当前就是待审批状态");
+      error.statusCode = 409;
+      throw error;
+    }
+    const updated = await client.query(
+      `UPDATE quality_test_reviews
+          SET review_status = 'pending_review', review_note = $4, usable_for_training = FALSE, reviewed_by = $5, reviewed_at = NULL, snapshot = $6::jsonb, updated_at = NOW()
+        WHERE report_id = $1 AND source_sha256 = $2 AND item_id = $3
+      RETURNING item_id, review_status, review_note, usable_for_training, reviewed_at`,
+      [archive.payload.reportId, archive.payload.sourceSha256, item.id, `${publicReview ? PUBLIC_TRAINING_REVIEW_PREFIX : ""}${note}`.slice(0, 2000), reviewedBy, JSON.stringify(snapshot)],
+    );
+    await client.query(
+      `INSERT INTO quality_test_review_events
+        (report_id, source_sha256, item_id, from_status, to_status, review_note, snapshot, reviewed_by)
+       VALUES ($1,$2,$3,$4,'pending_review',$5,$6::jsonb,$7)`,
+      [archive.payload.reportId, archive.payload.sourceSha256, item.id, currentStatus, note, JSON.stringify(snapshot), reviewedBy],
+    );
+    await client.query("COMMIT");
+    res.json({ ok: true, data: updated.rows[0] });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    res.status(error.statusCode || 400).json({ ok: false, error: error.message });
   } finally {
     client.release();
   }

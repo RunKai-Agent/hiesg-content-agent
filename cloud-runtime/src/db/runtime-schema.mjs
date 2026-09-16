@@ -201,6 +201,40 @@ export async function ensureRuntimeSchema() {
   `);
   await POOL.query("CREATE INDEX IF NOT EXISTS idx_filing_review_events_item ON filing_review_events(report_id, item_id, changed_at DESC)");
   await POOL.query("ALTER TABLE filing_review_events ADD COLUMN IF NOT EXISTS decision VARCHAR(32) NOT NULL DEFAULT ''");
+  await POOL.query(`
+    CREATE TABLE IF NOT EXISTS quality_test_reviews (
+      report_id UUID NOT NULL,
+      source_sha256 CHAR(64) NOT NULL DEFAULT '',
+      item_id VARCHAR(64) NOT NULL,
+      item_title TEXT NOT NULL DEFAULT '',
+      review_status VARCHAR(24) NOT NULL DEFAULT 'pending_review',
+      review_note TEXT NOT NULL DEFAULT '',
+      usable_for_training BOOLEAN NOT NULL DEFAULT FALSE,
+      snapshot JSONB NOT NULL DEFAULT '{}'::jsonb,
+      reviewed_by INT REFERENCES users(id) ON DELETE SET NULL,
+      reviewed_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (report_id, source_sha256, item_id),
+      CHECK (review_status IN ('pending_review','approved','rejected','not_applicable'))
+    )
+  `);
+  await POOL.query("CREATE INDEX IF NOT EXISTS idx_quality_test_reviews_status ON quality_test_reviews(report_id, source_sha256, review_status, item_id)");
+  await POOL.query(`
+    CREATE TABLE IF NOT EXISTS quality_test_review_events (
+      id BIGSERIAL PRIMARY KEY,
+      report_id UUID NOT NULL,
+      source_sha256 CHAR(64) NOT NULL DEFAULT '',
+      item_id VARCHAR(64) NOT NULL,
+      from_status VARCHAR(24) NOT NULL,
+      to_status VARCHAR(24) NOT NULL,
+      review_note TEXT NOT NULL DEFAULT '',
+      snapshot JSONB NOT NULL DEFAULT '{}'::jsonb,
+      reviewed_by INT REFERENCES users(id) ON DELETE SET NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await POOL.query("CREATE INDEX IF NOT EXISTS idx_quality_test_review_events_item ON quality_test_review_events(report_id, source_sha256, item_id, created_at DESC)");
   await POOL.query("ALTER TABLE filing_data ADD COLUMN IF NOT EXISTS citation_payload JSONB NOT NULL DEFAULT '{}'::jsonb");
   const trainingSchema = await fs.readFile(TRAINING_SCHEMA_FILE, "utf8");
   await POOL.query(trainingSchema);

@@ -3,8 +3,8 @@
 ## 当前同步基准
 
 - 同步日期：2026-09-16
-- GitHub 代码发布提交：`ee67f79`（质量测试审批队列优化）
-- 云端发布目录：`quality-review-queue-20260916-ee67f79`
+- GitHub 代码发布提交：`3b197ad`（移除审批页正文长度提示）
+- 云端发布目录：`quality-review-wordcount-20260916-3b197ad`
 - 云端运行单元：`hiesg-fast-v3`（公网 80 端口实际代理到该实例）
 - GitHub 同步目录：`cloud-runtime/`
 - 同步方式：从云端正在运行的当前目录制作源码快照后提交到 GitHub
@@ -19,6 +19,13 @@
 - `audit/`：线上回归和持久化核查脚本
 - `runtime-fixtures/`：离线测试所需的受控样例数据
 - `package.json`、`package-lock.json`：云端运行单元自己的依赖清单
+
+## 2026-09-16 正文长度提示调整
+
+- 审批页不再显示“正文约多少字”“超过600字”等阅读目标提示，审批时只查看实际内容、质量提醒和标准核查提示。
+- 保留正文长度作为后台质量数据，未删除原始测试留档，也未改动正式报告正文和审批记录。
+- GitHub `main` 的 `3b197ad` 已发布到 `/opt/hiesg-fast-v3/releases/quality-review-wordcount-20260916-3b197ad`，旧版本已保留在 `backups/current-before-word-count-cue-20260916-3b197ad`。
+- 公网 `/healthz` 返回 `0.2.9-3b197ad`；页面资源缓存版本更新为 `quality-test-review.css/js?v=20260916-02`。
 
 ## 2026-09-16 审批队列优化发布记录
 

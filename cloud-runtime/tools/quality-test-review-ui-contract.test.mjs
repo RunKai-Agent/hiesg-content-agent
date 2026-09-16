@@ -27,6 +27,11 @@ test("质量测试页改为逐项人工审批并保留训练审查状态", async
   assert.match(script, /data-retract/);
   assert.match(script, /快捷处理理由/);
   assert.match(script, /reviewNote/);
+  assert.match(script, /status: "pending_review"/);
+  assert.match(script, /review-summary/);
+  assert.match(script, /review_note/);
+  assert.match(script, /usable_for_training/);
+  assert.match(style, /review-summary/);
   assert.match(routes, /usable_for_training/);
   assert.match(style, /@media/);
 });

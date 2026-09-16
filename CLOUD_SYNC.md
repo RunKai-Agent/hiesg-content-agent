@@ -3,8 +3,8 @@
 ## 当前同步基准
 
 - 同步日期：2026-09-16
-- GitHub 代码发布提交：`3b197ad`（移除审批页正文长度提示）
-- 云端发布目录：`quality-review-wordcount-20260916-3b197ad`
+- GitHub 代码发布提交：`c2837ad`（增加审批错误撤回）
+- 云端发布目录：`quality-review-undo-20260916-c2837ad`
 - 云端运行单元：`hiesg-fast-v3`（公网 80 端口实际代理到该实例）
 - GitHub 同步目录：`cloud-runtime/`
 - 同步方式：从云端正在运行的当前目录制作源码快照后提交到 GitHub
@@ -19,6 +19,13 @@
 - `audit/`：线上回归和持久化核查脚本
 - `runtime-fixtures/`：离线测试所需的受控样例数据
 - `package.json`、`package-lock.json`：云端运行单元自己的依赖清单
+
+## 2026-09-16 审批错误撤回发布记录
+
+- GitHub `main` 的 `c2837ad` 已发布到 `/opt/hiesg-fast-v3/releases/quality-review-undo-20260916-c2837ad`，旧版本已保留在 `backups/current-before-review-undo-20260916-c2837ad`。
+- 每次审批完成后显示“撤回这项审批”；点击后恢复为待审批并重新回到审批队列，撤回也会写入历史事件留档。
+- 线上验收通过：桌面端 1440×900 与移动端 320×800 页面均返回 200，默认显示 192 项待审批，无控制台错误、网络失败或横向溢出。
+- 云端健康版本：`0.2.10-c2837ad`。
 
 ## 2026-09-16 正文长度提示调整
 

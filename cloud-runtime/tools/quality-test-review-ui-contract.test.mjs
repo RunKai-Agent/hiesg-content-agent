@@ -31,7 +31,10 @@ test("质量测试页改为逐项人工审批并保留训练审查状态", async
   assert.match(script, /review-summary/);
   assert.match(script, /review_note/);
   assert.match(script, /usable_for_training/);
+  assert.match(script, /undo-review/);
+  assert.match(script, /state\.undo/);
   assert.match(style, /review-summary/);
+  assert.match(style, /undo-bar/);
   assert.match(style, /quality-strip \.chip:nth-child\(2\)/);
   assert.match(routes, /usable_for_training/);
   assert.match(style, /@media/);

@@ -3,8 +3,8 @@
 ## 当前同步基准
 
 - 同步日期：2026-09-16
-- GitHub 代码发布提交：`f7d5e1b`（质量测试逐项审批工作台）
-- 云端发布目录：`quality-test-review-20260916-f7d5e1b`
+- GitHub 代码发布提交：`ee67f79`（质量测试审批队列优化）
+- 云端发布目录：`quality-review-queue-20260916-ee67f79`
 - 云端运行单元：`hiesg-fast-v3`（公网 80 端口实际代理到该实例）
 - GitHub 同步目录：`cloud-runtime/`
 - 同步方式：从云端正在运行的当前目录制作源码快照后提交到 GitHub
@@ -19,6 +19,14 @@
 - `audit/`：线上回归和持久化核查脚本
 - `runtime-fixtures/`：离线测试所需的受控样例数据
 - `package.json`、`package-lock.json`：云端运行单元自己的依赖清单
+
+## 2026-09-16 审批队列优化发布记录
+
+- GitHub `main` 的 `ee67f79` 已发布到 `/opt/hiesg-fast-v3/releases/quality-review-queue-20260916-ee67f79`，旧版本已保留在 `backups/current-before-quality-review-20260916-ee67f79`。
+- `/quality-test` 默认进入 `pending_review` 待审批队列；处理后自动读取最新状态并接续下一项。
+- 顶部统计拆分已通过、已拒绝和不适用，并在已处理项目中展示审批说明、处理时间和训练用途。
+- 已完成数据库迁移、服务重启和公网验收；`/healthz` 返回 `0.2.9-ee67f79`，质量测试 API 返回 192 项、192 项待审批、192 条标准核查记录。
+- 桌面端 1440×900 与移动端 320×800 均通过线上验收：页面 200、网络请求无失败、控制台无错误/警告、无横向溢出；质量提醒筛选从 192 项收敛到 105 项。
 
 ## 2026-09-13 发布记录
 

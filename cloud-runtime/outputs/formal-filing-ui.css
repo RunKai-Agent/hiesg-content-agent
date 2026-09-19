@@ -159,3 +159,45 @@
     margin-top: 10px;
   }
 }
+
+/* The assistant keeps the original quick-fill visual language; the sharper
+   enterprise treatment applies to the filing surface, not this workflow card. */
+.app .assistant-quick-panel-ready {
+  padding: 16px !important;
+  border: 1px solid #d6e9e1 !important;
+  border-radius: 14px !important;
+  background: linear-gradient(135deg, #f4fbf7, #eaf6f0) !important;
+  box-shadow: 0 6px 18px rgba(37, 87, 77, .06) !important;
+}
+.app .assistant-quick-panel-ready .assistant-quick-header {
+  margin: -16px -16px 12px !important;
+  padding: 16px 16px 12px !important;
+  border-bottom: 1px solid #e1eee9 !important;
+  background: linear-gradient(180deg, #f8fcfa 84%, rgba(248, 252, 250, .86)) !important;
+}
+.app .assistant-quick-panel-ready .assistant-quick-header h3 {
+  margin: 0 !important;
+  color: #1c5047 !important;
+  font-size: 19px !important;
+}
+.app .assistant-quick-panel-ready .qf-summary,
+.app .assistant-quick-panel-ready .qf-primary-action,
+.app .assistant-quick-panel-ready .qf-profile,
+.app .assistant-quick-panel-ready .qf-options,
+.app .assistant-quick-panel-ready .qf-progress {
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+.app .assistant-quick-panel-ready .btn,
+.app .assistant-quick-panel-ready input,
+.app .assistant-quick-panel-ready textarea,
+.app .assistant-quick-panel-ready select {
+  border-radius: 10px !important;
+}
+.app .assistant-quick-panel-ready > footer {
+  margin: 0 -16px -16px !important;
+  padding: 12px 16px 16px !important;
+  border-top: 1px solid #dfede7 !important;
+  border-radius: 0 !important;
+  background: linear-gradient(0deg, #f8fcfa 78%, rgba(248, 252, 250, .88)) !important;
+}

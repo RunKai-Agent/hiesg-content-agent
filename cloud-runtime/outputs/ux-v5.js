@@ -120,13 +120,6 @@
     if (openDialog) openQuickFillDialog();
   }
 
-  function renderQuickIntro(panel) {
-    if (!panel) return;
-    panel.className = "assistant-quick-panel"; panel.dataset.ready = "";
-    panel.innerHTML = '<div class="assistant-quick-card"><span class="assistant-quick-kicker">QUICK FILL</span><b>快速填报整份报告</b><small>按披露项分组调用轻量模型，自动定位并写入正文；已有内容默认覆盖。</small><button type="button" class="btn primary" id="quickFillLaunch">开始快速填报</button></div>';
-    $("#quickFillLaunch", panel).onclick = () => openQuickFillDialog();
-  }
-
   function ensureAssistantResources() {
     const copilot = $(".copilot"); if (!copilot || $("#assistantResources")) return;
     const dock = document.createElement("details"); dock.id = "assistantResources"; dock.className = "assistant-resource-dock"; dock.open = true;
@@ -144,13 +137,14 @@
     title.querySelectorAll("#quickFillLaunch").forEach(node => node.remove());
     if (!$("#assistantQuickPanel")) {
       const panel = document.createElement("section"); panel.id = "assistantQuickPanel"; panel.className = "assistant-quick-panel";
-      title.insertAdjacentElement("afterend", panel); renderQuickIntro(panel);
+      title.insertAdjacentElement("afterend", panel);
     }
     $("#assistantInfo, #assistantDeepBar, #deepCommandBox", copilot)?.remove();
     $("#chat", copilot)?.classList.add("assistant-hidden");
     $(".prompt, .quick", copilot)?.classList.add("assistant-hidden");
     $("#textOptions")?.classList.add("assistant-hidden");
     setAssistantMode("quick");
+    openQuickFillDialog();
   }
 
   async function refreshAssets(force = false) {
@@ -268,7 +262,7 @@
     const navigation = sections.map((section, index) => `<button type="button" class="section-tree-item" data-section-target="${section.id}" aria-controls="${section.id}" aria-expanded="false"><i>${String(index + 1).padStart(2, "0")}</i><span>${section.label}</span></button>`).join("");
     const signature = sections.map(section => `${section.id}:${section.label}`).join("|");
     const tree = existing || document.createElement("details");
-    tree.className = "card section-tree-card"; tree.id = "sectionTree"; tree.open = true;
+    tree.className = "card section-tree-card"; tree.id = "sectionTree"; tree.open = false;
     if (!existing) {
       tree.innerHTML = '<summary><span><b>本项结构</b><small>快速定位填报区域</small></span><span class="chip"></span></summary><nav aria-label="本项填报工具"></nav><div class="section-tree-panel-host" aria-live="polite"></div>';
       title.insertAdjacentElement("afterend", tree);

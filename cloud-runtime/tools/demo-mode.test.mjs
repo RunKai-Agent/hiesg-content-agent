@@ -22,7 +22,9 @@ test("AI 助手只保留快速填报且默认覆盖整份报告", async () => {
   assert.match(quickSource, /window\.chengjianGetActiveItems/);
   assert.match(quickSource, /return allItems\(\)/);
   assert.match(quickSource, /value="overwrite" checked/);
-  assert.match(quickSource, /开始快速填报/);
+  assert.match(quickSource, /openQuickFillDialog\(\);/);
+  assert.doesNotMatch(quickSource, /快速填报整份报告/);
+  assert.match(quickSource, /tree\.open = false/);
   assert.doesNotMatch(aiSource, /data-text-mode="deep"/);
 });
 

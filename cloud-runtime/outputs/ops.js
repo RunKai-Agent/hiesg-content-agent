@@ -145,11 +145,14 @@
   }
 
   function renderTrainingFeedback(samples, loadError = "") {
-    const section = create("section", "card training-review-card");
-    const header = create("div", "card-head");
-    header.append(create("span", "", "训练样本复核"));
-    header.append(create("span", "pill", `${Array.isArray(samples) ? samples.length : 0} 条待复核`));
-    section.append(header);
+    const section = create("details", "card training-review-card");
+    const summary = create("summary", "training-review-summary");
+    summary.append(create("span", "training-review-title", "训练样本复核"));
+    summary.append(create("span", "pill", `${Array.isArray(samples) ? samples.length : 0} 条待复核`));
+    const toggleLabel = create("span", "training-review-toggle", "展开");
+    summary.append(toggleLabel);
+    section.append(summary);
+    section.addEventListener("toggle", () => { toggleLabel.textContent = section.open ? "收起" : "展开"; });
     const body = create("div", "card-body");
     body.append(create("p", "guidance", "人工审批记录先进入候选训练台账；只有管理员复核通过、质量评分和说明齐全的样本，才会进入可训练集合。"));
     if (loadError) {

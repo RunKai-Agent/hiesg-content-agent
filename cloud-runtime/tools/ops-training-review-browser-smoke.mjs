@@ -74,6 +74,7 @@ try {
   await page.locator("#form button").click();
   await page.waitForSelector(".training-review-card");
   assert.match(await page.locator(".training-review-card").innerText(), /训练样本复核/u);
+  await page.locator(".training-review-card > summary").click();
   await page.locator(".training-review-item details summary").click();
   assert.match(await page.locator(".training-review-item").innerText(), /企业 PDF p3/u);
   assert.match(await page.locator(".training-review-item").innerText(), /通过并进入训练集/u);

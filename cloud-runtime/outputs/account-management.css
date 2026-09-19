@@ -34,5 +34,16 @@
 .account-management-card .btn.account-delete { color: #8d4c45 !important; border-color: #e0c2bd !important; background: #fff7f5 !important; }
 .account-management-card .btn.account-delete:hover { color: #fff !important; border-color: #9b554d !important; background: #9b554d !important; }
 .account-locked { color: #7a8992; font-size: 11px; }
+.training-review-card { margin: 18px auto; width: min(1180px, calc(100% - 40px)); border-color: #d4dde2 !important; background: #fff !important; }
+.training-review-card > summary { list-style: none; cursor: pointer; }
+.training-review-card > summary::-webkit-details-marker { display: none; }
+.training-review-summary { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 17px 20px; color: #273847; border-bottom: 1px solid transparent; }
+.training-review-card[open] > .training-review-summary { border-color: #d4dde2; }
+.training-review-title { font-weight: 800; }
+.training-review-toggle { margin-left: auto; color: #607989; font-size: 12px; font-weight: 700; }
+.training-review-summary::before { content: ""; width: 8px; height: 8px; border-right: 2px solid #607989; border-bottom: 2px solid #607989; transform: rotate(-45deg); transition: transform .16s ease; }
+.training-review-card[open] .training-review-summary::before { transform: rotate(45deg); }
+.training-review-card > .card-body { padding: 20px; }
 @media (max-width: 900px) { .ops-shell { width: min(100% - 24px, 1180px); padding-top: 18px; } .ops-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } .account-management-card { width: calc(100% - 24px); } .account-create-form { grid-template-columns: repeat(2, minmax(120px, 1fr)); } .account-create-form .btn { min-height: 34px; } }
-@media (max-width: 560px) { .ops-header { padding: 22px 18px; } .ops-summary { gap: 8px; } .ops-stat { min-height: 105px; padding: 14px; } .ops-stat b { font-size: 23px; } }
+@media (max-width: 900px) { .training-review-card { width: calc(100% - 24px); } }
+@media (max-width: 560px) { .ops-header { padding: 22px 18px; } .ops-summary { gap: 8px; } .ops-stat { min-height: 105px; padding: 14px; } .ops-stat b { font-size: 23px; } .training-review-summary { min-height: 52px; padding: 15px 16px; } .training-review-card > .card-body { padding: 16px; } }

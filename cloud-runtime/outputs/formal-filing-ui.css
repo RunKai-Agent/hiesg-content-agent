@@ -1,0 +1,161 @@
+/* Formal filing workbench: a restrained enterprise surface with one clear path. */
+.app {
+  --cj-enterprise-ink: #163b36;
+  --cj-enterprise-muted: #5d726d;
+  --cj-enterprise-line: #cbdad5;
+  --cj-enterprise-panel: #f4f7f6;
+}
+.app .mode-gateway,
+.app .assistant-mode-bar,
+.app .assistant-deep-card,
+.app .assistant-deep-bar,
+.app #deepCommandBox,
+.app #assistantInfo,
+.app .chat,
+.app .prompt,
+.app .quick,
+.app #textOptions {
+  display: none !important;
+}
+.app .top,
+.app .report-card,
+.app .card,
+.app .copilot,
+.app .assistant-quick-panel,
+.app .qf-progress,
+.app .qf-primary-action,
+.app .qf-profile,
+.app .qf-options,
+.app .modal-mask > *,
+.app .report-preview {
+  border-radius: 4px !important;
+}
+.app .top {
+  border-bottom-color: var(--cj-enterprise-line);
+  box-shadow: 0 1px 0 rgba(22, 59, 54, .04);
+}
+.app .btn,
+.app input,
+.app textarea,
+.app select,
+.app .quick button,
+.app .choice-trigger,
+.app .choice-menu,
+.app .mode-segment,
+.app .mode-segment button {
+  border-radius: 3px !important;
+  box-shadow: none !important;
+}
+.app .btn {
+  min-height: 34px;
+  border-color: var(--cj-enterprise-line);
+  color: var(--cj-enterprise-ink);
+  font-weight: 650;
+}
+.app .btn.primary {
+  border-color: #126b63;
+  background: #126b63;
+}
+.app .btn:hover,
+.app input:focus,
+.app textarea:focus,
+.app select:focus {
+  border-color: #126b63;
+  box-shadow: 0 0 0 2px rgba(18, 107, 99, .10) !important;
+}
+.app .chip,
+.app .pill {
+  border-radius: 3px;
+}
+.app .side,
+.app .copilot {
+  background: var(--cj-enterprise-panel);
+}
+.app .copilot {
+  border-left-color: var(--cj-enterprise-line);
+}
+.app .assistant-quick-panel {
+  margin: 16px 0 0;
+  padding: 18px;
+  border: 1px solid var(--cj-enterprise-line);
+  background: #fff;
+  box-shadow: 0 4px 12px rgba(22, 59, 54, .05);
+}
+.app .assistant-quick-card {
+  display: grid;
+  gap: 9px;
+}
+.app .assistant-quick-card b {
+  color: var(--cj-enterprise-ink);
+  font-size: 19px;
+  letter-spacing: .01em;
+}
+.app .assistant-quick-card small {
+  color: var(--cj-enterprise-muted);
+  line-height: 1.65;
+}
+.app .assistant-quick-card .btn {
+  justify-self: start;
+  margin-top: 4px;
+}
+.app .assistant-quick-kicker,
+.app .qf-primary-kicker,
+.app .eyebrow {
+  color: #167567;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .16em;
+}
+.app .assistant-quick-panel-ready {
+  padding: 0;
+  background: #f8faf9;
+}
+.app .assistant-quick-panel-ready .assistant-quick-header {
+  padding: 17px 18px;
+  border-bottom: 1px solid var(--cj-enterprise-line);
+  background: #fff;
+}
+.app .assistant-quick-panel-ready .assistant-quick-header h3 {
+  margin: 5px 0 3px;
+  color: var(--cj-enterprise-ink);
+  font-size: 21px;
+}
+.app .assistant-quick-panel-ready .assistant-quick-header p,
+.app .qf-profile small,
+.app .qf-options span,
+.app .qf-primary-action small {
+  color: var(--cj-enterprise-muted);
+}
+.app .assistant-quick-panel-ready > .qf-summary,
+.app .assistant-quick-panel-ready > .qf-primary-action,
+.app .assistant-quick-panel-ready > .qf-profile,
+.app .assistant-quick-panel-ready > .qf-options,
+.app .assistant-quick-panel-ready > .qf-progress {
+  margin: 12px 14px 0;
+}
+.app .assistant-quick-panel-ready > footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px;
+  margin-top: 14px;
+  border-top: 1px solid var(--cj-enterprise-line);
+  background: #fff;
+}
+.app .tree-item.active {
+  box-shadow: inset 3px 0 0 #126b63;
+}
+.app .card-head {
+  min-height: 48px;
+  color: var(--cj-enterprise-ink);
+}
+.app .editor,
+.app .contextInput,
+.app .data-table input {
+  border-color: #bdcfca;
+}
+@media (max-width: 1250px) {
+  .app .assistant-quick-panel {
+    margin-top: 10px;
+  }
+}

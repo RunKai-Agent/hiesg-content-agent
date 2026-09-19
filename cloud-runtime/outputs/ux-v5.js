@@ -26,7 +26,7 @@
     return data;
   };
   const post = (url, body = {}) => request(url, { method: "POST", body: JSON.stringify(body) });
-  let assistantMode = localStorage.getItem("chengjian_assistant_mode") === "deep" ? "deep" : "quick";
+  let assistantMode = "quick";
   let quickFillAbortController = null;
   let quickFillStopRequested = false;
   const GENERATION_BATCH_SIZE = 10;
@@ -108,26 +108,23 @@
   }
 
   function setAssistantMode(next, openDialog = false) {
-    assistantMode = next === "deep" ? "deep" : "quick"; localStorage.setItem("chengjian_assistant_mode", assistantMode);
-    const copilot = $(".copilot"), deep = assistantMode === "deep";
-    copilot?.classList.toggle("assistant-deep-active", deep);
-    $("#assistantQuickPanel")?.classList.toggle("hidden", deep);
-    $("#chat")?.classList.toggle("assistant-hidden", !deep);
-    $(".prompt")?.classList.toggle("assistant-hidden", !deep);
-    $("#deepCommandBox")?.classList.toggle("assistant-hidden", !deep);
-    $(".assistant-mode-bar")?.querySelectorAll("[data-assistant-mode]").forEach(button => button.classList.toggle("active", button.dataset.assistantMode === assistantMode));
-    const deepControl = $('[data-text-mode="deep"]');
-    if (deep && deepControl && $("#textMode")?.value !== "deep") deepControl.click();
-    if (!deep && $("#textMode")) $("#textMode").value = "quick";
-    if (openDialog && !deep) openQuickFillDialog();
+    assistantMode = "quick";
+    localStorage.removeItem("chengjian_assistant_mode");
+    $(".copilot")?.classList.remove("assistant-deep-active");
+    $("#assistantQuickPanel")?.classList.remove("hidden");
+    $("#chat")?.classList.add("assistant-hidden");
+    $(".prompt")?.classList.add("assistant-hidden");
+    $(".quick")?.classList.add("assistant-hidden");
+    $("#deepCommandBox, #assistantDeepBar, #assistantInfo")?.remove();
+    $("#textMode") && ($("#textMode").value = "quick");
+    if (openDialog) openQuickFillDialog();
   }
 
   function renderQuickIntro(panel) {
     if (!panel) return;
     panel.className = "assistant-quick-panel"; panel.dataset.ready = "";
-    panel.innerHTML = '<div class="assistant-mode-landing"><section class="assistant-mode-card assistant-quick-card"><span class="assistant-quick-kicker">QUICK GENERATION</span><b>按披露项批量生成</b><small>每项独立分析当前企业资料，生成候选正文后进入人工审批。</small><button type="button" class="btn primary" id="quickFillLaunch">开始生成</button></section><section class="assistant-mode-card assistant-deep-card"><span class="assistant-quick-kicker">DEEP THINKING</span><b>进入深度思考</b><small>围绕正文、数据表与配图进行多轮对话和审阅。</small><button type="button" class="btn" id="deepModeLaunch">跳转深度思考</button></section></div>';
-    $("#quickFillLaunch", panel).onclick = () => setAssistantMode("quick", true);
-    $("#deepModeLaunch", panel).onclick = () => setAssistantMode("deep");
+    panel.innerHTML = '<div class="assistant-quick-card"><span class="assistant-quick-kicker">QUICK FILL</span><b>快速填报整份报告</b><small>按披露项分组调用轻量模型，自动定位并写入正文；已有内容默认覆盖。</small><button type="button" class="btn primary" id="quickFillLaunch">开始快速填报</button></div>';
+    $("#quickFillLaunch", panel).onclick = () => openQuickFillDialog();
   }
 
   function ensureAssistantResources() {
@@ -149,21 +146,11 @@
       const panel = document.createElement("section"); panel.id = "assistantQuickPanel"; panel.className = "assistant-quick-panel";
       title.insertAdjacentElement("afterend", panel); renderQuickIntro(panel);
     }
-    if (!$("#assistantInfo")) {
-      const info = document.createElement("details"); info.id = "assistantInfo"; info.className = "assistant-info-collapsible"; info.open = true;
-      info.innerHTML = '<summary><span><b>生成边界与使用提示</b><small>关键信息可收起</small></span><span class="assistant-info-status">受控生成</span></summary><div class="assistant-info-body"><p>只使用当前披露项已填写资料与披露要求；资料缺失时会标注“待补充”，不会虚构企业事实。</p><div class="assistant-info-grid"><span>01&nbsp; 补充事实与口径</span><span>02&nbsp; 深度生成并审阅</span><span>03&nbsp; 确认后写入正文</span></div></div>';
-      $("#chat", copilot)?.insertAdjacentElement("beforebegin", info) || title.insertAdjacentElement("afterend", info);
-    }
-    if (!$("#assistantDeepBar")) {
-      const bar = document.createElement("section"); bar.id = "assistantDeepBar"; bar.className = "assistant-deep-bar";
-      bar.innerHTML = '<div><span class="assistant-quick-kicker">DEEP THINKING</span><b>深度思考工作区</b><small>保留对话与审阅信息，支持文本、数据表、配图协同处理。</small></div><button type="button" class="btn" id="assistantQuickJump">返回快速填写</button>';
-      $("#assistantInfo", copilot)?.insertAdjacentElement("beforebegin", bar) || $("#chat", copilot)?.insertAdjacentElement("beforebegin", bar);
-      $("#assistantQuickJump", bar).onclick = () => setAssistantMode("quick");
-    }
-    // 深度思考区保持聚焦在对话，不重复展示当前项管理入口。
-    ensureDeepCommandBox();
-    $("#textOptions")?.classList.add("assistant-hidden"); $(".quick")?.classList.add("assistant-hidden");
-    setAssistantMode(assistantMode);
+    $("#assistantInfo, #assistantDeepBar, #deepCommandBox", copilot)?.remove();
+    $("#chat", copilot)?.classList.add("assistant-hidden");
+    $(".prompt, .quick", copilot)?.classList.add("assistant-hidden");
+    $("#textOptions")?.classList.add("assistant-hidden");
+    setAssistantMode("quick");
   }
 
   async function refreshAssets(force = false) {
@@ -349,11 +336,7 @@
     return { start: Math.min(...sameChapter.map(row => Number(row.pageIndex) || 1), Number(item?.pageIndex) || 1), end: Math.max(...sameChapter.map(row => Number(row.pageIndex) || 1), Number(item?.pageIndex) || 1) };
   }
   function selectionFrom(mask) {
-    const item = currentItem(), method = $("input[name=qf-method]:checked", mask)?.value || "page";
-    if (method === "all") return allItems();
-    if (method === "items") return [...mask.querySelectorAll("[data-qf-item]:checked")].map(input => items().find(row => String(row.id) === input.value)).filter(Boolean);
-    const start = Number($("#qfStart", mask)?.value), end = Number($("#qfEnd", mask)?.value);
-    return items().filter(row => Number(row.pageIndex) >= start && Number(row.pageIndex) <= end);
+    return allItems();
   }
   function updateQuickSummary(mask, existing = new Map()) {
     const selected = selectionFrom(mask), filled = selected.filter(item => existing.get(String(item.id))?.content?.trim()).length;
@@ -443,6 +426,25 @@
 
   function openQuickFillDialog() {
     const mask = $("#assistantQuickPanel"); if (!mask) return;
+    if (mask.dataset.ready !== "1") {
+      const totalItems = allItems().length;
+      mask.dataset.ready = "1";
+      mask.classList.add("assistant-quick-panel-ready");
+      mask.innerHTML = [
+        '<div class="assistant-quick-header"><div><span class="eyebrow">QUICK FILL</span><h3>快速填报</h3><p>整份报告按披露项分组生成，已有正文默认覆盖；生成过程中可随时停止。</p></div><button class="btn ghost" type="button" data-qf-close>收起</button></div>',
+        `<div class="qf-summary" id="qfSummary"><b>正在读取当前报告…</b></div>`,
+        `<section class="qf-primary-action"><div><span class="qf-primary-kicker">正式填报</span><b>生成全部披露项</b><small>共 ${totalItems} 项；每组最多 10 项、并行调用轻量模型，完成一项就写入一项。</small></div><button type="button" class="btn primary" data-qf-one-click>开始生成</button></section>`,
+        '<section class="qf-profile"><div><b>补充说明（可选）</b><small>企业资料会自动作为生成依据，这里只补充本次报告的业务场景或重点口径。</small></div><textarea id="qfProfile" rows="3" placeholder="例如：报告期内主要服务对象、重点经营场景或希望体现的数据口径。">' + escape(savedQuickProfile()) + '</textarea></section>',
+        '<div class="qf-options"><div class="qf-overwrite-row"><div class="qf-option-copy"><b>已有正文</b><span>快速填报默认覆盖，生成结果直接写入当前报告。</span></div><div class="qf-choice-row"><label><input type="radio" name="qf-overwrite" value="overwrite" checked>覆盖</label></div></div><div class="qf-asset-copy"><b>附属内容</b><span>表格默认开启，流程图按需开启。</span></div><div class="qf-asset-row"><label><input type="checkbox" id="qfTable" checked>表格</label><label><input type="checkbox" id="qfFlow">流程图</label></div></div>',
+        '<div class="qf-progress hidden" id="qfProgress"><div class="qf-progress-head"><div class="qf-progress-label">准备开始…</div><button class="btn qf-stop" type="button" id="qfStopButton" disabled>停止</button></div><div class="qf-progress-track"><i></i></div><div class="qf-progress-log"></div></div>',
+        '<footer><button class="btn" type="button" data-qf-close>收起</button><button class="btn primary" type="button" id="qfStartButton">开始生成</button></footer>',
+      ].join("");
+      const close = () => { if (!mask.dataset.qfRunning) mask.classList.add("hidden"); };
+      mask.querySelectorAll("[data-qf-close]").forEach(button => button.onclick = close);
+      $("#qfStartButton", mask).onclick = () => runQuickFill(mask);
+      $("[data-qf-one-click]", mask).onclick = () => runQuickFillOneClick(mask);
+      request(`/api/filing/?reportId=${encodeURIComponent(reportId())}`).then(result => { mask._existing = new Map((result.data || []).map(row => [String(row.item_id), row])); updateQuickSummary(mask, mask._existing); }).catch(() => updateQuickSummary(mask));
+    }
     if (mask.dataset.ready === "1") { mask.classList.remove("hidden"); return; }
     const active = currentItem(), bounds = pageBounds(active), groups = groupedItems(), totalItems = allItems().length; mask.dataset.ready = "1"; mask.classList.add("assistant-quick-panel-ready");
     const tree = Object.entries(groups).map(([chapter, list]) => `<details class="qf-group" ${chapter === active?.l1 ? "open" : ""}><summary><label><input type="checkbox" data-qf-group="${escape(chapter)}"><span>${escape(chapter)}</span></label><em>${list.length} 项</em></summary><div class="qf-group-items">${list.map(item => `<label class="qf-item" data-qf-label="${escape(`${item.l1} ${item.l2} ${item.item}`.toLowerCase())}"><input type="checkbox" data-qf-item value="${escape(item.id)}" ${String(item.id) === String(active?.id) ? "checked" : ""}><span><b>P${escape(item.pageIndex)}</b>${escape(item.item)}</span></label>`).join("")}</div></details>`).join("");

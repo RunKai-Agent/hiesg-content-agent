@@ -1,5 +1,5 @@
 (() => {
-  let mode = "text", generationMode = localStorage.getItem("chengjian_generation_mode") === "deep" ? "deep" : "quick";
+  let mode = "text", generationMode = "quick";
   const $ = (s, r = document) => r.querySelector(s);
   const request = async (url, method = "GET", body) => {
     const token = localStorage.getItem("chengjian_token") || "";
@@ -20,11 +20,11 @@
   const assetLabel = type => ({ chart: "统计图", flowchart: "流程图", visual: "图片" })[type] || "候选内容";
   function paintGenerationMode() {
     const options = $("#textOptions"); if (!options) return;
-    const chosen = $("#textMode")?.value || generationMode;
+    const chosen = "quick";
     options.querySelectorAll("[data-text-mode]").forEach(button => {
       const active = button.dataset.textMode === chosen;
       button.classList.toggle("active", active); button.setAttribute("aria-pressed", String(active));
-      button.style.cssText = `display:block;width:100%;min-height:40px;margin:0;padding:6px 10px;border:1px solid ${active ? "#126b63" : "#cfdfda"};border-radius:10px;background:${active ? "#126b63" : "#fff"};color:${active ? "#fff" : "#355a53"};font:750 14px/1.2 \"PingFang SC\",\"Microsoft YaHei\",sans-serif;box-shadow:${active ? "0 4px 10px rgba(18,107,99,.24)" : "none"};cursor:pointer`;
+      button.style.cssText = `display:block;width:100%;min-height:40px;margin:0;padding:6px 10px;border:1px solid ${active ? "#126b63" : "#cfdfda"};border-radius:4px;background:${active ? "#126b63" : "#fff"};color:${active ? "#fff" : "#355a53"};font:750 14px/1.2 \"PingFang SC\",\"Microsoft YaHei\",sans-serif;box-shadow:none;cursor:pointer`;
     });
   }
   const assetCard = asset => `<article class="asset-candidate" data-asset="${asset.id}"><div class="asset-thumb"><img src="${asset.dataUrl}" alt="候选${assetLabel(asset.assetType)}" title="点击放大预览"><span>点击放大</span></div><div class="asset-copy"><b>${assetLabel(asset.assetType)}候选</b><span class="source-badge">${asset.sourceType === "system" ? "系统生成" : "AI 生成"}${asset.model ? ` · ${escape(asset.model)}` : ""}</span><span>等待你确认插入当前报告项</span></div><div class="asset-actions"><button class="btn primary" data-adopt>确认插入</button><button class="btn reject" data-reject>拒绝</button></div></article>`;
@@ -132,10 +132,10 @@
     }
     const tabs = quick.querySelector(".ai-mode-tabs"); tabs.innerHTML = '<button class="ai-mode active" data-mode="text">文本</button><button class="ai-mode" data-mode="table">表格</button><button class="ai-mode" data-mode="flow">流程图</button>';
     quick.querySelector(".ai-mode-hint")?.remove();
-    const textOptions = document.createElement("div"); textOptions.className = "generation-mode-control"; textOptions.id = "textOptions"; textOptions.style.cssText = "display:block;width:100%;margin:10px 0;padding:0"; textOptions.innerHTML = `<div class="mode-segment" role="group" aria-label="生成模式"><button type="button" aria-pressed="false" data-text-mode="quick">快速生成</button><button type="button" aria-pressed="false" data-text-mode="deep">深度思考</button></div><input id="textMode" type="hidden" value="${generationMode}">`; tabs.insertAdjacentElement("afterend", textOptions);
-    $(".mode-segment", textOptions).style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;min-height:52px;gap:5px;padding:5px;border:1px solid #c7ddd6;border-radius:14px;background:#eef6f3";
+    const textOptions = document.createElement("div"); textOptions.className = "generation-mode-control"; textOptions.id = "textOptions"; textOptions.style.cssText = "display:none;width:100%;margin:10px 0;padding:0"; textOptions.innerHTML = '<input id="textMode" type="hidden" value="quick">'; tabs.insertAdjacentElement("afterend", textOptions);
+    $(".mode-segment", textOptions)?.style && ($(".mode-segment", textOptions).style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;min-height:52px;gap:5px;padding:5px;border:1px solid #c7ddd6;border-radius:4px;background:#eef6f3");
     quick.querySelectorAll("button[data-q]").forEach(button => button.remove());
-    quick.querySelectorAll("[data-text-mode]").forEach(button => button.onclick = event => { event.preventDefault(); event.stopPropagation(); generationMode = button.dataset.textMode; localStorage.setItem("chengjian_generation_mode", generationMode); $("#textMode").value = generationMode; paintGenerationMode(); if (mode === "flow") syncFlowAction(); else setMode("text", originalSend); });
+    quick.querySelectorAll("[data-text-mode]").forEach(button => button.onclick = event => { event.preventDefault(); event.stopPropagation(); generationMode = "quick"; $("#textMode").value = "quick"; paintGenerationMode(); if (mode === "flow") syncFlowAction(); else setMode("text", originalSend); });
     paintGenerationMode();
     decorateChoice("flowLayout"); decorateChoice("flowTheme"); decorateChoice("flowStyle");
     quick.querySelectorAll(".ai-mode").forEach(button => button.onclick = () => setMode(button.dataset.mode, originalSend));

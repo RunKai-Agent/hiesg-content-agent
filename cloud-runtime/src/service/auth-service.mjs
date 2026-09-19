@@ -59,6 +59,37 @@ export async function updateManagedUser(userId, changes = {}) {
   return result.rows[0];
 }
 
+export async function deleteManagedUser(userId) {
+  const client = await POOL.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query(
+      "SELECT id, username, role, account_status FROM users WHERE id = $1 FOR UPDATE",
+      [userId],
+    );
+    const user = result.rows[0];
+    if (!user || user.role !== "employee") throw new Error("只能删除员工账号，总管理员账号受保护");
+    if (user.account_status !== "revoked") throw new Error("请先收回账号权限，再执行删除");
+    const [reports, usage] = await Promise.all([
+      client.query("SELECT COUNT(*)::INT AS count FROM reports WHERE user_id = $1", [userId]),
+      client.query("SELECT COUNT(*)::INT AS count FROM usage_logs WHERE user_id = $1", [userId]),
+    ]);
+    const reportCount = Number(reports.rows[0]?.count || 0);
+    const usageCount = Number(usage.rows[0]?.count || 0);
+    if (reportCount > 0 || usageCount > 0) {
+      throw new Error(`该账号已有留档数据（${reportCount} 份报告、${usageCount} 条调用记录），不能删除，只能收回权限`);
+    }
+    await client.query("DELETE FROM users WHERE id = $1 AND role = 'employee'", [userId]);
+    await client.query("COMMIT");
+    return user;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 export async function login(username, password) {
   if (!JWT_SECRET) throw new Error("服务端未配置 JWT_SECRET");
   if (!username || !password) throw new Error("用户名和密码不能为空");

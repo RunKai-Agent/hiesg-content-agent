@@ -6,7 +6,7 @@ import { buildStandardApplicabilitySuggestions } from "../service/standard-appli
 import { getClauseCrosswalk, getTemplateItems } from "../templates/chengjian-template.mjs";
 import POOL from "../db/pool.mjs";
 import { loadQualityTestArchive, qualityTestItem, qualityTestSnapshot } from "../service/quality-test-review.mjs";
-import { createManagedUser, updateManagedUser } from "../service/auth-service.mjs";
+import { createManagedUser, deleteManagedUser, updateManagedUser } from "../service/auth-service.mjs";
 
 const router = Router();
 
@@ -641,6 +641,17 @@ router.patch("/users/:userId", adminMiddleware, async (req, res) => {
       billingEnabled: req.body?.billingEnabled,
       orderLabel: req.body?.orderLabel,
     });
+    res.json({ ok: true, data: user });
+  } catch (error) {
+    res.status(400).json({ ok: false, error: error.message });
+  }
+});
+
+router.delete("/users/:userId", adminMiddleware, async (req, res) => {
+  try {
+    const userId = Number.parseInt(req.params.userId, 10);
+    if (!Number.isInteger(userId) || userId < 1) throw new Error("用户编号无效");
+    const user = await deleteManagedUser(userId);
     res.json({ ok: true, data: user });
   } catch (error) {
     res.status(400).json({ ok: false, error: error.message });

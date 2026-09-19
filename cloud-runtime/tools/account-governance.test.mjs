@@ -22,10 +22,24 @@ test("创建员工账号不会把内部 API 密钥返回给浏览器", () => {
 test("总账号管理只允许 wang 所属的 owner 角色", () => {
   const middleware = read("../src/middleware/auth.mjs");
   const admin = read("../src/routes/admin.mjs");
+  const authService = read("../src/service/auth-service.mjs");
   assert.match(middleware, /OWNER_USERNAME/);
   assert.match(middleware, /req\.role !== "owner"/);
   assert.match(admin, /router\.post\("\/users"/);
   assert.match(admin, /router\.patch\("\/users\/:userId"/);
+  assert.match(admin, /router\.delete\("\/users\/:userId"/);
+  assert.match(authService, /只能删除员工账号/);
+  assert.match(authService, /不能删除，只能收回权限/);
+});
+
+test("管理员端删除动作有二次确认且页面保留工作台层级", () => {
+  const ops = read("../outputs/ops.js");
+  const css = read("../outputs/account-management.css");
+  assert.match(ops, /window\.confirm\(`确定删除/);
+  assert.match(ops, /method: "DELETE"/);
+  assert.match(ops, /ops-summary/);
+  assert.match(css, /\.ops-header/);
+  assert.match(css, /\.ops-stat/);
 });
 
 test("员工账号中心只读取当前账号的用量", () => {

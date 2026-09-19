@@ -1,4 +1,19 @@
-.account-management-card { margin: 18px auto; width: min(1100px, calc(100% - 32px)); border-color: #d4dde2 !important; background: #fff !important; }
+.ops-page { min-height: 100vh; background: #f4f6f8; }
+.ops-shell { width: min(1180px, calc(100% - 40px)); margin: 0 auto; padding: 32px 0 8px; }
+.ops-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 28px 30px; border-color: #d3dce1 !important; background: #fff !important; }
+.ops-kicker { display: block; color: #607989; font-size: 11px; font-weight: 800; letter-spacing: .18em; }
+.ops-header h1 { margin: 8px 0 5px; color: #273847; font-size: clamp(28px, 4vw, 42px); letter-spacing: -.03em; }
+.ops-header p { margin: 0; color: #677681; font-size: 13px; }
+.ops-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
+.ops-stat { min-height: 122px; padding: 19px 20px; border: 1px solid #d5dde2; background: #fff; box-shadow: 0 5px 16px rgba(39, 56, 71, .05); }
+.ops-stat span, .ops-stat small { display: block; color: #677681; font-size: 12px; }
+.ops-stat b { display: block; margin: 10px 0 5px; color: #273847; font-size: 28px; line-height: 1.1; }
+.ops-overview { margin: 0; border-color: #d5dde2 !important; }
+.ops-overview .card-head { align-items: flex-start; padding: 17px 20px; }
+.ops-overview .card-head b, .ops-overview .card-head small { display: block; }
+.ops-overview .card-head small { margin-top: 4px; color: #677681; font-size: 12px; font-weight: 400; }
+.ops-overview .card-body { padding: 0 20px 20px; }
+.account-management-card { margin: 18px auto; width: min(1180px, calc(100% - 40px)); border-color: #d4dde2 !important; background: #fff !important; }
 .account-management-card .card-head { color: #273847 !important; border-color: #d4dde2 !important; }
 .account-management-card .card-body { color: #536673; }
 .account-create-form { display: grid; grid-template-columns: repeat(5, minmax(120px, 1fr)) auto; gap: 10px; align-items: end; margin: 18px 0 22px; padding: 16px; border: 1px solid #d8e0e5; background: #f5f7f8; }
@@ -16,5 +31,8 @@
 .account-management-card .btn { border-radius: 0 !important; margin: 2px; padding: 7px 9px; font-size: 11px; }
 .account-management-card .btn.primary { background: #3c5365 !important; border-color: #3c5365 !important; }
 .account-management-card .btn.reject { color: #925a3a !important; border-color: #d9bcae !important; background: #fff !important; }
+.account-management-card .btn.account-delete { color: #8d4c45 !important; border-color: #e0c2bd !important; background: #fff7f5 !important; }
+.account-management-card .btn.account-delete:hover { color: #fff !important; border-color: #9b554d !important; background: #9b554d !important; }
 .account-locked { color: #7a8992; font-size: 11px; }
-@media (max-width: 900px) { .account-create-form { grid-template-columns: repeat(2, minmax(120px, 1fr)); } .account-create-form .btn { min-height: 34px; } }
+@media (max-width: 900px) { .ops-shell { width: min(100% - 24px, 1180px); padding-top: 18px; } .ops-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } .account-management-card { width: calc(100% - 24px); } .account-create-form { grid-template-columns: repeat(2, minmax(120px, 1fr)); } .account-create-form .btn { min-height: 34px; } }
+@media (max-width: 560px) { .ops-header { padding: 22px 18px; } .ops-summary { gap: 8px; } .ops-stat { min-height: 105px; padding: 14px; } .ops-stat b { font-size: 23px; } }

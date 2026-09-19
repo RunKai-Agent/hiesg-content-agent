@@ -8,7 +8,15 @@ test("自助注册关闭，登录会校验账号状态", () => {
   const auth = read("../src/routes/auth.mjs");
   const middleware = read("../src/middleware/auth.mjs");
   assert.match(auth, /SELF_REGISTRATION_DISABLED/);
+  assert.match(auth, /getUserById/);
+  assert.match(auth, /ACCOUNT_REVOKED/);
   assert.match(middleware, /account_status !== "active"/);
+});
+
+test("创建员工账号不会把内部 API 密钥返回给浏览器", () => {
+  const service = read("../src/service/auth-service.mjs");
+  assert.match(service, /return \{ user: result\.rows\[0\] \}/);
+  assert.doesNotMatch(service, /return \{ apiKey, user:/);
 });
 
 test("总账号管理只允许 wang 所属的 owner 角色", () => {
@@ -36,4 +44,11 @@ test("正式填报提供账号与用量入口并采用中性蓝灰配色", () =>
   assert.match(app, /window\.location\.href = "\/account"/);
   assert.match(css, /--brand: #3c5365/);
   assert.match(css, /Final neutral slate pass/);
+});
+
+test("来源校验失败返回可识别的 JSON 错误", () => {
+  const server = read("../src/server/server.mjs");
+  assert.match(server, /X-Content-Type-Options/);
+  assert.match(server, /X-Frame-Options/);
+  assert.match(server, /UNTRUSTED_ORIGIN/);
 });

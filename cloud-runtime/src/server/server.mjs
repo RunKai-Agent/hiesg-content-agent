@@ -15,6 +15,14 @@ const QUALITY_TEST_HTML = path.join(ROOT, "outputs", "quality-test-review.html")
 
 const app = express();
 const server = http.createServer(app);
+app.disable("x-powered-by");
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  next();
+});
 
 const allowedOrigins = (process.env.APP_ORIGIN || "").split(",").map(value => value.trim()).filter(Boolean);
 app.use(cors(allowedOrigins.length ? {
@@ -94,6 +102,14 @@ app.get("/", async (_, res) => {
   } catch (e) {
     res.status(500).send("页面加载失败");
   }
+});
+
+// 将来源校验失败转换成稳定的 JSON 响应，避免浏览器收到 Express 默认错误页后表现为空白。
+app.use((error, req, res, next) => {
+  if (error?.message === "不受信任的来源") {
+    return res.status(403).json({ ok: false, code: "UNTRUSTED_ORIGIN", error: "当前访问来源未被允许" });
+  }
+  return next(error);
 });
 
 initWSS(server);

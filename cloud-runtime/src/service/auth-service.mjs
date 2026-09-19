@@ -34,7 +34,8 @@ export async function createManagedUser({ username, password, tokenBudget = 5000
      RETURNING id, username, role, account_status, token_budget, billing_enabled, billing_limit, order_label, created_at`,
     [String(username).trim(), hash, apiKeyHash, normalizedBudget, normalizedLimit, String(orderLabel || "").trim().slice(0, 160)]
   );
-  return { apiKey, user: result.rows[0] };
+  // api_key 仅保留服务端哈希；创建账号接口不再把原始密钥返回给浏览器。
+  return { user: result.rows[0] };
 }
 
 export async function updateManagedUser(userId, changes = {}) {

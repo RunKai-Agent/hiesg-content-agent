@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { login } from "../service/auth-service.mjs";
+import { getUserById, login } from "../service/auth-service.mjs";
 
 const router = Router();
 
@@ -24,7 +24,17 @@ router.post("/verify-token", async (req, res) => {
     const JWT_SECRET = process.env.JWT_SECRET || (process.env.NODE_ENV === "production" ? "" : "hiesg-local-development-only");
     if (!JWT_SECRET) throw new Error("服务端未配置 JWT_SECRET");
     const decoded = jwt.verify(token, JWT_SECRET);
-    res.json({ ok: true, userId: decoded.userId, username: decoded.username });
+    const user = await getUserById(decoded.userId);
+    if (!user || user.account_status !== "active") {
+      return res.status(403).json({ ok: false, code: "ACCOUNT_REVOKED", error: "账号已停用，请联系工作人员" });
+    }
+    res.json({
+      ok: true,
+      userId: user.id,
+      username: user.username,
+      role: user.role,
+      account_status: user.account_status,
+    });
   } catch {
     res.status(401).json({ ok: false, error: "令牌无效" });
   }

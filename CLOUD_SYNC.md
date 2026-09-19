@@ -3,8 +3,8 @@
 ## 当前同步基准
 
 - 同步日期：2026-09-19
-- GitHub 代码发布提交：`86c9b39`（移除字数提醒质检口径）
-- 云端发布目录：`quality-review-ignore-length-20260916-86c9b39`
+- GitHub 代码发布提交：`6be8be4`（正式填报接入模型生成并默认覆盖）
+- 云端发布目录：`formal-quick-fill-overwrite-20260919-6be8be4`
 - 云端运行单元：`hiesg-fast-v3`（公网 80 端口实际代理到该实例）
 - GitHub 同步目录：`cloud-runtime/`
 - 同步方式：从云端正在运行的当前目录制作源码快照后提交到 GitHub

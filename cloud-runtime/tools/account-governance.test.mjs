@@ -42,6 +42,21 @@ test("管理员端删除动作有二次确认且页面保留工作台层级", ()
   assert.match(css, /\.ops-stat/);
 });
 
+test("主页与管理页面统一使用金言玉策品牌资产", () => {
+  const app = read("../outputs/app.js");
+  const account = read("../outputs/account-center.js");
+  const ops = read("../outputs/ops.js");
+  const css = read("../outputs/formal-filing-ui.css");
+  const server = read("../src/server/server.mjs");
+  assert.match(app, /金言玉策 ESG/);
+  assert.match(app, /brand-logo/);
+  assert.match(account, /金言玉策/);
+  assert.match(account, /sessionStorage\.getItem\("chengjian_token"\)/);
+  assert.match(ops, /金言玉策 ESG/);
+  assert.match(css, /\/brand-logo\.jpg/);
+  assert.match(server, /app\.js\?v=20260919-02/);
+});
+
 test("员工账号中心只读取当前账号的用量", () => {
   const route = read("../src/routes/account.mjs");
   const page = read("../outputs/account-center.js");

@@ -1,10 +1,20 @@
 (() => {
   const root = document.querySelector("#accountCenter");
-  const token = localStorage.getItem("chengjian_token") || "";
+  const token = sessionStorage.getItem("chengjian_token") || "";
   const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[char]));
   const money = value => Number(value || 0).toFixed(4);
   const number = value => Number(value || 0).toLocaleString("zh-CN");
   const percent = (used, total) => total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
+  const applyBrandIdentity = () => {
+    root.querySelectorAll(".account-brand").forEach(node => {
+      if (node.dataset.cjBrandIdentity === "1") return;
+      node.dataset.cjBrandIdentity = "1";
+      node.setAttribute("aria-label", "金言玉策 ESG");
+      node.innerHTML = '<span class="brand-logo" aria-hidden="true"></span><div><b>金言玉策</b><small>JINYAN YUCE ESG</small></div>';
+    });
+    document.title = "金言玉策 ESG · 账号与用量";
+  };
+  new MutationObserver(applyBrandIdentity).observe(root, { childList: true, subtree: true });
   const api = async () => {
     const response = await fetch("/api/account/overview", { headers: { Authorization: `Bearer ${token}` } });
     const body = await response.json().catch(() => ({}));
@@ -25,7 +35,8 @@
     const isOwner = account.role === "owner";
     const rows = (data.recentUsage || []).map(row => `<tr><td>${esc(row.task_type || "模型调用")}</td><td>${esc(row.model || "—")}</td><td>${number((Number(row.input_tokens) || 0) + (Number(row.output_tokens) || 0))}</td><td>${money(row.cost)}</td><td>${esc(row.created_at ? new Date(row.created_at).toLocaleString("zh-CN") : "—")}</td></tr>`).join("");
     root.innerHTML = `<div class="account-wrap"><header class="account-header"><div class="account-brand"><i class="mark"></i><div><b>澄见 ESG</b><small>账号与用量中心</small></div></div><nav><a href="/">返回正式填报</a>${isOwner ? '<a href="/ops">总账号管理</a>' : ""}<button type="button" id="logoutAccount">退出</button></nav></header><section class="account-hero"><div><span class="account-eyebrow">ACCOUNT CENTER</span><h1>账号与用量</h1><p>${esc(account.username)} · ${isOwner ? "总管理员" : "员工订单账号"}${account.order_label ? ` · ${esc(account.order_label)}` : ""}</p></div><span class="account-status">${account.account_status === "active" ? "账号正常" : "账号已停用"}</span></section><section class="account-grid"><article><span>令牌墙</span><strong>${tokenBudget ? number(usedTokens) : "—"}</strong><small>${tokenBudget ? `已使用 / ${number(tokenBudget)} tokens` : "未设置令牌上限"}</small><div class="usage-track"><i style="width:${tokenPercent}%"></i></div></article><article><span>累计计费</span><strong>${money(totalCost)}</strong><small>${account.billing_enabled && billingLimit ? `已使用 / ${money(billingLimit)}` : "计费墙未启用"}</small><div class="usage-track billing"><i style="width:${billingPercent}%"></i></div></article><article><span>当前报告</span><strong>${number(account.report_count)}</strong><small>未归档报告</small></article><article><span>模型调用</span><strong>${number(account.total_requests)}</strong><small>已记录调用次数</small></article></section><section class="account-panel"><div class="panel-head"><div><span class="account-eyebrow">USAGE LOG</span><h2>最近调用记录</h2></div><p>账号用量由系统自动累计，达到令牌墙或计费墙后将暂停模型生成。</p></div><div class="table-wrap"><table><thead><tr><th>任务</th><th>模型</th><th>令牌</th><th>费用</th><th>时间</th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="empty">暂未产生模型调用记录</td></tr>'}</tbody></table></div></section></div>`;
-    document.querySelector("#logoutAccount").onclick = () => { localStorage.removeItem("chengjian_token"); window.location.href = "/"; };
+    applyBrandIdentity();
+    document.querySelector("#logoutAccount").onclick = () => { sessionStorage.removeItem("chengjian_token"); window.location.href = "/"; };
   };
   if (!token) renderError("请先登录正式填报账号。");
   else api().then(render).catch(error => renderError(error.message));

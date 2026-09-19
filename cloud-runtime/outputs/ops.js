@@ -2,6 +2,16 @@
   const root = document.querySelector("#ops");
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]);
   const text = value => String(value ?? "").trim() || "—";
+  const applyBrandIdentity = () => {
+    root.querySelectorAll(".login-mark").forEach(node => {
+      if (node.dataset.cjBrandIdentity === "1") return;
+      node.dataset.cjBrandIdentity = "1";
+      node.setAttribute("aria-label", "金言玉策 ESG");
+      node.innerHTML = '<span class="brand-logo brand-logo-login" aria-hidden="true"></span><span><b>金言玉策</b><small>JINYAN YUCE ESG</small></span>';
+    });
+    document.title = "金言玉策 ESG · 总账号管理";
+  };
+  new MutationObserver(applyBrandIdentity).observe(root, { childList: true, subtree: true });
   const create = (tag, className = "", content) => {
     const element = document.createElement(tag);
     if (className) element.className = className;
@@ -17,6 +27,7 @@
   const login = () => {
     root.className = "login";
     root.innerHTML = `<form class="login-box" id="form"><div class="login-mark"><i class="mark"></i>澄见 ESG</div><h1>内部运营</h1><p>用于查看账号、报告数量、模型调用费用和训练样本复核。</p><label class="field">运营账号</label><input class="input" name="username" required><label class="field">密码</label><input class="input" type="password" name="password" required><label class="field">管理员密钥</label><input class="input" type="password" name="secret" required><button class="btn primary full">进入运营页</button></form>`;
+    applyBrandIdentity();
     document.querySelector("#form").onsubmit = async event => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);

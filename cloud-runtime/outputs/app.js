@@ -3,6 +3,23 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   const tokenStorage = window.sessionStorage;
   const state = { token: tokenStorage.getItem("chengjian_token") || "", report: null, reports: [], index: 0, contents: new Map(), statuses: new Map(), context: null, drafts: [], chat: [], metricDictionary: null, autosave: null, savePromise: null, changeVersion: 0, dirty: false, saving: false, workspaceMode: "filing" };
+  const applyBrandIdentity = () => {
+    document.querySelectorAll("#app .brand, #app .login-mark").forEach(node => {
+      if (node.dataset.cjBrandIdentity === "1") return;
+      node.dataset.cjBrandIdentity = "1";
+      const login = node.classList.contains("login-mark");
+      node.setAttribute("aria-label", "金言玉策 ESG");
+      node.innerHTML = login
+        ? '<span class="brand-logo brand-logo-login" aria-hidden="true"></span><span><b>金言玉策</b><small>JINYAN YUCE ESG</small></span>'
+        : '<span class="brand-logo" aria-hidden="true"></span><span>金言玉策 <small>JINYAN YUCE ESG</small></span>';
+    });
+    document.title = "金言玉策 ESG · 智能填报工作台";
+  };
+  const appBrandHost = document.querySelector("#app");
+  if (appBrandHost) {
+    new MutationObserver(applyBrandIdentity).observe(appBrandHost, { childList: true, subtree: true });
+    applyBrandIdentity();
+  }
   let authExpired = false;
   window.addEventListener("chengjian-auth-expired", () => {
     if (authExpired && document.querySelector("#auth")) return;

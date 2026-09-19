@@ -55,6 +55,7 @@ test("主页与管理页面统一使用金言玉策品牌资产", () => {
   assert.match(ops, /金言玉策 ESG/);
   assert.match(css, /\/brand-logo\.jpg/);
   assert.match(server, /app\.js\?v=20260919-02/);
+  assert.match(server, /金言玉策 ESG · 智能填报工作台/);
 });
 
 test("员工账号中心只读取当前账号的用量", () => {

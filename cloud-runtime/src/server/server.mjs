@@ -90,6 +90,8 @@ app.get("/", async (_, res) => {
   try {
     const html = await readFile(path.join(ROOT, "outputs", "esg-report-static-view.html"), "utf8");
     const versionedHtml = html
+      .replace('<title>澄见 ESG · 智能填报工作台</title>', '<title>金言玉策 ESG · 智能填报工作台</title>')
+      .replace('content="澄见 ESG 智能填报工作台，支持 AI 草稿、审核与安全填报。"', 'content="金言玉策 ESG 智能填报工作台，支持 AI 草稿、审核与安全填报。"')
       .replace('src="/report-template-simple.js"', 'src="/report-template-simple.js?v=20260901-02"')
       .replace('src="/report-template-professional.js"', 'src="/report-template-professional.js?v=20260901-02"')
        .replace('src="/app.js"', 'src="/app.js?v=20260919-02"')

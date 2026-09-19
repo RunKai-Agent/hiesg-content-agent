@@ -42,6 +42,8 @@ test("正式填报提供账号与用量入口并采用中性蓝灰配色", () =>
   const css = read("../outputs/formal-filing-ui.css");
   assert.match(app, /账号与用量/);
   assert.match(app, /window\.location\.href = "\/account"/);
+  assert.match(app, /const tokenStorage = window\.sessionStorage/);
+  assert.doesNotMatch(app, /localStorage\.setItem\("chengjian_token"/);
   assert.match(css, /--brand: #3c5365/);
   assert.match(css, /Final neutral slate pass/);
 });

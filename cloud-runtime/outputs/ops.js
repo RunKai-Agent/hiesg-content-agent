@@ -220,6 +220,41 @@
     return section;
   }
 
+  function renderAccountManagement(users) {
+    const section = create("section", "card account-management-card");
+    const header = create("div", "card-head");
+    header.append(create("span", "", "员工账号管理"));
+    header.append(create("span", "pill", "仅 wang 总管理员可操作"));
+    section.append(header);
+    const body = create("div", "card-body");
+    body.innerHTML = `<p class="guidance">新订单由总管理员创建账号；员工账号只查看自己的用量。收回权限只停用登录，不删除报告、审批和计费留档。</p><form id="createEmployeeAccount" class="account-create-form"><label>账号<input name="username" required minlength="2" maxlength="50" placeholder="例如：client_001"></label><label>初始密码<input name="password" required minlength="6" type="password" placeholder="至少 6 位"></label><label>订单备注<input name="orderLabel" maxlength="160" placeholder="例如：2026 年度报告项目"></label><label>令牌墙<input name="tokenBudget" type="number" min="1" value="500000"></label><label>计费墙<input name="billingLimit" type="number" min="0" step="0.0001" value="100"></label><button class="btn primary" type="submit">创建订单账号</button></form><div class="account-table-wrap"><table class="data-table"><thead><tr><th>账号</th><th>状态</th><th>订单</th><th>令牌墙</th><th>累计令牌</th><th>计费墙</th><th>累计费用</th><th>操作</th></tr></thead><tbody>${(Array.isArray(users) ? users : []).map(user => { const owner = user.role === "owner" || user.username === "wang"; return `<tr data-account-id="${esc(user.id)}"><td><b>${esc(user.username)}</b><small>${owner ? "总管理员" : "员工账号"}</small></td><td><span class="account-state ${user.account_status === "active" ? "active" : "revoked"}">${user.account_status === "active" ? "正常" : "已收回"}</span></td><td><input data-account-field="orderLabel" value="${esc(user.order_label || "")}" ${owner ? "disabled" : ""}></td><td><input data-account-field="tokenBudget" type="number" min="1" value="${esc(user.token_budget || 500000)}" ${owner ? "disabled" : ""}></td><td>${esc(user.used_tokens || 0)}</td><td><input data-account-field="billingLimit" type="number" min="0" step="0.0001" value="${esc(user.billing_limit || 0)}" ${owner ? "disabled" : ""}></td><td>${esc(user.total_cost || 0)}</td><td>${owner ? '<span class="account-locked">受保护</span>' : `<button type="button" class="btn account-save" data-account-action="save">保存</button><button type="button" class="btn ${user.account_status === "active" ? "reject" : "primary"}" data-account-action="toggle">${user.account_status === "active" ? "收回权限" : "恢复账号"}</button>`}</td></tr>`; }).join("") || '<tr><td colspan="8" class="empty">暂无员工账号</td></tr>'}</tbody></table></div>`;
+    section.append(body);
+    body.querySelector("#createEmployeeAccount").onsubmit = async event => {
+      event.preventDefault();
+      const form = new FormData(event.currentTarget);
+      const button = event.currentTarget.querySelector("button");
+      button.disabled = true;
+      try {
+        await api("/admin/users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(form.entries())) });
+        await dashboard();
+      } catch (error) { window.alert(error.message || "创建账号失败"); button.disabled = false; }
+    };
+    body.querySelectorAll("[data-account-action]").forEach(button => button.onclick = async () => {
+      const row = button.closest("tr");
+      const userId = row?.dataset.accountId;
+      if (!userId) return;
+      button.disabled = true;
+      try {
+        const action = button.dataset.accountAction;
+        const currentState = row.querySelector(".account-state")?.textContent === "正常";
+        const payload = { accountStatus: action === "toggle" ? (currentState ? "revoked" : "active") : undefined, orderLabel: row.querySelector('[data-account-field="orderLabel"]')?.value || "", tokenBudget: row.querySelector('[data-account-field="tokenBudget"]')?.value || 500000, billingLimit: row.querySelector('[data-account-field="billingLimit"]')?.value || 0 };
+        await api(`/admin/users/${encodeURIComponent(userId)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+        await dashboard();
+      } catch (error) { window.alert(error.message || "账号更新失败"); button.disabled = false; }
+    });
+    return section;
+  }
+
   async function dashboard() {
     try {
       const [stats, users] = await Promise.all([api("/admin/stats"), api("/admin/users")]);
@@ -228,6 +263,7 @@
       try { pendingFeedback = await api("/admin/training/feedback?limit=50"); } catch (error) { feedbackError = error.message || "请求失败"; }
       const reports = users.reduce((count, user) => count + Number(user.report_count || 0), 0);
       root.innerHTML = `<section style="width:min(1100px,calc(100% - 32px));margin:40px auto" class="card"><div class="card-head"><span>澄见 ESG · 内部运营</span><button class="btn" id="exit">退出</button></div><div class="card-body"><div class="input-grid"><div><b>账号数</b><h2>${esc(stats.total_users ?? users.length)}</h2></div><div><b>报告数</b><h2>${esc(reports)}</h2></div><div><b>累计模型费用</b><h2>${esc(stats.total_revenue ?? "0")}</h2></div></div><table class="data-table"><thead><tr><th>账号</th><th>报告数</th><th>调用次数</th><th>模型费用</th><th>最近登录</th></tr></thead><tbody>${users.map(user => `<tr><td>${esc(user.username)}</td><td>${esc(user.report_count)}</td><td>${esc(user.total_requests || 0)}</td><td>${esc(user.total_cost || 0)}</td><td>${user.last_login_at ? esc(new Date(user.last_login_at).toLocaleString()) : "—"}</td></tr>`).join("")}</tbody></table></div></section>`;
+      root.append(renderAccountManagement(users));
       root.append(renderTrainingFeedback(pendingFeedback, feedbackError));
       document.querySelector("#exit").onclick = () => { sessionStorage.clear(); login(); };
     } catch (error) {

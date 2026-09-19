@@ -3,6 +3,12 @@ CREATE TABLE IF NOT EXISTS users (
   username VARCHAR(50) UNIQUE NOT NULL,
   password_hash VARCHAR(255) NOT NULL,
   api_key VARCHAR(64) UNIQUE,
+  role VARCHAR(16) NOT NULL DEFAULT 'employee',
+  account_status VARCHAR(16) NOT NULL DEFAULT 'active',
+  token_budget BIGINT NOT NULL DEFAULT 500000,
+  billing_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  billing_limit DECIMAL(12,4) NOT NULL DEFAULT 100.0000,
+  order_label VARCHAR(160) NOT NULL DEFAULT '',
   balance DECIMAL(10,4) DEFAULT 0,
   created_at TIMESTAMP DEFAULT NOW(),
   last_login_at TIMESTAMP

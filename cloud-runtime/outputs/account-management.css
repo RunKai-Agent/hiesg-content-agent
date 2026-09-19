@@ -1,0 +1,20 @@
+.account-management-card { margin: 18px auto; width: min(1100px, calc(100% - 32px)); border-color: #d4dde2 !important; background: #fff !important; }
+.account-management-card .card-head { color: #273847 !important; border-color: #d4dde2 !important; }
+.account-management-card .card-body { color: #536673; }
+.account-create-form { display: grid; grid-template-columns: repeat(5, minmax(120px, 1fr)) auto; gap: 10px; align-items: end; margin: 18px 0 22px; padding: 16px; border: 1px solid #d8e0e5; background: #f5f7f8; }
+.account-create-form label { display: grid; gap: 6px; color: #536673; font-size: 12px; font-weight: 700; }
+.account-create-form input, .account-management-card [data-account-field] { width: 100%; min-width: 90px; height: 34px; padding: 0 9px; border: 1px solid #cbd7de; border-radius: 0; color: #273847; background: #fff; }
+.account-create-form input:focus, .account-management-card [data-account-field]:focus { outline: 0; border-color: #3c5365; box-shadow: 0 0 0 2px rgba(60, 83, 101, .12); }
+.account-table-wrap { overflow-x: auto; }
+.account-management-card .data-table { min-width: 960px; }
+.account-management-card .data-table th { color: #4e6471; background: #eef2f4; border-color: #d7e0e5; }
+.account-management-card .data-table td { color: #445a67; border-color: #e1e7ea; vertical-align: middle; }
+.account-management-card td small { display: block; margin-top: 3px; color: #7a8992; font-size: 11px; }
+.account-state { display: inline-block; padding: 4px 8px; font-size: 11px; font-weight: 700; }
+.account-state.active { color: #3c5365; background: #e7eef2; }
+.account-state.revoked { color: #925a3a; background: #f6ede7; }
+.account-management-card .btn { border-radius: 0 !important; margin: 2px; padding: 7px 9px; font-size: 11px; }
+.account-management-card .btn.primary { background: #3c5365 !important; border-color: #3c5365 !important; }
+.account-management-card .btn.reject { color: #925a3a !important; border-color: #d9bcae !important; background: #fff !important; }
+.account-locked { color: #7a8992; font-size: 11px; }
+@media (max-width: 900px) { .account-create-form { grid-template-columns: repeat(2, minmax(120px, 1fr)); } .account-create-form .btn { min-height: 34px; } }

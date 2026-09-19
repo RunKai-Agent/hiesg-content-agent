@@ -307,3 +307,42 @@
   border-color: #d6e0e6 !important;
   box-shadow: 0 18px 40px rgba(44, 74, 91, .11) !important;
 }
+
+/* Final neutral slate pass: remove the remaining pale-green cast from the
+   public login and filing surfaces while keeping status colors readable. */
+.app {
+  --cj-enterprise-ink: #273847;
+  --cj-enterprise-muted: #677681;
+  --cj-enterprise-line: #d3dce1;
+  --cj-enterprise-panel: #f4f6f8;
+  --ink: #273847;
+  --muted: #677681;
+  --line: #d5dde2;
+  --brand: #3c5365;
+  --deep: #283846;
+  --pale: #edf1f4;
+}
+.app .top, .app .side, .app .copilot, .app .card, .app .report-card {
+  background-color: #f4f6f8 !important;
+  border-color: #d5dde2 !important;
+}
+.app .card, .app .report-card, .app .assistant-quick-panel-ready, .app .qf-primary-action { box-shadow: 0 5px 16px rgba(39, 56, 71, .06) !important; }
+.app .mark, .login .mark { background: linear-gradient(145deg, #526a7c, #2f4353 58%, #263845) !important; box-shadow: 0 7px 15px rgba(47, 67, 83, .20) !important; }
+.app .btn.primary, .app .assistant-quick-panel-ready .btn.primary, .login-box .full { background: #3c5365 !important; border-color: #3c5365 !important; }
+.app .btn.primary:hover, .app .assistant-quick-panel-ready .btn.primary:hover, .login-box .full:hover { background: #2d414f !important; border-color: #2d414f !important; }
+.app .btn:hover, .app input:focus, .app textarea:focus, .app select:focus, .login-box .input:focus { border-color: #3c5365 !important; box-shadow: 0 0 0 2px rgba(60, 83, 101, .14) !important; }
+.app .tree-item.active { box-shadow: inset 3px 0 0 #3c5365 !important; background: #e7edf1 !important; }
+.app .state.online { color: #3c5365 !important; background: #e7eef2 !important; }
+.app .assistant-quick-kicker, .app .qf-primary-kicker, .app .eyebrow { color: #607989 !important; }
+.app .assistant-quick-panel-ready { border-color: #cfd9df !important; background: linear-gradient(135deg, #f7f8fa, #edf1f4) !important; }
+.app .assistant-quick-panel-ready .assistant-quick-header { border-color: #dce3e8 !important; background: #f8f9fa !important; }
+.app .assistant-quick-panel-ready .assistant-quick-header h3, .app .assistant-quick-panel-ready .qf-primary-action b { color: #304c5d !important; }
+.app .assistant-quick-panel-ready .qf-primary-action { border-color: #c9d5dc !important; background: linear-gradient(135deg, #f0f4f6, #e6edf1) !important; }
+.app .assistant-quick-panel-ready .qf-primary-action small, .app .assistant-quick-panel-ready .qf-primary-action span, .app .assistant-quick-panel-ready .qf-options span { color: #6b7b85 !important; }
+.app .assistant-quick-panel-ready .qf-options { border-color: #d5dfe4 !important; background: #f6f8f9 !important; }
+.app .assistant-quick-panel-ready .qf-progress-track { background: #dfe6ea !important; }
+.app .assistant-quick-panel-ready .qf-progress-track i { background: linear-gradient(90deg, #4b6475, #78909f) !important; }
+.app .assistant-quick-panel-ready > footer { border-color: #dce4e8 !important; background: #f8f9fa !important; }
+.login { background: radial-gradient(circle at 18% 12%, #e5edf2 0, rgba(229, 237, 242, 0) 34%), radial-gradient(circle at 86% 82%, #edf0f3 0, rgba(237, 240, 243, 0) 32%), #f5f7f9 !important; }
+.login-box .link { color: #3c5365 !important; }
+.login-box #toggle { display: none !important; }

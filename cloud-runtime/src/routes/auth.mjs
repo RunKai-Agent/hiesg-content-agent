@@ -1,16 +1,10 @@
 import { Router } from "express";
-import { register, login } from "../service/auth-service.mjs";
+import { login } from "../service/auth-service.mjs";
 
 const router = Router();
 
 router.post("/register", async (req, res) => {
-  try {
-    const { username, password } = req.body;
-    const result = await register(username, password);
-    res.json({ ok: true, token: result.token, user: result.user, apiKey: result.apiKey });
-  } catch (e) {
-    res.status(400).json({ ok: false, error: e.message });
-  }
+  res.status(403).json({ ok: false, code: "SELF_REGISTRATION_DISABLED", error: "自助注册已关闭，请联系工作人员创建订单账号" });
 });
 
 router.post("/login", async (req, res) => {

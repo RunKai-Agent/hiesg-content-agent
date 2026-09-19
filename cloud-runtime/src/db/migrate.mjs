@@ -34,6 +34,12 @@ async function addColumnIfMissing(table, column, definition) {
 }
 
 async function migrateCurrentSchema() {
+  await addColumnIfMissing("users", "role", "VARCHAR(16) NOT NULL DEFAULT 'employee'");
+  await addColumnIfMissing("users", "account_status", "VARCHAR(16) NOT NULL DEFAULT 'active'");
+  await addColumnIfMissing("users", "token_budget", "BIGINT NOT NULL DEFAULT 500000");
+  await addColumnIfMissing("users", "billing_enabled", "BOOLEAN NOT NULL DEFAULT TRUE");
+  await addColumnIfMissing("users", "billing_limit", "DECIMAL(12,4) NOT NULL DEFAULT 100.0000");
+  await addColumnIfMissing("users", "order_label", "VARCHAR(160) NOT NULL DEFAULT ''");
   await addColumnIfMissing("users", "last_login_at", "TIMESTAMP");
   await addColumnIfMissing("reports", "report_year", "VARCHAR(12) NOT NULL DEFAULT '2026'");
   await addColumnIfMissing("reports", "report_period", "VARCHAR(100) NOT NULL DEFAULT ''");

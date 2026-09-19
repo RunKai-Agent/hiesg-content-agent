@@ -6,6 +6,7 @@ import { buildStandardApplicabilitySuggestions } from "../service/standard-appli
 import { getClauseCrosswalk, getTemplateItems } from "../templates/chengjian-template.mjs";
 import POOL from "../db/pool.mjs";
 import { loadQualityTestArchive, qualityTestItem, qualityTestSnapshot } from "../service/quality-test-review.mjs";
+import { createManagedUser, updateManagedUser } from "../service/auth-service.mjs";
 
 const router = Router();
 
@@ -601,8 +602,9 @@ router.get("/daily", adminMiddleware, async (req, res) => {
 router.get("/users", adminMiddleware, async (req, res) => {
   try {
     const result = await POOL.query(
-      `SELECT u.id, u.username, u.created_at, u.last_login_at,
+      `SELECT u.id, u.username, u.role, u.account_status, u.token_budget, u.billing_enabled, u.billing_limit, u.order_label, u.created_at, u.last_login_at,
         (SELECT SUM(cost)::DECIMAL(10,4) FROM usage_logs WHERE user_id = u.id) as total_cost,
+        (SELECT COALESCE(SUM(input_tokens + output_tokens), 0)::BIGINT FROM usage_logs WHERE user_id = u.id) as used_tokens,
         (SELECT COUNT(*)::INT FROM usage_logs WHERE user_id = u.id) as total_requests,
         (SELECT COUNT(*)::INT FROM reports WHERE user_id = u.id AND status <> 'archived') as report_count
        FROM users u ORDER BY u.created_at DESC LIMIT 100`
@@ -610,6 +612,38 @@ router.get("/users", adminMiddleware, async (req, res) => {
     res.json({ ok: true, data: result.rows });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+router.post("/users", adminMiddleware, async (req, res) => {
+  try {
+    const user = await createManagedUser({
+      username: String(req.body?.username || "").trim(),
+      password: String(req.body?.password || ""),
+      tokenBudget: req.body?.tokenBudget,
+      billingLimit: req.body?.billingLimit,
+      orderLabel: req.body?.orderLabel,
+    });
+    res.status(201).json({ ok: true, data: user });
+  } catch (error) {
+    res.status(400).json({ ok: false, error: error.message });
+  }
+});
+
+router.patch("/users/:userId", adminMiddleware, async (req, res) => {
+  try {
+    const userId = Number.parseInt(req.params.userId, 10);
+    if (!Number.isInteger(userId) || userId < 1) throw new Error("用户编号无效");
+    const user = await updateManagedUser(userId, {
+      accountStatus: req.body?.accountStatus,
+      tokenBudget: req.body?.tokenBudget,
+      billingLimit: req.body?.billingLimit,
+      billingEnabled: req.body?.billingEnabled,
+      orderLabel: req.body?.orderLabel,
+    });
+    res.json({ ok: true, data: user });
+  } catch (error) {
+    res.status(400).json({ ok: false, error: error.message });
   }
 });
 

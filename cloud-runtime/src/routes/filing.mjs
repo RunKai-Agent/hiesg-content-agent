@@ -6,7 +6,7 @@ import POOL from "../db/pool.mjs";
 import { authMiddleware } from "../middleware/auth.mjs";
 import { generate, generateImage, getModelRuntimeStatus, getProvider, testProvider } from "../service/model-service.mjs";
 import { sliceParsedParagraphs } from "../db/evidence-slicer.mjs";
-import { recordUsage } from "../service/accounting-service.mjs";
+import { assertUsageAllowance, recordUsage } from "../service/accounting-service.mjs";
 import { validateSemanticQuality } from "../service/semantic-quality.mjs";
 import { retrievalLicenseStatuses, retrievalPolicyVersion } from "../service/retrieval-policy.mjs";
 import { buildCoverageMatrix } from "../service/coverage-matrix.mjs";
@@ -2552,6 +2552,7 @@ function startReportSourceAnalysis({ report, userId, sourceId, fileName, instruc
   ];
   void (async () => {
     try {
+      await assertUsageAllowance(userId, 3000);
       const timeoutCandidate = Number(process.env.ESG_SOURCE_ANALYSIS_TIMEOUT_MS || 300000);
       const timeoutMs = Number.isFinite(timeoutCandidate) ? Math.max(60000, Math.min(900000, Math.floor(timeoutCandidate))) : 300000;
       const result = await generate("chat", messages, { maxTokens: 2200, reasoningEffort: "low", timeoutMs, maxAttempts: 1 });
@@ -4380,6 +4381,7 @@ router.post("/generate-flowchart", async (req, res) => {
     let steps = fallback, meta = { sourceType: "system", providerId: "local", model: flowTemplate ? "flowchart-auto-v11.8-case-library" : "flowchart-auto-fallback-v11.8-case-library" }, usage = null, usageRecorded = true;
     if (deep) {
       if (!getProvider("draft").provider.apiKey) throw new Error("文本模型尚未配置。请由运营人员设置文本模型 Key 后再生成流程图。");
+      await assertUsageAllowance(req.userId, 3000);
       const facts = inputs.filter(row => cleanText(row.answer)).map(row => `- ${row.label}：${row.answer}`).join("\n") || "（尚未填写本项资料）";
       const tableText = tableRows.map(row => `- ${row.metric || "未命名字段"}：${row.value || "待补充"}${row.unit ? ` ${row.unit}` : ""}${row.note ? `（${row.note}）` : ""}`).join("\n") || "（本项暂无数据表记录）";
       const result = await generate("draft", [
@@ -4416,6 +4418,7 @@ router.post("/generate-chart", async (req, res) => {
     const { reportId, itemId, itemTitle, guidance, pageIndex, l1, l2, rows, chartTheme = "jade" } = req.body;
     const report = await ownedReport(reportId, req.userId);
     await assertReportIdentityReady(report);
+    await assertUsageAllowance(req.userId, 9000);
     const item = await ensureFilingItem(report, req.userId, { itemId, itemTitle, guidance, pageIndex, l1, l2 });
     const values = cleanTable(rows).map(row => ({ label: row.metric || "未命名指标", value: Number(String(row.value).replace(/,/g, "")), unit: row.unit, series: row.series || "本期" })).filter(row => Number.isFinite(row.value) && row.value >= 0).slice(0, 24);
     if (!values.length) throw new Error("请先在本项数据表中填写至少一项有效数值，再生成图表。");

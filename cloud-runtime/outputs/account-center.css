@@ -1,0 +1,41 @@
+:root { --account-ink: #273847; --account-muted: #677681; --account-line: #d5dde2; --account-surface: #ffffff; --account-ground: #f4f6f8; --account-brand: #3c5365; --account-soft: #eaf0f3; --account-warn: #a77941; }
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; color: var(--account-ink); background: var(--account-ground); font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif; }
+.account-center { min-height: 100vh; }
+.account-wrap { width: min(1180px, calc(100% - 48px)); margin: 0 auto; padding: 28px 0 48px; }
+.account-header { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-bottom: 22px; border-bottom: 1px solid var(--account-line); }
+.account-brand { display: flex; align-items: center; gap: 12px; color: var(--account-ink); letter-spacing: .02em; }
+.account-brand .mark { width: 38px; height: 38px; display: inline-block; border-radius: 8px; background: linear-gradient(145deg, #526a7c, #2f4353) !important; box-shadow: 0 6px 14px rgba(47, 67, 83, .18) !important; }
+.account-brand b { font-size: 20px; }
+.account-brand small { display: block; margin-top: 2px; color: var(--account-muted); font-size: 11px; font-weight: 500; }
+.account-header nav { display: flex; align-items: center; gap: 8px; }
+.account-header a, .account-header button { border: 0; background: transparent; color: var(--account-brand); cursor: pointer; font: inherit; font-size: 13px; text-decoration: none; padding: 8px 10px; }
+.account-header a:hover, .account-header button:hover { background: var(--account-soft); }
+.account-hero { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; padding: 40px 0 28px; }
+.account-eyebrow { color: #667f8e; font-size: 11px; font-weight: 800; letter-spacing: .16em; }
+.account-hero h1 { margin: 8px 0 8px; font-size: clamp(30px, 4vw, 44px); letter-spacing: -.04em; }
+.account-hero p { margin: 0; color: var(--account-muted); }
+.account-status { padding: 7px 12px; border: 1px solid #cbd8df; color: #3c5365; background: #eaf0f3; font-size: 12px; font-weight: 700; }
+.account-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.account-grid article, .account-panel { border: 1px solid var(--account-line); background: var(--account-surface); box-shadow: 0 5px 16px rgba(38, 56, 71, .05); }
+.account-grid article { min-height: 138px; padding: 18px; }
+.account-grid span, .account-grid small { display: block; color: var(--account-muted); font-size: 12px; }
+.account-grid strong { display: block; margin: 14px 0 6px; color: var(--account-ink); font-size: 28px; letter-spacing: -.03em; }
+.usage-track { height: 5px; margin-top: 15px; background: #e2e8ec; overflow: hidden; }
+.usage-track i { display: block; height: 100%; background: var(--account-brand); }
+.usage-track.billing i { background: var(--account-warn); }
+.account-panel { margin-top: 16px; }
+.panel-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: 22px; border-bottom: 1px solid var(--account-line); }
+.panel-head h2 { margin: 7px 0 0; font-size: 22px; }
+.panel-head p { max-width: 430px; margin: 0; color: var(--account-muted); font-size: 12px; line-height: 1.7; text-align: right; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; min-width: 700px; border-collapse: collapse; }
+th, td { padding: 13px 16px; border-bottom: 1px solid #e4e9ec; text-align: left; font-size: 12px; }
+th { color: #516673; background: #f1f4f6; font-weight: 700; }
+td { color: #405462; }
+.empty { padding: 30px 16px; color: var(--account-muted); text-align: center; }
+.account-error { width: min(460px, calc(100% - 40px)); margin: 15vh auto 0; padding: 34px; border: 1px solid var(--account-line); background: #fff; box-shadow: 0 14px 30px rgba(38, 56, 71, .08); }
+.account-error h1 { margin: 26px 0 10px; font-size: 26px; }
+.account-error p { color: var(--account-muted); line-height: 1.7; }
+.account-button { display: inline-block; margin-top: 14px; padding: 11px 16px; color: #fff; background: var(--account-brand); text-decoration: none; }
+@media (max-width: 760px) { .account-wrap { width: min(100% - 28px, 1180px); padding-top: 16px; } .account-header { align-items: flex-start; } .account-header nav { flex-wrap: wrap; justify-content: flex-end; } .account-hero { align-items: flex-start; flex-direction: column; padding-top: 28px; } .account-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .panel-head { align-items: flex-start; flex-direction: column; } .panel-head p { text-align: left; } }

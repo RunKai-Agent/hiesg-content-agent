@@ -449,7 +449,7 @@
     mask.innerHTML = [
       `<div class="assistant-quick-header"><div><span class="eyebrow">BATCH GENERATION</span><h3>一键生成工作台</h3><p>10项一组、每组6项并行调用轻量模型；每项独立分析，完成后进入人工审批。</p></div><button class="btn ghost" type="button" data-qf-close>返回简介</button></div>`,
       `<div class="qf-summary" id="qfSummary"><b>正在读取当前报告…</b></div>`,
-      `<section class="qf-primary-action"><div><span class="qf-primary-kicker">推荐操作</span><b>一键生成本报告</b><small>自动处理未填写的 ${totalItems} 项，按10项一组并行调用轻量模型，已填写正文默认跳过。</small></div><button type="button" class="btn primary" data-qf-one-click data-qf-mode="all">一键生成</button></section>`,
+      `<section class="qf-primary-action"><div><span class="qf-primary-kicker">推荐操作</span><b>一键生成本报告</b><small>自动处理 ${totalItems} 项，按10项一组并行调用轻量模型；已有正文默认覆盖。</small></div><button type="button" class="btn primary" data-qf-one-click data-qf-mode="all">一键生成</button></section>`,
       `<details class="qf-advanced"><summary><span><b>更多设置</b><small>企业简档、填报范围、表格和流程图</small></span><em>按需展开</em></summary><div class="qf-advanced-body">`,
       `<section class="qf-profile"><div><b>生成补充说明（可选）</b><small>企业主资料会自动作为生成依据；这里仅补充报告期内的业务场景或重点口径，不替代企业资料。</small></div><textarea id="qfProfile" rows="3" placeholder="例如：报告期内主要服务对象、重点经营场景或本次希望优先体现的数据口径。">${escape(savedQuickProfile())}</textarea><span class="qf-profile-hint">补充越具体，生成结果越贴近当前企业。</span></section>`,
       `<div class="qf-methods"><label class="qf-method qf-method-all active"><input type="radio" name="qf-method" value="all" checked><span><b>整本未填写项</b><small>最省事，已填写正文自动跳过</small></span></label><label class="qf-method"><input type="radio" name="qf-method" value="page"><span><b>按页码范围</b><small>适合只处理一个章节</small></span></label><label class="qf-method"><input type="radio" name="qf-method" value="items"><span><b>按披露项选择</b><small>从目录树勾选指定项</small></span></label></div>`,
@@ -620,14 +620,16 @@
         const batch = batches[batchIndex];
         updateProgress(mask, settledCount, selected.length, `第 ${batchIndex + 1} / ${batches.length} 组生成中…`, `本组 ${batch.length} 项同时生成，正文完成后自动写入审批队列。`);
         await runGenerationWorkers(batch, async item => {
-           const generated = await post("/api/filing/generate", { reportId: report, itemId: item.id, pageIndex: item.pageIndex, l1: item.l1, l2: item.l2, itemTitle: item.item, guidance: item.guidance, templates: item.templates, instruction: sharedInstruction, referenceMode: "reference", mode: "quick" });
+           const generated = await post("/api/filing/generate", { reportId: report, itemId: item.id, pageIndex: item.pageIndex, l1: item.l1, l2: item.l2, itemTitle: item.item, guidance: item.guidance, templates: item.templates, instruction: sharedInstruction, referenceMode: "reference", mode: "quick", generationProfile: "formal_quick_fill", applyMode: "overwrite" });
            if (generated.skipped) return { item, skipped: true, skipReason: generated.skip?.message || "缺少必须的企业数据" };
            const generatedText = generated.draft?.content || "";
+          if (generated.timing?.fallbackApplied || ["fast-local-fallback", "chengjian-template", "local"].includes(String(generated.draft?.providerId || ""))) {
+            throw new Error("正式快速填报未获得外部模型结果，已停止写入，避免把本地回退稿写入报告");
+          }
           const validationStatus = String(generated.draft?.validationStatus || "").toLowerCase();
           const qualityWarning = ["failed", "pending"].includes(validationStatus);
           const needsReview = qualityWarning || /【待补充|请先补充|请填写|资料不足|待核实|待确认/u.test(generatedText);
-          const adopted = await post(`/api/filing/${encodeURIComponent(item.id)}/drafts/${encodeURIComponent(generated.draft.id)}/adopt`, { reportId: report });
-          await post("/api/filing/", { reportId: report, items: [{ itemId: item.id, content: adopted.content || generatedText, reviewStatus: "pending_review" }] });
+          const adopted = await post(`/api/filing/${encodeURIComponent(item.id)}/drafts/${encodeURIComponent(generated.draft.id)}/adopt`, { reportId: report, applyMode: "overwrite", writeMode: "overwrite" });
           return { item, content: adopted.content || generatedText, needsReview, qualityWarning };
         }, row => {
           if (row.status === "fulfilled" && row.value.skipped) {

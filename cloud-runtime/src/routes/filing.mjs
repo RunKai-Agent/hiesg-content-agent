@@ -4512,6 +4512,9 @@ router.post("/generate", async (req, res) => {
   try {
     const { itemId, itemTitle, guidance, questions, reportId, instruction = "", companyProfile: _submittedCompanyProfile = "", pageIndex, l1, l2, industry = "", industryName = "", referenceMode = "reference" } = req.body;
     const generationMode = req.body.mode === "quick" ? "quick" : "deep";
+    const generationProfile = cleanText(req.body.generationProfile, 80) || (generationMode === "quick" ? "formal_quick_fill" : "single_item_review");
+    const applyMode = String(req.body.applyMode || "overwrite").trim().toLowerCase() || "overwrite";
+    if (!["overwrite"].includes(applyMode)) throw new Error("正式填报生成只支持覆盖写入；如需保留原文，请先不要采用候选稿");
     const referenceDraftMode = String(referenceMode).toLowerCase() !== "strict";
     const approvedReferenceEnabled = approvedSampleStyleReferenceEnabled(referenceMode);
     if (!cleanText(itemId, 64) || !cleanText(itemTitle, 1000)) throw new Error("缺少 itemId 或 itemTitle");
@@ -5152,6 +5155,8 @@ router.post("/generate", async (req, res) => {
       reference_completion_route: generationRuleContext.reference_completion?.route,
       reference_fallback: knowledge?.referenceFallback || null,
       generation_mode: generationMode,
+      generation_profile: generationProfile,
+      apply_mode: applyMode,
       unified_text_model: unifiedTextModel,
       fast_generation_pipeline: fastPipelineEnabled,
       fast_generation_policy_version: fastPipelineEnabled ? FAST_GENERATION_POLICY_VERSION : null,
@@ -5232,6 +5237,8 @@ router.post("/:itemId/drafts/:draftId/adopt", async (req, res) => {
   const client = await POOL.connect();
   try {
     const report = await ownedReport(req.body.reportId, req.userId);
+    const applyMode = String(req.body.applyMode || "overwrite").trim().toLowerCase() || "overwrite";
+    if (applyMode !== "overwrite") throw new Error("正式填报采用候选稿时只支持覆盖写入");
     await client.query("BEGIN");
     const draft = await client.query(
       `SELECT dv.id, dv.content, dv.generation_run_id, gr.created_at AS generated_at,
@@ -5296,7 +5303,7 @@ router.post("/:itemId/drafts/:draftId/adopt", async (req, res) => {
       );
     }
     const changed = await client.query(
-      "UPDATE filing_data SET content = $1, citation_payload = $2, review_status = 'pending_review', updated_at = NOW() WHERE report_id = $3 AND item_id = $4 RETURNING item_id",
+      "UPDATE filing_data SET revision = revision + 1, content = $1, citation_payload = $2, review_status = 'pending_review', updated_at = NOW() WHERE report_id = $3 AND item_id = $4 RETURNING item_id",
       [acceptedText, citationPayload, report.id, req.params.itemId]
     );
     if (!changed.rows[0]) throw new Error("当前披露项尚未初始化");

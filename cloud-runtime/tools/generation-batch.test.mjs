@@ -75,6 +75,12 @@ test("快速填报页面使用分组并发，并把质量约束传给每一项",
   assert.match(source, /质量检查提示，已照常填入/);
   assert.doesNotMatch(source, /质量门未通过，候选稿已保留在审批区/);
   assert.match(source, /已有正文默认覆盖/);
+  assert.match(source, /generationProfile/);
+  assert.match(source, /formal_quick_fill/);
+  assert.match(source, /applyMode/);
+  assert.match(source, /writeMode/);
+  assert.match(source, /fallbackApplied/);
+  assert.match(source, /未获得外部模型结果，已停止写入/);
   assert.match(source, /value=\"overwrite\" checked/);
   assert.match(source, /数据表已自动创建并填写/);
   assert.match(source, /Object\.entries\(row \|\| \{\}\)/);
@@ -95,4 +101,9 @@ test("快速生成默认走逐项模型链路，不静默回退旧模板", async
   assert.match(routes, /splitGeneratedDraftStructure\(renderedGeneratedContent/);
   assert.match(routes, /generated_table_data/);
   assert.match(routes, /INSERT INTO report_tables/);
+  assert.match(routes, /generation_profile:\s*generationProfile/);
+  assert.match(routes, /apply_mode:\s*applyMode/);
+  assert.match(routes, /const applyMode/);
+  assert.match(routes, /正式填报采用候选稿时只支持覆盖写入/);
+  assert.match(routes, /revision = revision \+ 1, content = \$1/);
 });

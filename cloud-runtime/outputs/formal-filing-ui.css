@@ -201,3 +201,109 @@
   border-radius: 0 !important;
   background: linear-gradient(0deg, #f8fcfa 78%, rgba(248, 252, 250, .88)) !important;
 }
+
+/* Slate-blue enterprise palette: keep the filing UI calm and professional
+   without making the whole workbench read as green. */
+.app {
+  --cj-enterprise-ink: #253a49;
+  --cj-enterprise-muted: #61727d;
+  --cj-enterprise-line: #d1dce2;
+  --cj-enterprise-panel: #f3f6f8;
+  --ink: #253a49;
+  --muted: #61727d;
+  --line: #d7e1e6;
+  --brand: #466f83;
+  --deep: #23495c;
+  --pale: #edf3f6;
+}
+.app .top,
+.app .side,
+.app .copilot {
+  background: #f3f6f8 !important;
+  border-color: #d7e1e6 !important;
+}
+.app .mark,
+.login .mark {
+  background: linear-gradient(145deg, #557d91, #315f75 58%, #24495d) !important;
+  box-shadow: 0 7px 15px rgba(49, 95, 117, .22) !important;
+}
+.app .btn.primary,
+.app .assistant-quick-panel-ready .btn.primary,
+.login-box .full {
+  background: #466f83 !important;
+  border-color: #466f83 !important;
+  color: #fff !important;
+}
+.app .btn.primary:hover,
+.app .assistant-quick-panel-ready .btn.primary:hover,
+.login-box .full:hover {
+  background: #355d71 !important;
+  border-color: #355d71 !important;
+}
+.app .btn:hover,
+.app input:focus,
+.app textarea:focus,
+.app select:focus,
+.login-box .input:focus {
+  border-color: #466f83 !important;
+  box-shadow: 0 0 0 2px rgba(70, 111, 131, .14) !important;
+}
+.app .tree-item.active {
+  box-shadow: inset 3px 0 0 #466f83 !important;
+}
+.app .state.online {
+  color: #466f83 !important;
+  background: #e8f0f4 !important;
+}
+.app .assistant-quick-kicker,
+.app .qf-primary-kicker,
+.app .eyebrow {
+  color: #557c90 !important;
+}
+.app .assistant-quick-panel-ready {
+  border-color: #ccd9e0 !important;
+  background: linear-gradient(135deg, #f5f8fa, #eaf1f5) !important;
+  box-shadow: 0 6px 18px rgba(44, 74, 91, .08) !important;
+}
+.app .assistant-quick-panel-ready .assistant-quick-header {
+  border-color: #dce5ea !important;
+  background: linear-gradient(180deg, #f8fafb 84%, rgba(248, 250, 251, .88)) !important;
+}
+.app .assistant-quick-panel-ready .assistant-quick-header h3 {
+  color: #294e61 !important;
+}
+.app .assistant-quick-panel-ready .qf-primary-action {
+  border-color: #c2d3dc !important;
+  background: linear-gradient(135deg, #eef4f7, #e4edf2) !important;
+}
+.app .assistant-quick-panel-ready .qf-primary-action b {
+  color: #294e61 !important;
+}
+.app .assistant-quick-panel-ready .qf-primary-action small,
+.app .assistant-quick-panel-ready .qf-primary-action span,
+.app .assistant-quick-panel-ready .qf-options span {
+  color: #657883 !important;
+}
+.app .assistant-quick-panel-ready .qf-options {
+  border-color: #d4e0e6 !important;
+  background: #f5f8fa !important;
+}
+.app .assistant-quick-panel-ready .qf-progress-track {
+  background: #dce6eb !important;
+}
+.app .assistant-quick-panel-ready .qf-progress-track i {
+  background: linear-gradient(90deg, #4f7890, #7b9caf) !important;
+}
+.app .assistant-quick-panel-ready > footer {
+  border-color: #dce5ea !important;
+  background: linear-gradient(0deg, #f8fafb 78%, rgba(248, 250, 251, .88)) !important;
+}
+.login {
+  background: radial-gradient(circle at 18% 12%, #e4eff4 0, rgba(228, 239, 244, 0) 34%),
+    radial-gradient(circle at 86% 82%, #edf2f5 0, rgba(237, 242, 245, 0) 32%),
+    #f5f7f9 !important;
+}
+.login-box {
+  border-color: #d6e0e6 !important;
+  box-shadow: 0 18px 40px rgba(44, 74, 91, .11) !important;
+}

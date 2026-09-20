@@ -3,7 +3,7 @@
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const escape = value => String(value ?? "").replace(/[&<>\"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[char]));
   const reportId = () => $("#reportSelect")?.value || "";
-  const token = () => localStorage.getItem("chengjian_token") || "";
+  const token = () => sessionStorage.getItem("chengjian_token") || "";
   const state = { data: null, selected: new Set(), status: "", note: "", saving: false };
 
   async function request(path, options = {}) {

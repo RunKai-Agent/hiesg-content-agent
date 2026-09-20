@@ -1,7 +1,7 @@
 (() => {
   const $ = (selector, root = document) => root.querySelector(selector);
   const escape = value => String(value || "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
-  const token = () => localStorage.getItem("chengjian_token") || "";
+  const token = () => sessionStorage.getItem("chengjian_token") || "";
   const request = async (url, options = {}) => {
     const response = await fetch(url, { ...options, headers: { Authorization: `Bearer ${token()}`, ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.headers || {}) } });
     const data = await response.json().catch(() => ({ ok: false, error: "服务返回无效数据" }));

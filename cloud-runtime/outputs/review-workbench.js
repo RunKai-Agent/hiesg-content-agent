@@ -53,7 +53,7 @@
     const result = String(value ?? "").trim();
     return result || fallback;
   };
-  const token = () => localStorage.getItem("chengjian_token") || "";
+  const token = () => sessionStorage.getItem("chengjian_token") || "";
   const operator = () => localStorage.getItem("chengjian_operator") || localStorage.getItem("chengjian_username") || "人工审核";
   const dispatch = (name, detail = {}) => window.dispatchEvent(new CustomEvent(name, { detail }));
 

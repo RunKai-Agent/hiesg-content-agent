@@ -15,7 +15,7 @@
     const response = await fetch(url, {
       ...options,
       signal: options.signal || quickFillAbortController?.signal,
-      headers: { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(localStorage.getItem("chengjian_token") ? { Authorization: `Bearer ${localStorage.getItem("chengjian_token")}` } : {}), ...(options.headers || {}) },
+      headers: { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(sessionStorage.getItem("chengjian_token") ? { Authorization: `Bearer ${sessionStorage.getItem("chengjian_token")}` } : {}), ...(options.headers || {}) },
     });
     const data = await response.json().catch(() => ({ ok: false, error: "服务返回无效数据" }));
     if (response.status === 401) {

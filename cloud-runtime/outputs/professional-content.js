@@ -4,7 +4,7 @@
   const escape = value => String(value ?? "").replace(/[&<>\"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[char]));
   const text = value => String(value ?? "").replace(/\s+/gu, " ").trim();
   const reportId = () => $("#reportSelect")?.value || "";
-  const token = () => localStorage.getItem("chengjian_token") || "";
+  const token = () => sessionStorage.getItem("chengjian_token") || "";
   const venueKey = id => `chengjian_listing_venue_${id}`;
   const venues = ["未确认", "上交所", "深交所", "北交所", "非上市企业"];
   const compilationGroups = [

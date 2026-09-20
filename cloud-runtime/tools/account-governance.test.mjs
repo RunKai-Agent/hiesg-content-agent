@@ -80,6 +80,30 @@ test("正式填报提供账号与用量入口并采用中性蓝灰配色", () =>
   assert.match(css, /Final neutral slate pass/);
 });
 
+test("正式填报的全部辅助模块与主页面共用会话令牌", () => {
+  const modules = [
+    "../outputs/ai-modes.js",
+    "../outputs/focus-priority.js",
+    "../outputs/model-runtime-diagnostic.js",
+    "../outputs/professional-content.js",
+    "../outputs/report-training-index.js",
+    "../outputs/review-workbench.js",
+    "../outputs/ux-v4.js",
+    "../outputs/ux-v5.js",
+    "../outputs/ux-v6.js",
+  ];
+  for (const file of modules) {
+    const source = read(file);
+    assert.match(source, /sessionStorage\.getItem\("chengjian_token"\)/, file);
+    assert.doesNotMatch(source, /localStorage\.getItem\("chengjian_token"\)/, file);
+  }
+
+  const server = read("../src/server/server.mjs");
+  assert.match(server, /ai-modes\.js\?v=20260920-01/);
+  assert.match(server, /ux-v4\.js\?v=20260920-01/);
+  assert.match(server, /professional-content\.js\?v=20260920-01/);
+});
+
 test("来源校验失败返回可识别的 JSON 错误", () => {
   const server = read("../src/server/server.mjs");
   assert.match(server, /X-Content-Type-Options/);

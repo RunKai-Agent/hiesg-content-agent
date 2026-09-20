@@ -2,7 +2,7 @@
   const $ = (selector, root = document) => (root || document).querySelector(selector);
   const items = () => typeof window.chengjianGetActiveItems === "function" ? window.chengjianGetActiveItems() : (window.CHENGJIAN_ITEMS || []);
   const escape = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[char]));
-  const token = () => localStorage.getItem("chengjian_token") || "";
+  const token = () => sessionStorage.getItem("chengjian_token") || "";
   const reportId = () => $("#reportSelect")?.value || "";
   const currentItem = () => {
     const active = $(".tree-item.active")?.dataset.id;

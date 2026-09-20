@@ -2,7 +2,7 @@
   let mode = "text", generationMode = "quick";
   const $ = (s, r = document) => r.querySelector(s);
   const request = async (url, method = "GET", body) => {
-    const token = localStorage.getItem("chengjian_token") || "";
+    const token = sessionStorage.getItem("chengjian_token") || "";
     const response = await fetch(url, { method, headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
     const data = await response.json().catch(() => ({ ok: false, error: "服务返回无效数据" }));
     if (response.status === 401) {
@@ -30,7 +30,7 @@
   const assetCard = asset => `<article class="asset-candidate" data-asset="${asset.id}"><div class="asset-thumb"><img src="${asset.dataUrl}" alt="候选${assetLabel(asset.assetType)}" title="点击放大预览"><span>点击放大</span></div><div class="asset-copy"><b>${assetLabel(asset.assetType)}候选</b><span class="source-badge">${asset.sourceType === "system" ? "系统生成" : "AI 生成"}${asset.model ? ` · ${escape(asset.model)}` : ""}</span><span>等待你确认插入当前报告项</span></div><div class="asset-actions"><button class="btn primary" data-adopt>确认插入</button><button class="btn reject" data-reject>拒绝</button></div></article>`;
   function renderAssets() {
     const { reportId, item } = current(); if (!reportId || !item) return;
-    const token = localStorage.getItem("chengjian_token") || "";
+    const token = sessionStorage.getItem("chengjian_token") || "";
     fetch(`/api/filing/reports/${reportId}/items/${encodeURIComponent(item.id)}/assets`, { headers: { Authorization: `Bearer ${token}` } }).then(r => { if (r.status === 401) { window.dispatchEvent(new CustomEvent("chengjian-auth-expired")); throw new Error("登录状态已过期，请重新登录"); } return r.json(); }).then(data => {
       if (!data.ok) return;
       document.querySelectorAll(".confirmed-assets").forEach(n => n.remove());
@@ -42,7 +42,7 @@
     }).catch(() => {});
   }
   async function reportDocument() {
-    const reportId = $("#reportSelect")?.value, token = localStorage.getItem("chengjian_token") || "";
+    const reportId = $("#reportSelect")?.value, token = sessionStorage.getItem("chengjian_token") || "";
     if (!reportId) throw new Error("请先选择报告");
     const result = await fetch(`/api/filing/reports/${encodeURIComponent(reportId)}/preview`, { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json());
     if (!result.ok) throw new Error(result.error || "无法读取报告");

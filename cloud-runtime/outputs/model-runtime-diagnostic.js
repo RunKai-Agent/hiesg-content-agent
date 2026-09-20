@@ -3,7 +3,7 @@
     const app = document.querySelector("#app");
     const gateway = app?.querySelector(".mode-gateway-card");
     if (!gateway || gateway.querySelector("[data-model-diagnostic]")) return;
-    const token = localStorage.getItem("chengjian_token") || "";
+    const token = sessionStorage.getItem("chengjian_token") || "";
     if (!token) return;
     const card = document.createElement("section");
     card.className = "model-runtime-diagnostic";

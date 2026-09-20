@@ -31,7 +31,7 @@
     return result || fallback;
   };
   const numberOrDash = value => Number.isFinite(Number(value)) ? String(Number(value)) : "—";
-  const token = () => localStorage.getItem("chengjian_token") || "";
+  const token = () => sessionStorage.getItem("chengjian_token") || "";
   const companyFromPage = () => document.querySelector("#companyName")?.value?.trim() || "";
   const dispatch = (name, detail = {}) => window.dispatchEvent(new CustomEvent(name, { detail }));
 

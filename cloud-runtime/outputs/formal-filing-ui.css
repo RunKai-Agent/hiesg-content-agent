@@ -347,15 +347,15 @@
 .login-box .link { color: #3c5365 !important; }
 .login-box #toggle { display: none !important; }
 
-/* 金言玉策品牌资产：用视觉焦点适配导航高度，品牌文字独立排版。 */
+/* 金言玉策品牌资产：使用完整透明 PNG，不以背景裁切。 */
 .brand-logo {
   display: block;
-  flex: 0 0 46px;
-  width: 46px;
-  height: 46px;
-  border: 1px solid #d5dde2;
-  background: #fff url("/brand-logo.jpg") center 26% / 180% auto no-repeat;
-  box-shadow: 0 4px 10px rgba(39, 56, 71, .10);
+  flex: 0 0 auto;
+  object-fit: contain;
+  object-position: center;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
 .brand > span:last-child { display: flex; flex-direction: column; gap: 4px; color: #273847; line-height: 1.05; }
 .brand > span:last-child small { margin: 0; color: #677681; font-size: 9px; font-weight: 700; letter-spacing: .16em; }

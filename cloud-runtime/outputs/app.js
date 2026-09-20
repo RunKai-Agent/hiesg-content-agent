@@ -10,8 +10,8 @@
       const login = node.classList.contains("login-mark");
       node.setAttribute("aria-label", "金言玉策 ESG");
       node.innerHTML = login
-        ? '<span class="brand-logo brand-logo-login" aria-hidden="true"></span><span><b>金言玉策</b><small>JINYAN YUCE ESG</small></span>'
-        : '<span class="brand-logo" aria-hidden="true"></span><span>金言玉策 <small>JINYAN YUCE ESG</small></span>';
+        ? '<img class="brand-logo brand-logo-login" src="/brand-logo.png" alt="金言玉策 ESG">'
+        : '<img class="brand-logo" src="/brand-logo.png" alt="金言玉策 ESG">';
     });
     document.title = "金言玉策 ESG · 智能填报工作台";
   };
@@ -245,7 +245,20 @@
     $("#tree").onclick = event => { const button = event.target.closest(".tree-item"); if (button) { closePanels(); select(activeItems().findIndex(item => String(item.id) === button.dataset.id)); } };
     $("#reportSelect").onchange = event => switchReport(event.target.value); $("#drawerReportSelect").onchange = event => switchReport(event.target.value); $("#createReport").onclick = createReport; $("#archiveReport").onclick = archiveReport;
     ["reportName", "companyName", "reportYear", "reportPeriod"].forEach(id => $("#" + id).addEventListener("change", saveReport)); $("#industryName").addEventListener("change", saveIndustry);
-    const accountButton = document.createElement("button"); accountButton.className = "btn ghost"; accountButton.type = "button"; accountButton.textContent = "账号与用量"; accountButton.id = "accountCenter"; $(".top-actions").insertBefore(accountButton, $("#preview")); accountButton.onclick = () => { window.location.href = "/account"; }; $("#logout").onclick = () => { tokenStorage.removeItem("chengjian_token"); state.token = ""; showLogin(); }; $("#preview").onclick = previewReport; $("#exportWord").onclick = exportWord; $("#printPdf").onclick = printReport; $("#send").onclick = generate;
+    const accountButton = document.createElement("button"); accountButton.className = "btn ghost"; accountButton.type = "button"; accountButton.textContent = "账号与用量"; accountButton.id = "accountCenter"; $(".top-actions").insertBefore(accountButton, $("#preview"));
+    const actionIcons = {
+      accountCenter: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20c.8-3.4 3-5.1 6.5-5.1s5.7 1.7 6.5 5.1"/></svg>',
+      preview: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 12s3.2-5.5 9.2-5.5 9.2 5.5 9.2 5.5-3.2 5.5-9.2 5.5S2.8 12 2.8 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>',
+      exportWord: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l3 3V20.5H7Z"/><path d="M14 3.5v3.4h3"/><path d="m9.2 11 1.5 5 1.3-3.2L13.3 16l1.5-5"/></svg>',
+      printPdf: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3.5h10V8"/><rect x="4" y="8" width="16" height="8" rx="2"/><path d="M7 14.5h10v6H7zM17 11.2h.1"/></svg>',
+      logout: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5.5v16H10"/><path d="M13 8l4 4-4 4M8.5 12H17"/></svg>'
+    };
+    ["accountCenter", "preview", "exportWord", "printPdf", "logout"].forEach(id => {
+      const button = $("#" + id); if (!button || button.dataset.iconReady) return;
+      const label = button.textContent.trim(); button.dataset.iconReady = "1"; button.classList.add("top-action-button");
+      button.innerHTML = `${actionIcons[id]}<span>${label}</span>`;
+    });
+    accountButton.onclick = () => { window.location.href = "/account"; }; $("#logout").onclick = () => { tokenStorage.removeItem("chengjian_token"); state.token = ""; showLogin(); }; $("#preview").onclick = previewReport; $("#exportWord").onclick = exportWord; $("#printPdf").onclick = printReport; $("#send").onclick = generate;
     $("#prompt").onkeydown = event => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") generate(); }; document.querySelectorAll("[data-q]").forEach(button => button.onclick = () => { $("#prompt").value = button.dataset.q; generate(); }); bindPanels();
   }
   function bindPanels() { const side = $(".side"), copilot = $(".copilot"), mask = $("#panelMask"); const toggle = panel => { const opening = !panel.classList.contains("open"); closePanels(); if (opening) { panel.classList.add("open"); mask.classList.add("visible"); } }; $("#navToggle").onclick = () => toggle(side); $("#aiToggle").onclick = () => toggle(copilot); mask.onclick = closePanels; }

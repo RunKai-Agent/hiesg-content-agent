@@ -7,7 +7,7 @@
       if (node.dataset.cjBrandIdentity === "1") return;
       node.dataset.cjBrandIdentity = "1";
       node.setAttribute("aria-label", "金言玉策 ESG");
-      node.innerHTML = '<span class="brand-logo brand-logo-login" aria-hidden="true"></span><span><b>金言玉策</b><small>JINYAN YUCE ESG</small></span>';
+      node.innerHTML = '<img class="brand-logo brand-logo-login" src="/brand-logo.png" alt="金言玉策 ESG">';
     });
     document.title = "金言玉策 ESG · 总账号管理";
   };

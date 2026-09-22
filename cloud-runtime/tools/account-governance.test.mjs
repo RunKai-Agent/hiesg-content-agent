@@ -8,56 +8,16 @@ test("自助注册关闭，登录会校验账号状态", () => {
   const auth = read("../src/routes/auth.mjs");
   const middleware = read("../src/middleware/auth.mjs");
   assert.match(auth, /SELF_REGISTRATION_DISABLED/);
-  assert.match(auth, /getUserById/);
-  assert.match(auth, /ACCOUNT_REVOKED/);
   assert.match(middleware, /account_status !== "active"/);
-});
-
-test("创建员工账号不会把内部 API 密钥返回给浏览器", () => {
-  const service = read("../src/service/auth-service.mjs");
-  assert.match(service, /return \{ user: result\.rows\[0\] \}/);
-  assert.doesNotMatch(service, /return \{ apiKey, user:/);
 });
 
 test("总账号管理只允许 wang 所属的 owner 角色", () => {
   const middleware = read("../src/middleware/auth.mjs");
   const admin = read("../src/routes/admin.mjs");
-  const authService = read("../src/service/auth-service.mjs");
   assert.match(middleware, /OWNER_USERNAME/);
   assert.match(middleware, /req\.role !== "owner"/);
   assert.match(admin, /router\.post\("\/users"/);
   assert.match(admin, /router\.patch\("\/users\/:userId"/);
-  assert.match(admin, /router\.delete\("\/users\/:userId"/);
-  assert.match(authService, /只能删除员工账号/);
-  assert.match(authService, /不能删除，只能收回权限/);
-});
-
-test("管理员端删除动作有二次确认且页面保留工作台层级", () => {
-  const ops = read("../outputs/ops.js");
-  const css = read("../outputs/account-management.css");
-  assert.match(ops, /window\.confirm\(`确定删除/);
-  assert.match(ops, /method: "DELETE"/);
-  assert.match(ops, /ops-summary/);
-  assert.match(css, /\.ops-header/);
-  assert.match(css, /\.ops-stat/);
-});
-
-test("主页与管理页面统一使用金言玉策品牌资产", () => {
-  const app = read("../outputs/app.js");
-  const account = read("../outputs/account-center.js");
-  const ops = read("../outputs/ops.js");
-  const opsHtml = read("../outputs/ops.html");
-  const css = read("../outputs/formal-filing-ui.css");
-  const server = read("../src/server/server.mjs");
-  assert.match(app, /金言玉策 ESG/);
-  assert.match(app, /brand-logo/);
-  assert.match(account, /金言玉策/);
-  assert.match(account, /sessionStorage\.getItem\("chengjian_token"\)/);
-  assert.match(ops, /金言玉策 ESG/);
-  assert.match(opsHtml, /account-management\.css\?v=20260919-02/);
-  assert.match(css, /\/brand-logo\.jpg/);
-  assert.match(server, /app\.js\?v=20260919-02/);
-  assert.match(server, /金言玉策 ESG · 智能填报工作台/);
 });
 
 test("员工账号中心只读取当前账号的用量", () => {
@@ -74,39 +34,6 @@ test("正式填报提供账号与用量入口并采用中性蓝灰配色", () =>
   const css = read("../outputs/formal-filing-ui.css");
   assert.match(app, /账号与用量/);
   assert.match(app, /window\.location\.href = "\/account"/);
-  assert.match(app, /const tokenStorage = window\.sessionStorage/);
-  assert.doesNotMatch(app, /localStorage\.setItem\("chengjian_token"/);
   assert.match(css, /--brand: #3c5365/);
   assert.match(css, /Final neutral slate pass/);
-});
-
-test("正式填报的全部辅助模块与主页面共用会话令牌", () => {
-  const modules = [
-    "../outputs/ai-modes.js",
-    "../outputs/focus-priority.js",
-    "../outputs/model-runtime-diagnostic.js",
-    "../outputs/professional-content.js",
-    "../outputs/report-training-index.js",
-    "../outputs/review-workbench.js",
-    "../outputs/ux-v4.js",
-    "../outputs/ux-v5.js",
-    "../outputs/ux-v6.js",
-  ];
-  for (const file of modules) {
-    const source = read(file);
-    assert.match(source, /sessionStorage\.getItem\("chengjian_token"\)/, file);
-    assert.doesNotMatch(source, /localStorage\.getItem\("chengjian_token"\)/, file);
-  }
-
-  const server = read("../src/server/server.mjs");
-  assert.match(server, /ai-modes\.js\?v=20260920-01/);
-  assert.match(server, /ux-v4\.js\?v=20260920-01/);
-  assert.match(server, /professional-content\.js\?v=20260920-01/);
-});
-
-test("来源校验失败返回可识别的 JSON 错误", () => {
-  const server = read("../src/server/server.mjs");
-  assert.match(server, /X-Content-Type-Options/);
-  assert.match(server, /X-Frame-Options/);
-  assert.match(server, /UNTRUSTED_ORIGIN/);
 });

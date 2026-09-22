@@ -96,48 +96,6 @@
 @media(max-width:900px){.top-file-analysis{display:none}.tree-group>summary{font-size:14px}.data-table-title label{grid-template-columns:88px minmax(0,1fr)}}
 @media(max-width:460px){.file-analysis-actions{grid-template-columns:1fr}.file-analysis-actions>.btn{width:100%}.file-analysis-role{min-width:0}.table-builder-counts{grid-template-columns:1fr 1fr}}
 
-/* 2026-09 visual polish: full brand, compact report switch, and a coherent action system. */
-.app .top{height:74px!important;min-height:74px!important;padding:0 22px!important;gap:0!important}
-.app .top .brand{display:flex;align-items:center;flex:0 0 64px;gap:0!important;margin:0!important;white-space:normal!important}
-.app .top .brand-logo{display:block;flex:none;width:64px!important;height:64px!important;max-width:64px!important;object-fit:contain!important;object-position:center!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
-.login-mark{justify-content:center!important;min-height:106px;margin:0 0 8px!important}
-.login-mark .brand-logo,.login-mark .brand-logo-login{display:block;flex:none;width:106px!important;height:106px!important;max-width:106px!important;object-fit:contain!important;object-position:center!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
-.report-switch{margin-left:16px!important;gap:8px!important}
-.report-switch select{width:214px!important;min-width:178px!important;height:42px!important;padding:0 13px!important;font-size:14px!important}
-.report-switch #createReport{min-width:102px!important;height:42px!important;padding:0 13px!important;font-size:13px!important}
-.top-file-analysis{margin:0 12px!important}
-.top-file-analysis>summary{min-width:206px!important;min-height:42px!important;padding:7px 12px!important;border-radius:12px!important}
-.top-file-analysis>summary span{font-size:12px!important}
-.top-actions{gap:6px!important}
-.top-actions .btn{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;min-height:38px!important;padding:7px 10px!important;border:1px solid #d2dde3!important;border-radius:11px!important;background:#fff!important;color:#314755!important;font-size:12px!important;font-weight:700!important;line-height:1!important;box-shadow:0 1px 2px rgba(31,53,67,.03)!important;transition:border-color .16s ease,background .16s ease,color .16s ease,transform .16s ease,box-shadow .16s ease!important}
-.top-actions .btn:hover{border-color:#5c8194!important;background:#f2f7f9!important;color:#284d60!important;box-shadow:0 5px 12px rgba(41,74,92,.10)!important;transform:translateY(-1px)}
-.top-actions .btn:focus-visible{outline:2px solid rgba(60,111,137,.30)!important;outline-offset:2px!important}
-.top-actions .btn svg{display:block;flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.top-actions .btn.cji-index-entry{border-color:#3c6478!important;background:#3c5365!important;color:#fff!important;box-shadow:0 5px 12px rgba(47,71,86,.18)!important}
-.top-actions .btn.cji-index-entry:hover{background:#2d4555!important;color:#fff!important}
-.app .side{padding:18px 14px!important}
-.app .side .side-title{padding:0 4px 10px!important;font-size:14px!important}
-.app .side .ux-report-card{border-radius:12px!important}
-.app .side .ux-report-card>summary{gap:2px 8px!important;padding:11px 13px!important}
-.app .side .ux-report-name{font-size:17px!important;line-height:1.25!important}
-.app .side .ux-report-meta{font-size:12px!important;line-height:1.3!important}
-.app .side .ux-report-card .ux-report-body{padding:0 13px 13px!important}
-.app .side .ux-report-card .ux-report-body>label,.app .side .ux-report-card .compact-fields>label{margin:8px 0 4px!important;color:#516a78!important;font-size:12px!important;font-weight:650!important;line-height:1.35!important;overflow-wrap:anywhere!important}
-.app .side .ux-report-card input,.app .side .ux-report-card select{min-height:38px!important;padding:7px 10px!important;border-radius:9px!important;font-size:15px!important;line-height:1.3!important}
-.app .side .ux-report-card .compact-fields{gap:10px!important}
-.app .side .ux-report-card .template-tag,.app .side .ux-report-card .ux-archive-copy{font-size:10px!important;line-height:1.45!important}
-.app .assistant-quick-panel,.app .assistant-quick-panel-ready{border-radius:16px!important}
-.app .assistant-quick-panel-ready .btn,.app .assistant-quick-panel-ready input,.app .assistant-quick-panel-ready textarea,.app .assistant-quick-panel-ready select{border-radius:10px!important}
-.app .assistant-quick-panel-ready .qf-collapse-button{min-height:34px!important;padding:6px 10px!important;border:1px solid #cbd9df!important;border-radius:10px!important;background:#fff!important;color:#405c6b!important}
-.app .assistant-quick-panel-ready>footer{justify-content:flex-end!important}
-.quick-fill-reopen{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin:16px 0 0;padding:10px 14px;border:1px dashed #a9c5d0;border-radius:14px;background:linear-gradient(135deg,#f7fbfc,#edf5f7);color:#315a6c;font:700 13px/1 inherit;cursor:pointer;transition:border-color .16s ease,background .16s ease,transform .16s ease}
-.quick-fill-reopen:hover{border-color:#5e91a2;background:#eef7f8;transform:translateY(-1px)}
-.quick-fill-reopen:focus-visible{outline:2px solid rgba(60,111,137,.30);outline-offset:2px}
-.quick-fill-reopen>span:first-child{display:grid;place-items:center;width:21px;height:21px;border-radius:7px;background:#3c6478;color:#fff;font-size:12px}
-@media(max-width:1580px){.app .top{padding:0 16px!important}.report-switch{margin-left:10px!important}.report-switch select{width:190px!important}.top-file-analysis{margin:0 8px!important}.top-file-analysis>summary{min-width:176px!important}.top-actions .btn{padding:7px 8px!important}.top-actions #saveState{display:none!important}}
-@media(max-width:1380px){.top-file-analysis>summary small{display:none}.top-actions .btn span{font-size:0}.top-actions .btn svg{width:17px;height:17px}.top-actions .btn.cji-index-entry{font-size:12px!important}.top-actions .btn.cji-index-entry span{font-size:12px!important}.report-switch select{width:172px!important;min-width:150px!important}}
-@media(max-width:900px){.app .top .brand{flex-basis:54px}.app .top .brand-logo{width:54px!important;height:54px!important;max-width:54px!important}.login-mark .brand-logo,.login-mark .brand-logo-login{width:92px!important;height:92px!important;max-width:92px!important}}
-
 /* Header alignment and responsive density */
 .top{height:82px!important;min-height:82px;padding:0 28px!important;gap:0;overflow:visible}
 .top .brand{flex:0 0 auto;line-height:1.25}

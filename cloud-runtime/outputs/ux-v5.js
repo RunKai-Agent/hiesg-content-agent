@@ -736,5 +736,5 @@
   observer.observe(document.body, { childList: true, subtree: true });
   window.addEventListener("load", () => setTimeout(enhance, 240));
 })();
-if (!document.querySelector('link[data-ux-v6]')) { const style = document.createElement("link"); style.rel = "stylesheet"; style.href = "/ux-v6.css?v=20260923-01"; style.dataset.uxV6 = "1"; document.head.append(style); }
+if (!document.querySelector('link[data-ux-v6]')) { const style = document.createElement("link"); style.rel = "stylesheet"; style.href = "/ux-v6.css?v=20260923-02"; style.dataset.uxV6 = "1"; document.head.append(style); }
 if (!document.querySelector('script[data-ux-v6]')) { const script = document.createElement("script"); script.src = "/ux-v6.js?v=20260913-03"; script.defer = true; script.dataset.uxV6 = "1"; document.head.append(script); }

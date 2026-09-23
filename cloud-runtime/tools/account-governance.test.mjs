@@ -100,7 +100,7 @@ test("正式填报的全部辅助模块与主页面共用会话令牌", () => {
 
   const server = read("../src/server/server.mjs");
   assert.match(server, /ai-modes\.js\?v=20260920-01/);
-  assert.match(server, /ux-v4\.js\?v=20260923-02/);
+  assert.match(server, /ux-v4\.js\?v=20260923-03/);
   assert.match(server, /professional-content\.js\?v=20260920-01/);
 });
 
@@ -109,4 +109,16 @@ test("来源校验失败返回可识别的 JSON 错误", () => {
   assert.match(server, /X-Content-Type-Options/);
   assert.match(server, /X-Frame-Options/);
   assert.match(server, /UNTRUSTED_ORIGIN/);
+});
+
+test("正式填报的关键选择控件使用统一的产品下拉框", () => {
+  const ui = read("../outputs/ux-v6.js");
+  const css = read("../outputs/ux-v6.css");
+  assert.match(ui, /#enterpriseFileRole/);
+  assert.match(ui, /\[data-pc-venue\]/);
+  assert.match(ui, /\[data-report-mode\]/);
+  assert.match(ui, /role=\"combobox\"/);
+  assert.match(css, /\.cji-select-menu/);
+  assert.match(css, /\.quick-fill-reopen\[hidden\]/);
+  assert.match(css, /\.file-analysis-actions\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(160px,\.62fr\) minmax\(132px,auto\);gap:12px;align-items:end\}/);
 });

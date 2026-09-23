@@ -160,7 +160,7 @@
     if (existing && existing.closest(".top")) { refreshReportSourceLibrary(existing); return; }
     existing?.remove();
     const card = document.createElement("details"); card.id = "fileAnalysisCard"; card.className = "top-file-analysis";
-    card.innerHTML = '<summary><span>企业资料分析</span><small>全报告共享资料库</small></summary><div class="top-file-analysis-panel"><div class="file-analysis-head"><div><b>分析企业资料</b><small>提取后供当前报告全部披露项使用</small></div><span>全报告共享</span></div><div class="file-analysis-actions"><label class="btn file-analysis-picker"><input id="enterpriseFileInput" type="file" accept=".txt,.md,.csv,.json,.html,.xml,.docx,.xlsx,.pdf,text/plain,text/csv,application/json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><span id="enterpriseFileName">选择资料文件</span></label><label class="file-analysis-role"><span>资料用途</span><select id="enterpriseFileRole"><option value="enterprise_profile">本企业资料</option><option value="reference">同行 / 标准参考</option></select></label><button type="button" class="btn primary" id="analyzeEnterpriseFile" disabled>上传并分析</button></div><p class="file-analysis-privacy"><b>用途要选对：</b>本企业资料可作为当前报告事实底稿；同行 / 标准参考只用于学习披露结构和口径，不会把对方名称和数字写入本企业正文。</p><div id="fileAnalysisStatus" role="status" aria-live="polite"></div><div class="report-source-library" id="reportSourceLibrary"></div></div>';
+    card.innerHTML = '<summary><span>企业资料分析</span><small>全报告共享资料库</small></summary><div class="top-file-analysis-panel"><div class="file-analysis-head"><div><b>分析企业资料</b><small>提取后供当前报告全部披露项使用</small></div><span>全报告共享</span></div><div class="file-analysis-actions"><label class="file-analysis-field file-analysis-picker"><span class="file-analysis-field-label">资料文件</span><input id="enterpriseFileInput" type="file" accept=".txt,.md,.csv,.json,.html,.xml,.docx,.xlsx,.pdf,text/plain,text/csv,application/json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><span class="file-analysis-picker-value" id="enterpriseFileName">选择资料文件</span></label><label class="file-analysis-field file-analysis-role"><span class="file-analysis-field-label">资料用途</span><select id="enterpriseFileRole"><option value="enterprise_profile">本企业资料</option><option value="reference">同行 / 标准参考</option></select></label><div class="file-analysis-field file-analysis-submit"><span class="file-analysis-field-label">处理操作</span><button type="button" class="btn primary" id="analyzeEnterpriseFile" disabled>上传并分析</button></div></div><p class="file-analysis-privacy"><b>用途要选对：</b>本企业资料可作为当前报告事实底稿；同行 / 标准参考只用于学习披露结构和口径，不会把对方名称和数字写入本企业正文。</p><div id="fileAnalysisStatus" role="status" aria-live="polite"></div><div class="report-source-library" id="reportSourceLibrary"></div></div>';
     $(".top-actions", top)?.insertAdjacentElement("beforebegin", card) || $(".report-switch", top)?.insertAdjacentElement("afterend", card);
     let selectedFile = null;
     const role = $("#enterpriseFileRole", card), input = $("#enterpriseFileInput", card), name = $("#enterpriseFileName", card), button = $("#analyzeEnterpriseFile", card), status = $("#fileAnalysisStatus", card);
@@ -314,7 +314,92 @@
     cleanDeepCopy(); enhanceTemplatePanel();
   }
 
-  function enhance() { ensureFileAnalysisCard(); ensureChatToolbar(); makeSubgroups(); tuneCopy(); }
+  const choiceSelector = "#reportSelect, #drawerReportSelect, #reportPeriod, #enterpriseFileRole, [data-pc-venue], [data-report-mode], [data-template-style], [data-layout], .report-modal select[name=period]";
+  let openChoice = null;
+  const closeChoice = wrapper => {
+    const target = wrapper || openChoice;
+    if (!target) return;
+    target.classList.remove("is-open");
+    target.querySelector(".cji-select-trigger")?.setAttribute("aria-expanded", "false");
+    if (openChoice === target) openChoice = null;
+  };
+  const closeAllChoices = except => document.querySelectorAll(".cji-select.is-open").forEach(wrapper => { if (wrapper !== except) closeChoice(wrapper); });
+  const choiceSignature = select => [...select.options].map(option => `${option.value}\\u0000${option.text}\\u0000${option.disabled ? "1" : "0"}`).join("\\u0001");
+  function syncChoiceSelect(select) {
+    const wrapper = select.previousElementSibling;
+    if (!wrapper?.classList.contains("cji-select") || wrapper._nativeSelect !== select) return;
+    const trigger = $(".cji-select-trigger", wrapper), selected = select.selectedOptions?.[0] || select.options[0];
+    trigger.querySelector(".cji-select-value").textContent = selected?.textContent?.trim() || "请选择";
+    trigger.disabled = select.disabled;
+    trigger.setAttribute("aria-disabled", String(Boolean(select.disabled)));
+    const signature = choiceSignature(select);
+    if (wrapper.dataset.choiceSignature === signature) {
+      wrapper.querySelectorAll(".cji-select-option").forEach(option => option.setAttribute("aria-selected", String(option.dataset.value === select.value)));
+      return;
+    }
+    wrapper.dataset.choiceSignature = signature;
+    const menu = $(".cji-select-menu", wrapper);
+    menu.replaceChildren(...[...select.options].map((option, index) => {
+      const item = document.createElement("button");
+      item.type = "button"; item.className = "cji-select-option"; item.dataset.value = option.value; item.dataset.index = String(index);
+      item.setAttribute("role", "option"); item.setAttribute("aria-selected", String(option.value === select.value)); item.disabled = option.disabled;
+      item.innerHTML = `<span>${escape(option.textContent || "")}</span><i aria-hidden="true">✓</i>`;
+      item.onclick = () => {
+        if (option.disabled) return;
+        select.value = option.value;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        syncChoiceSelect(select); closeChoice(wrapper); trigger.focus();
+      };
+      item.onkeydown = event => {
+        const options = [...menu.querySelectorAll(".cji-select-option:not(:disabled)")];
+        const at = options.indexOf(item);
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); options[(at + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length]?.focus(); }
+        else if (event.key === "Home") { event.preventDefault(); options[0]?.focus(); }
+        else if (event.key === "End") { event.preventDefault(); options.at(-1)?.focus(); }
+        else if (event.key === "Escape") { event.preventDefault(); closeChoice(wrapper); trigger.focus(); }
+        else if (event.key === "Tab") closeChoice(wrapper);
+      };
+      return item;
+    }));
+  }
+  function makeChoiceSelect(select) {
+    if (select.dataset.cjiChoice === "1") return syncChoiceSelect(select);
+    const wrapper = document.createElement("div");
+    wrapper.className = "cji-select";
+    if (select.matches("#enterpriseFileRole")) wrapper.classList.add("cji-select--file-role");
+    if (select.matches("[data-pc-venue]")) wrapper.classList.add("cji-select--venue");
+    if (select.matches("[data-report-mode], [data-template-style], [data-layout]")) wrapper.classList.add("cji-select--preview");
+    if (select.matches("[data-layout]")) wrapper.classList.add("cji-select--layout");
+    const listId = `cji-choice-${Math.random().toString(36).slice(2, 10)}`;
+    wrapper.innerHTML = `<button type="button" class="cji-select-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="${listId}"><span class="cji-select-value"></span><i aria-hidden="true"></i></button><div class="cji-select-menu" id="${listId}" role="listbox"></div>`;
+    wrapper._nativeSelect = select;
+    select.before(wrapper);
+    select.dataset.cjiChoice = "1";
+    select.classList.add("cji-select-native");
+    select.tabIndex = -1;
+    select.setAttribute("aria-hidden", "true");
+    const trigger = $(".cji-select-trigger", wrapper), menu = $(".cji-select-menu", wrapper);
+    const open = focusSelected => {
+      if (select.disabled) return;
+      syncChoiceSelect(select); closeAllChoices(wrapper); wrapper.classList.add("is-open"); openChoice = wrapper;
+      trigger.setAttribute("aria-expanded", "true");
+      if (focusSelected) (menu.querySelector('[aria-selected="true"]') || menu.querySelector(".cji-select-option:not(:disabled)"))?.focus();
+    };
+    trigger.onclick = event => { event.stopPropagation(); wrapper.classList.contains("is-open") ? closeChoice(wrapper) : open(false); };
+    trigger.onkeydown = event => {
+      if (["ArrowDown", "ArrowUp", "Enter", " "].includes(event.key)) { event.preventDefault(); open(event.key !== " "); }
+      else if (event.key === "Escape") closeChoice(wrapper);
+    };
+    select.addEventListener("change", () => syncChoiceSelect(select));
+    syncChoiceSelect(select);
+  }
+  function ensureChoiceSelects() {
+    document.querySelectorAll(".cji-select").forEach(wrapper => { if (!wrapper._nativeSelect?.isConnected || wrapper.nextElementSibling !== wrapper._nativeSelect) { if (openChoice === wrapper) openChoice = null; wrapper.remove(); } });
+    document.querySelectorAll(choiceSelector).forEach(makeChoiceSelect);
+  }
+  document.addEventListener("click", event => { if (!event.target.closest(".cji-select")) closeAllChoices(); });
+
+  function enhance() { ensureFileAnalysisCard(); ensureChatToolbar(); makeSubgroups(); tuneCopy(); ensureChoiceSelects(); }
   function revealActivePath() {
     const active = $(".tree-item.active"); if (!active) return;
     const sub = active.closest(".tree-subgroup"), group = active.closest(".tree-group");

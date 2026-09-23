@@ -397,7 +397,17 @@
     document.querySelectorAll(".cji-select").forEach(wrapper => { if (!wrapper._nativeSelect?.isConnected || wrapper.nextElementSibling !== wrapper._nativeSelect) { if (openChoice === wrapper) openChoice = null; wrapper.remove(); } });
     document.querySelectorAll(choiceSelector).forEach(makeChoiceSelect);
   }
-  document.addEventListener("click", event => { if (!event.target.closest(".cji-select")) closeAllChoices(); });
+  document.addEventListener("click", event => {
+    if (!event.target.closest(".cji-select")) closeAllChoices();
+    const fileCard = $("#fileAnalysisCard");
+    if (fileCard?.open && !fileCard.contains(event.target)) fileCard.open = false;
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    closeAllChoices();
+    const fileCard = $("#fileAnalysisCard");
+    if (fileCard?.open) { fileCard.open = false; $("summary", fileCard)?.focus(); }
+  });
 
   function enhance() { ensureFileAnalysisCard(); ensureChatToolbar(); makeSubgroups(); tuneCopy(); ensureChoiceSelects(); }
   function revealActivePath() {

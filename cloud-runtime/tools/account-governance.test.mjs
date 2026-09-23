@@ -100,7 +100,7 @@ test("正式填报的全部辅助模块与主页面共用会话令牌", () => {
 
   const server = read("../src/server/server.mjs");
   assert.match(server, /ai-modes\.js\?v=20260920-01/);
-  assert.match(server, /ux-v4\.js\?v=20260923-03/);
+  assert.match(server, /ux-v4\.js\?v=20260923-04/);
   assert.match(server, /professional-content\.js\?v=20260920-01/);
 });
 
@@ -118,7 +118,9 @@ test("正式填报的关键选择控件使用统一的产品下拉框", () => {
   assert.match(ui, /\[data-pc-venue\]/);
   assert.match(ui, /\[data-report-mode\]/);
   assert.match(ui, /role=\"combobox\"/);
+  assert.match(ui, /fileCard\?\.open && !fileCard\.contains\(event\.target\)/);
   assert.match(css, /\.cji-select-menu/);
   assert.match(css, /\.quick-fill-reopen\[hidden\]/);
   assert.match(css, /\.file-analysis-actions\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(160px,\.62fr\) minmax\(132px,auto\);gap:12px;align-items:end\}/);
+  assert.match(css, /\.compact-fields label>\.cji-select \.cji-select-menu\{width:100%;min-width:0;max-width:none;max-height:210px;padding:4px\}/);
 });

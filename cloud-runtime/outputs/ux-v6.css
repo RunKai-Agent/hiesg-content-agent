@@ -299,11 +299,9 @@ body.chat-window-open{overflow:hidden}
 .app .cji-select-trigger:disabled{cursor:not-allowed!important;opacity:.56!important}
 .cji-select-menu{position:absolute;z-index:320;top:calc(100% + 6px);left:0;display:none;min-width:100%;max-width:min(360px,calc(100vw - 32px));max-height:264px;padding:6px;overflow:auto;border:1px solid #cbd9df;border-radius:12px;background:#fff;box-shadow:0 14px 32px rgba(31,53,67,.17)}
 .cji-select.is-open .cji-select-menu{display:grid;gap:2px}
-.cji-select-option{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;min-height:36px;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:#314755;font:650 12px/1.4 "PingFang SC","Microsoft YaHei",sans-serif;text-align:left;cursor:pointer}
+.cji-select-option{display:flex;align-items:center;width:100%;min-height:36px;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:#314755;font:650 12px/1.4 "PingFang SC","Microsoft YaHei",sans-serif;text-align:left;cursor:pointer}
 .cji-select-option>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cji-select-option>i{visibility:hidden;flex:none;color:#3c6b7e;font-style:normal;font-size:13px}
-.cji-select-option[aria-selected="true"]{background:#eaf1f5;color:#294e61;font-weight:800}
-.cji-select-option[aria-selected="true"]>i{visibility:visible}
+.cji-select-option[aria-selected="true"]{background:#d8e7ee;color:#1f4b60;font-weight:800}
 .cji-select-option:hover,.cji-select-option:focus-visible{background:#f0f5f7;outline:0}
 .cji-select-option:disabled{cursor:not-allowed;opacity:.45}
 .file-analysis-role .cji-select,.pc-venue-field .cji-select{display:block;width:100%}

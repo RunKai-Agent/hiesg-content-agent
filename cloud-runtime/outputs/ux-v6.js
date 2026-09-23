@@ -343,7 +343,7 @@
       const item = document.createElement("button");
       item.type = "button"; item.className = "cji-select-option"; item.dataset.value = option.value; item.dataset.index = String(index);
       item.setAttribute("role", "option"); item.setAttribute("aria-selected", String(option.value === select.value)); item.disabled = option.disabled;
-      item.innerHTML = `<span>${escape(option.textContent || "")}</span><i aria-hidden="true">✓</i>`;
+      item.innerHTML = `<span>${escape(option.textContent || "")}</span>`;
       item.onclick = () => {
         if (option.disabled) return;
         select.value = option.value;

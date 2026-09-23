@@ -107,11 +107,32 @@
     };
   }
 
+  function setQuickFillCollapsed(mask, collapsed, focus = false) {
+    if (!mask || mask.dataset.qfRunning) return;
+    const copilot = mask.closest(".copilot"); if (!copilot) return;
+    let reopen = $("#quickFillReopen", copilot);
+    if (collapsed && !reopen) {
+      reopen = document.createElement("button");
+      reopen.id = "quickFillReopen"; reopen.type = "button"; reopen.className = "quick-fill-reopen";
+      reopen.innerHTML = '<span aria-hidden="true">✦</span><span>展开 AI 填报助手</span>';
+      reopen.onclick = () => setQuickFillCollapsed(mask, false, true);
+      mask.insertAdjacentElement("afterend", reopen);
+    }
+    mask.dataset.qfCollapsed = collapsed ? "1" : "0";
+    mask.classList.toggle("hidden", collapsed);
+    if (reopen) {
+      reopen.hidden = !collapsed;
+      reopen.setAttribute("aria-expanded", String(!collapsed));
+    }
+    if (focus && !collapsed) $("[data-qf-collapse]", mask)?.focus();
+  }
+
   function setAssistantMode(next, openDialog = false) {
     assistantMode = "quick";
     localStorage.removeItem("chengjian_assistant_mode");
     $(".copilot")?.classList.remove("assistant-deep-active");
-    $("#assistantQuickPanel")?.classList.remove("hidden");
+    const quickPanel = $("#assistantQuickPanel");
+    if (quickPanel?.dataset.qfCollapsed !== "1") quickPanel?.classList.remove("hidden");
     $("#chat")?.classList.add("assistant-hidden");
     $(".prompt")?.classList.add("assistant-hidden");
     $(".quick")?.classList.add("assistant-hidden");
@@ -420,22 +441,6 @@
 
   function openQuickFillDialog() {
     const mask = $("#assistantQuickPanel"); if (!mask) return;
-    const setCollapsed = collapsed => {
-      if (mask.dataset.qfRunning) return;
-      const copilot = mask.closest(".copilot"); if (!copilot) return;
-      let reopen = $("#quickFillReopen", copilot);
-      if (!reopen) {
-        reopen = document.createElement("button");
-        reopen.id = "quickFillReopen"; reopen.type = "button"; reopen.className = "quick-fill-reopen";
-        reopen.innerHTML = '<span aria-hidden="true">✦</span><span>展开 AI 填报助手</span>';
-        reopen.onclick = () => setCollapsed(false);
-        mask.insertAdjacentElement("afterend", reopen);
-      }
-      mask.classList.toggle("hidden", collapsed);
-      reopen.hidden = !collapsed;
-      reopen.setAttribute("aria-expanded", String(!collapsed));
-      if (!collapsed) $("[data-qf-collapse]", mask)?.focus();
-    };
     if (mask.dataset.ready !== "1") {
       const totalItems = allItems().length;
       mask.dataset.ready = "1";
@@ -449,12 +454,12 @@
         '<div class="qf-progress hidden" id="qfProgress"><div class="qf-progress-head"><div class="qf-progress-label">准备开始…</div><button class="btn qf-stop" type="button" id="qfStopButton" disabled>停止</button></div><div class="qf-progress-track"><i></i></div><div class="qf-progress-log"></div></div>',
         '<footer><button class="btn primary" type="button" id="qfStartButton">开始生成</button></footer>',
       ].join("");
-      $("[data-qf-collapse]", mask).onclick = () => setCollapsed(true);
+      $("[data-qf-collapse]", mask).onclick = () => setQuickFillCollapsed(mask, true);
       $("#qfStartButton", mask).onclick = () => runQuickFill(mask);
       $("[data-qf-one-click]", mask).onclick = () => runQuickFillOneClick(mask);
       request(`/api/filing/?reportId=${encodeURIComponent(reportId())}`).then(result => { mask._existing = new Map((result.data || []).map(row => [String(row.item_id), row])); updateQuickSummary(mask, mask._existing); }).catch(() => updateQuickSummary(mask));
     }
-    if (mask.dataset.ready === "1") { mask.classList.remove("hidden"); return; }
+    if (mask.dataset.ready === "1") { setQuickFillCollapsed(mask, mask.dataset.qfCollapsed === "1"); return; }
     const active = currentItem(), bounds = pageBounds(active), groups = groupedItems(), totalItems = allItems().length; mask.dataset.ready = "1"; mask.classList.add("assistant-quick-panel-ready");
     const tree = Object.entries(groups).map(([chapter, list]) => `<details class="qf-group" ${chapter === active?.l1 ? "open" : ""}><summary><label><input type="checkbox" data-qf-group="${escape(chapter)}"><span>${escape(chapter)}</span></label><em>${list.length} 项</em></summary><div class="qf-group-items">${list.map(item => `<label class="qf-item" data-qf-label="${escape(`${item.l1} ${item.l2} ${item.item}`.toLowerCase())}"><input type="checkbox" data-qf-item value="${escape(item.id)}" ${String(item.id) === String(active?.id) ? "checked" : ""}><span><b>P${escape(item.pageIndex)}</b>${escape(item.item)}</span></label>`).join("")}</div></details>`).join("");
     mask.innerHTML = [
@@ -472,7 +477,7 @@
       `<div class="qf-progress hidden" id="qfProgress"><div class="qf-progress-head"><div class="qf-progress-label">准备开始…</div><button class="btn qf-stop" type="button" id="qfStopButton" disabled>停止</button></div><div class="qf-progress-track"><i></i></div><div class="qf-progress-log"></div></div>`,
       `<footer><button class="btn primary" type="button" id="qfStartButton">开始生成</button></footer>`,
     ].join("");
-    $("[data-qf-collapse]", mask).onclick = () => setCollapsed(true);
+    $("[data-qf-collapse]", mask).onclick = () => setQuickFillCollapsed(mask, true);
     const refreshMethod = () => { const method = $("input[name=qf-method]:checked", mask)?.value; $("#qfPagePanel", mask).classList.toggle("hidden", method !== "page"); $("#qfItemsPanel", mask).classList.toggle("hidden", method !== "items"); $("#qfAllPanel", mask).classList.toggle("hidden", method !== "all"); mask.querySelectorAll(".qf-method").forEach(node => node.classList.toggle("active", $("input", node).checked)); updateQuickSummary(mask, mask._existing || new Map()); };
     mask.querySelectorAll("input[name=qf-method], #qfStart, #qfEnd").forEach(node => node.addEventListener("change", refreshMethod));
     mask.querySelectorAll("[data-qf-group]").forEach(node => node.addEventListener("click", event => { event.stopPropagation(); const group = node.closest(".qf-group"); group?.querySelectorAll("[data-qf-item]").forEach(item => item.checked = node.checked); updateQuickSummary(mask, mask._existing || new Map()); }));
@@ -731,5 +736,5 @@
   observer.observe(document.body, { childList: true, subtree: true });
   window.addEventListener("load", () => setTimeout(enhance, 240));
 })();
-if (!document.querySelector('link[data-ux-v6]')) { const style = document.createElement("link"); style.rel = "stylesheet"; style.href = "/ux-v6.css?v=20260920-01"; style.dataset.uxV6 = "1"; document.head.append(style); }
+if (!document.querySelector('link[data-ux-v6]')) { const style = document.createElement("link"); style.rel = "stylesheet"; style.href = "/ux-v6.css?v=20260923-01"; style.dataset.uxV6 = "1"; document.head.append(style); }
 if (!document.querySelector('script[data-ux-v6]')) { const script = document.createElement("script"); script.src = "/ux-v6.js?v=20260913-03"; script.defer = true; script.dataset.uxV6 = "1"; document.head.append(script); }

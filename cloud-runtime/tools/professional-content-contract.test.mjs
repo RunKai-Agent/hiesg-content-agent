@@ -15,7 +15,7 @@ test("专业内容看板接入报告级数据、标准和复核状态", async ()
     read("outputs/professional-content.css"),
   ]);
   assert.match(server, /professional-content\.css\?v=20260902-03/);
-  assert.match(server, /professional-content\.js\?v=20260902-03/);
+  assert.match(server, /professional-content\.js\?v=20260920-01/);
   assert.match(script, /professionalOverview/);
   assert.match(script, /pcProfileOverlay/);
   assert.match(script, /报告编制档案/);

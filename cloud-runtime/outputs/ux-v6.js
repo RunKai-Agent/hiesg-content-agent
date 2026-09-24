@@ -314,7 +314,7 @@
     cleanDeepCopy(); enhanceTemplatePanel();
   }
 
-  const choiceSelector = "#reportSelect, #drawerReportSelect, #reportPeriod, #enterpriseFileRole, [data-pc-venue], [data-report-mode], [data-template-style], [data-layout], .report-modal select[name=period]";
+  const choiceSelector = "#reportSelect, #drawerReportSelect, #reportPeriod, #enterpriseFileRole, [data-pc-venue], .report-modal select[name=period]";
   let openChoice = null;
   const closeChoice = wrapper => {
     const target = wrapper || openChoice;
@@ -368,8 +368,6 @@
     wrapper.className = "cji-select";
     if (select.matches("#enterpriseFileRole")) wrapper.classList.add("cji-select--file-role");
     if (select.matches("[data-pc-venue]")) wrapper.classList.add("cji-select--venue");
-    if (select.matches("[data-report-mode], [data-template-style], [data-layout]")) wrapper.classList.add("cji-select--preview");
-    if (select.matches("[data-layout]")) wrapper.classList.add("cji-select--layout");
     const listId = `cji-choice-${Math.random().toString(36).slice(2, 10)}`;
     wrapper.innerHTML = `<button type="button" class="cji-select-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="${listId}"><span class="cji-select-value"></span><i aria-hidden="true"></i></button><div class="cji-select-menu" id="${listId}" role="listbox"></div>`;
     wrapper._nativeSelect = select;
@@ -437,7 +435,7 @@ if (!document.querySelector('#mobileActionToggle')) {
     toggle.type = 'button'; toggle.id = 'mobileActionToggle'; toggle.className = 'mobile-action-toggle';
     toggle.setAttribute('aria-label', '打开更多报告操作'); toggle.setAttribute('aria-controls', 'mobileActionMenu'); toggle.setAttribute('aria-expanded', 'false'); toggle.textContent = '⋯';
     const menu = document.createElement('div'); menu.id = 'mobileActionMenu'; menu.className = 'mobile-action-menu'; menu.setAttribute('role', 'menu');
-    menu.innerHTML = '<button type="button" role="menuitem" data-mobile-action="preview">预览报告</button><button type="button" role="menuitem" data-mobile-action="exportWord">导出 Word</button><button type="button" role="menuitem" data-mobile-action="printPdf">打印 / PDF</button><button type="button" role="menuitem" data-mobile-action="logout">退出登录</button>';
+    menu.innerHTML = '<button type="button" role="menuitem" data-mobile-action="preview">预览与打印</button><button type="button" role="menuitem" data-mobile-action="exportWord">导出 Word</button><button type="button" role="menuitem" data-mobile-action="logout">退出登录</button>';
     top.append(toggle, menu);
     const close = () => { menu.classList.remove('open'); toggle.setAttribute('aria-expanded', 'false'); };
     toggle.addEventListener('click', event => { event.stopPropagation(); const open = !menu.classList.contains('open'); menu.classList.toggle('open', open); toggle.setAttribute('aria-expanded', String(open)); });

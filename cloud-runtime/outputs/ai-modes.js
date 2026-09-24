@@ -41,20 +41,6 @@
       anchor.insertAdjacentElement("afterend", box);
     }).catch(() => {});
   }
-  async function reportDocument() {
-    const reportId = $("#reportSelect")?.value, token = sessionStorage.getItem("chengjian_token") || "";
-    if (!reportId) throw new Error("请先选择报告");
-    const result = await fetch(`/api/filing/reports/${encodeURIComponent(reportId)}/preview`, { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json());
-    if (!result.ok) throw new Error(result.error || "无法读取报告");
-    if (!window.ChengjianReportTemplate?.build) throw new Error("专业导出模板尚未加载，请刷新页面后重试");
-    return window.ChengjianReportTemplate.build(result.data);
-  }
-  function wireExport() {
-    const preview = $("#preview"), print = $("#printPdf"); if (!preview || preview.dataset.assets) return;
-    [preview, print].forEach(node => node.dataset.assets = "1");
-    preview.onclick = async () => { try { window.chengjianShowReportPreview(await reportDocument()); } catch (e) { toast(e.message, "error"); } };
-    print.onclick = async () => { try { window.chengjianShowReportPreview(await reportDocument(), true); } catch (e) { toast(e.message, "error"); } };
-  }
   const buttonText = kind => ({ chart: "生成统计图", flowchart: "生成流程图", image: "生成图片" })[kind];
   async function generate(kind) {
     const { reportId, item } = current(); if (!reportId || !item) return toast("请先选择一个披露项");
@@ -139,7 +125,7 @@
     paintGenerationMode();
     decorateChoice("flowLayout"); decorateChoice("flowTheme"); decorateChoice("flowStyle");
     quick.querySelectorAll(".ai-mode").forEach(button => button.onclick = () => setMode(button.dataset.mode, originalSend));
-    setMode(mode, originalSend); renderAssets(); wireExport();
+    setMode(mode, originalSend); renderAssets();
   }
   let installTimer; const scheduleInstall = () => { clearTimeout(installTimer); installTimer = setTimeout(install, 120); }; new MutationObserver(scheduleInstall).observe($("#app"), { childList: true, subtree: true }); window.addEventListener("load", () => setTimeout(install, 50));
 })();

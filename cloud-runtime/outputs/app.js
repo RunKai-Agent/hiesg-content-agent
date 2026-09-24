@@ -239,7 +239,7 @@
   function shell() {
     bindMetricImportEvents();
     const demoBar = "";
-    $("#app").innerHTML = `<div class="app ${isDemoMode() ? "demo-workspace" : ""}"><header class="top"><div class="brand"><i class="mark"></i><span>澄见 ESG <small>CHENGJIAN ESG</small></span></div><button class="header-icon menu-toggle" id="navToggle" aria-label="打开报告导航">☰<span>目录</span></button><div class="report-switch"><label>当前报告</label><select id="reportSelect"></select><button class="btn ${isDemoMode() ? "demo-only-hidden" : ""}" id="createReport">新建报告</button></div><div class="top-actions"><span class="chip" id="saveState">所有修改已保存</span><button class="btn ghost" id="preview">预览</button><button class="btn ghost" id="exportWord">导出 Word</button><button class="btn ghost" id="printPdf">打印 / PDF</button><button class="btn ghost" id="logout">退出</button></div><button class="header-icon ai-toggle" id="aiToggle" aria-label="打开 AI 填报助手">AI</button></header>${demoBar}<button class="panel-mask" id="panelMask" aria-label="关闭侧栏"></button><div class="workspace"><aside class="side"><div class="side-title"><span>${isDemoMode() ? "演示披露项" : "报告导航"}</span><span id="count">0 / ${activeItems().length}</span></div><section class="report-card"><label class="drawer-report-switch">切换报告<select id="drawerReportSelect"></select></label><label>报告名称</label><input id="reportName" placeholder="例如：2026 年 ESG 报告"><label>企业名称</label><input id="companyName" placeholder="填写企业名称"><label>行业（用于匹配披露场景）</label><input id="industryName" placeholder="例如：制造业、科技、金融、能源、医药"><div class="compact-fields"><label>年度<input id="reportYear" placeholder="2026"></label><label>期间<select id="reportPeriod"><option>年度</option><option>半年度</option><option>第一季度</option><option>第二季度</option><option>第三季度</option><option>第四季度</option></select></label></div><p class="template-tag">${isDemoMode() ? "快速演示 · 6 项代表性披露" : "澄见 ESG 2026 通用填报模板 v0.1"}</p><div id="identityGate" class="identity-gate" role="status"></div><div class="progress"><i id="progress"></i></div><button class="btn archive-report" id="archiveReport">归档本报告</button></section><nav id="tree"></nav></aside><main class="main" id="main"></main><aside class="copilot"><div class="copilot-title"><div><h2>AI 填报助手</h2><span>基于当前资料与模板生成</span></div><span class="state online">受控生成</span></div><div class="assistant-note">每项按披露要求独立调用轻量模型；资料不足时写清管理事实和数据口径，不把同行数据当成本企业结果。</div><div class="chat" id="chat"></div><div class="quick"><button data-q="请根据当前资料生成候选正文。">生成候选正文</button><button data-q="请列出本项仍需补充或确认的事实。">检查待补充项</button><button data-q="请将候选内容改写为正式、审慎的报告表述。">正式改写</button></div><div class="prompt"><textarea id="prompt" placeholder="补充说明或告诉 AI 如何处理…"></textarea><div class="prompt-actions"><span class="chip">候选稿生成后进入人工审批</span><button class="btn primary" id="send">生成候选稿</button></div></div></aside></div></div>`;
+    $("#app").innerHTML = `<div class="app ${isDemoMode() ? "demo-workspace" : ""}"><header class="top"><div class="brand"><i class="mark"></i><span>澄见 ESG <small>CHENGJIAN ESG</small></span></div><button class="header-icon menu-toggle" id="navToggle" aria-label="打开报告导航">☰<span>目录</span></button><div class="report-switch"><label>当前报告</label><select id="reportSelect"></select><button class="btn ${isDemoMode() ? "demo-only-hidden" : ""}" id="createReport">新建报告</button></div><div class="top-actions"><span class="chip" id="saveState">所有修改已保存</span><button class="btn ghost" id="preview">预览与打印</button><button class="btn ghost" id="exportWord">导出 Word</button><button class="btn ghost" id="logout">退出</button></div><button class="header-icon ai-toggle" id="aiToggle" aria-label="打开 AI 填报助手">AI</button></header>${demoBar}<button class="panel-mask" id="panelMask" aria-label="关闭侧栏"></button><div class="workspace"><aside class="side"><div class="side-title"><span>${isDemoMode() ? "演示披露项" : "报告导航"}</span><span id="count">0 / ${activeItems().length}</span></div><section class="report-card"><label class="drawer-report-switch">切换报告<select id="drawerReportSelect"></select></label><label>报告名称</label><input id="reportName" placeholder="例如：2026 年 ESG 报告"><label>企业名称</label><input id="companyName" placeholder="填写企业名称"><label>行业（用于匹配披露场景）</label><input id="industryName" placeholder="例如：制造业、科技、金融、能源、医药"><div class="compact-fields"><label>年度<input id="reportYear" placeholder="2026"></label><label>期间<select id="reportPeriod"><option>年度</option><option>半年度</option><option>第一季度</option><option>第二季度</option><option>第三季度</option><option>第四季度</option></select></label></div><p class="template-tag">${isDemoMode() ? "快速演示 · 6 项代表性披露" : "澄见 ESG 2026 通用填报模板 v0.1"}</p><div id="identityGate" class="identity-gate" role="status"></div><div class="progress"><i id="progress"></i></div><button class="btn archive-report" id="archiveReport">归档本报告</button></section><nav id="tree"></nav></aside><main class="main" id="main"></main><aside class="copilot"><div class="copilot-title"><div><h2>AI 填报助手</h2><span>基于当前资料与模板生成</span></div><span class="state online">受控生成</span></div><div class="assistant-note">每项按披露要求独立调用轻量模型；资料不足时写清管理事实和数据口径，不把同行数据当成本企业结果。</div><div class="chat" id="chat"></div><div class="quick"><button data-q="请根据当前资料生成候选正文。">生成候选正文</button><button data-q="请列出本项仍需补充或确认的事实。">检查待补充项</button><button data-q="请将候选内容改写为正式、审慎的报告表述。">正式改写</button></div><div class="prompt"><textarea id="prompt" placeholder="补充说明或告诉 AI 如何处理…"></textarea><div class="prompt-actions"><span class="chip">候选稿生成后进入人工审批</span><button class="btn primary" id="send">生成候选稿</button></div></div></aside></div></div>`;
     $("#reportPeriod").outerHTML = `<select id="reportPeriod"><option>年度</option><option>半年度</option><option>第一季度</option><option>第二季度</option><option>第三季度</option><option>第四季度</option></select>`;
     $("#tree").innerHTML = Object.entries(activeGrouped()).map(([l1, topics], groupIndex) => `<details class="tree-group" ${groupIndex < 2 ? "open" : ""}><summary>${escape(l1)}</summary>${Object.entries(topics).map(([l2, list]) => `<div class="tree-topic">${escape(l2)} · ${list.length}</div>${list.map(item => `<button class="tree-item" data-id="${item.id}"><b>P${item.pageIndex}</b>${escape(item.item)}</button>`).join("")}`).join("")}</details>`).join("");
     $("#tree").onclick = event => { const button = event.target.closest(".tree-item"); if (button) { closePanels(); select(activeItems().findIndex(item => String(item.id) === button.dataset.id)); } };
@@ -250,15 +250,14 @@
       accountCenter: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20c.8-3.4 3-5.1 6.5-5.1s5.7 1.7 6.5 5.1"/></svg>',
       preview: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 12s3.2-5.5 9.2-5.5 9.2 5.5 9.2 5.5-3.2 5.5-9.2 5.5S2.8 12 2.8 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>',
       exportWord: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l3 3V20.5H7Z"/><path d="M14 3.5v3.4h3"/><path d="m9.2 11 1.5 5 1.3-3.2L13.3 16l1.5-5"/></svg>',
-      printPdf: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3.5h10V8"/><rect x="4" y="8" width="16" height="8" rx="2"/><path d="M7 14.5h10v6H7zM17 11.2h.1"/></svg>',
       logout: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5.5v16H10"/><path d="M13 8l4 4-4 4M8.5 12H17"/></svg>'
     };
-    ["accountCenter", "preview", "exportWord", "printPdf", "logout"].forEach(id => {
+    ["accountCenter", "preview", "exportWord", "logout"].forEach(id => {
       const button = $("#" + id); if (!button || button.dataset.iconReady) return;
       const label = button.textContent.trim(); button.dataset.iconReady = "1"; button.classList.add("top-action-button");
       button.innerHTML = `${actionIcons[id]}<span>${label}</span>`;
     });
-    accountButton.onclick = () => { window.location.href = "/account"; }; $("#logout").onclick = () => { tokenStorage.removeItem("chengjian_token"); state.token = ""; showLogin(); }; $("#preview").onclick = previewReport; $("#exportWord").onclick = exportWord; $("#printPdf").onclick = printReport; $("#send").onclick = generate;
+    accountButton.onclick = () => { window.location.href = "/account"; }; $("#logout").onclick = () => { tokenStorage.removeItem("chengjian_token"); state.token = ""; showLogin(); }; $("#preview").onclick = previewReport; $("#exportWord").onclick = exportWord; $("#send").onclick = generate;
     $("#prompt").onkeydown = event => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") generate(); }; document.querySelectorAll("[data-q]").forEach(button => button.onclick = () => { $("#prompt").value = button.dataset.q; generate(); }); bindPanels();
   }
   function bindPanels() { const side = $(".side"), copilot = $(".copilot"), mask = $("#panelMask"); const toggle = panel => { const opening = !panel.classList.contains("open"); closePanels(); if (opening) { panel.classList.add("open"); mask.classList.add("visible"); } }; $("#navToggle").onclick = () => toggle(side); $("#aiToggle").onclick = () => toggle(copilot); mask.onclick = closePanels; }
@@ -558,60 +557,22 @@
   async function loadReportPayload(mode = "review") { const normalizedMode = mode === "disclosure" ? "disclosure" : "review"; const result = await api(`/api/filing/reports/${encodeURIComponent(state.report.id)}/preview?mode=${encodeURIComponent(normalizedMode)}`); const payload = result.data || {}; return { report: payload.report || state.report, rows: Array.isArray(payload.rows) ? payload.rows : [], compilation: Array.isArray(payload.compilation) ? payload.compilation : [], coverage_matrix: Array.isArray(payload.coverage_matrix) ? payload.coverage_matrix : [], report_sources: Array.isArray(payload.report_sources) ? payload.report_sources : [], quality_gate: payload.quality_gate && Array.isArray(payload.quality_gate.blockers) ? payload.quality_gate : null }; }
   function currentExportGate(payload = {}) { const localGate = auditReportPayload(payload); const serverGate = payload.quality_gate; return serverGate && Array.isArray(serverGate.blockers) ? { ...localGate, ...serverGate, sourceCount: serverGate.sourceCount ?? localGate.sourceCount, compilationCount: serverGate.compilationCount ?? localGate.compilationCount, coverageMissingEvidence: serverGate.coverageMissingEvidence ?? localGate.coverageMissingEvidence, yearMismatchCount: serverGate.yearMismatchCount ?? localGate.yearMismatchCount } : localGate; }
   async function reportHtml(mode = "review", templateStyle = "simple") { const normalizedMode = mode === "disclosure" ? "disclosure" : "review"; const payload = await loadReportPayload(normalizedMode); lastReportPayload = payload; const normalizedStyle = templateStyle === "professional" ? "professional" : "simple"; const builder = normalizedStyle === "professional" ? window.ChengjianProfessionalReportTemplate : window.ChengjianSimpleReportTemplate; if (!builder?.build) throw new Error(`${normalizedStyle === "professional" ? "专业画册版" : "经典简洁版"}模板尚未加载，请刷新页面后重试`); return builder.build(payload, { mode: normalizedMode }); }
-  function showReportPreview(html, printOnLoad = false, initialMode = "review", initialTemplateStyle = "simple") {
+  function showReportPreview(html) {
     document.querySelector(".report-preview-mask")?.remove();
     const modal = document.createElement("div");
     modal.className = "report-preview-mask";
-    modal.innerHTML = `<section class="report-preview" role="dialog" aria-modal="true" aria-label="报告预览"><header><div><b>报告预览</b><span data-layout-note>内部评审版 · 企业画册式横版</span><span data-gate-note style="display:block;margin-top:4px;font-size:11px;color:#2f786b"></span></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end"><label style="display:flex;align-items:center;gap:6px;color:#4a5d58;font-size:12px">报告模式<select data-report-mode style="padding:7px 28px 7px 9px;border:1px solid #cbdad5;border-radius:8px;background:#fff;color:#28514b"><option value="review">内部评审版</option><option value="disclosure">正式披露版</option></select></label><label style="display:flex;align-items:center;gap:6px;color:#4a5d58;font-size:12px">模板风格<select data-template-style style="padding:7px 28px 7px 9px;border:1px solid #cbdad5;border-radius:8px;background:#fff;color:#28514b"><option value="simple">经典简洁版</option><option value="professional">专业画册版</option></select></label><label style="display:flex;align-items:center;gap:6px;color:#4a5d58;font-size:12px">导出版式<select data-layout style="padding:7px 28px 7px 9px;border:1px solid #cbdad5;border-radius:8px;background:#fff;color:#28514b"><option value="enterprise">企业画册（横向）</option><option value="portrait">标准报告（纵向）</option></select></label><button class="btn" data-download-gaps>下载缺口清单</button><button class="btn" data-print>打印 / PDF</button><button class="btn" data-close>关闭</button></div></header><iframe title="报告预览" sandbox="allow-modals"></iframe></section>`;
+    modal.innerHTML = `<section class="report-preview" role="dialog" aria-modal="true" aria-label="报告预览"><header class="report-preview-header"><div class="report-preview-heading"><div><b>报告预览</b><span>专业画册版 · A4 纵向</span></div><button class="btn" type="button" data-close>关闭</button></div><div class="report-preview-toolbar"><span class="report-preview-format">内部预览 · 打印前核验正式披露质量</span><div class="report-preview-actions"><button class="btn" type="button" data-download-gaps>下载缺口清单</button><button class="btn primary" type="button" data-print>打印 / PDF</button></div></div><p class="report-preview-gate-note" data-gate-note role="status"></p></header><iframe title="报告预览" sandbox="allow-modals allow-same-origin"></iframe></section>`;
     document.body.append(modal);
     const close = () => modal.remove();
     const frame = $("iframe", modal);
-    const picker = $("[data-layout]", modal);
-    const modePicker = $("[data-report-mode]", modal);
-    const stylePicker = $("[data-template-style]", modal);
-    const note = $("[data-layout-note]", modal);
     const gateNote = $("[data-gate-note]", modal);
-    let activeLayout = localStorage.getItem("chengjian_report_layout") || "enterprise";
-    let activeMode = initialMode === "disclosure" ? "disclosure" : "review";
-    let activeTemplateStyle = initialTemplateStyle === "professional" ? "professional" : (localStorage.getItem("chengjian_report_template_style") === "professional" ? "professional" : "simple");
-    let shouldPrint = printOnLoad;
-    let forcedExport = false;
-    picker.value = activeLayout;
-    modePicker.value = activeMode;
-    stylePicker.value = activeTemplateStyle;
-    const updateGate = () => {
-      const gate = currentExportGate(lastReportPayload || {});
-      const formal = activeMode === "disclosure";
-      if (!formal) {
-        gateNote.textContent = "评审版：允许查看缺口与待核验项";
-        gateNote.style.color = "#2f786b";
-      } else if (forcedExport) {
-        gateNote.textContent = `正式披露版：已授权导出 · ${gate.blockers.length} 项风险已记录`;
-        gateNote.style.color = "#9a691b";
-      } else if (gate.blockers.length) {
-        gateNote.textContent = `正式导出闸门：${gate.blockers.length} 项待处理`;
-        gateNote.style.color = "#9a691b";
-      } else {
-        gateNote.textContent = "正式导出闸门：通过";
-        gateNote.style.color = "#2f786b";
-      }
-    };
-    const requireFormalExportApproval = () => {
-      if (activeMode !== "disclosure") return true;
-      const gate = currentExportGate(lastReportPayload || {});
-      if (!gate.blockers.length) return true;
-      if (gate.blockers.length) { toast("正式披露版存在未处理硬性缺口，不能直接打印/PDF"); return false; }
-      const details = gate.blockers.map(item => `• ${item.label}`).join("\n");
-      const reason = window.prompt(`正式披露版存在以下发布阻断项：\n${details}\n\n如确需导出，请输入授权理由；留空则取消。`);
-      if (!reason?.trim()) { toast("已取消正式披露版导出，先完成质量闸门"); return false; }
-      forcedExport = true;
-      updateGate();
-      return true;
-    };
+    const printButton = $("[data-print]", modal);
+    let frameReady = false;
+    gateNote.textContent = "预览可包含待核验内容；打印时将检查正式披露条件。";
     const downloadGaps = () => {
       const gate = currentExportGate(lastReportPayload || {});
       const reportName = state.report?.name || "澄见ESG报告";
-      const lines = [`${reportName} · 导出质量缺口清单`, `生成时间：${new Date().toLocaleString("zh-CN")}`, `报告模式：${activeMode === "disclosure" ? "正式披露版" : "内部评审版"}`, "", `数据行数：${gate.rows}`, `占位符：${gate.placeholderCount}`, `未完成复核：${gate.pendingCount}`, `来源文档：${gate.sourceCount}`, `编制依据：${gate.compilationCount}`, `标准映射缺证据：${gate.coverageMissingEvidence}`, `年度表述疑似不一致：${gate.yearMismatchCount}`, "", "阻断项：", ...(gate.blockers.length ? gate.blockers.map(item => `- [${item.code}] ${item.label}`) : ["- 无"]), "", "说明：此清单用于导出前复核，不替代人工确认、法规判断或外部鉴证。"];
+      const lines = [`${reportName} · 导出质量缺口清单`, `生成时间：${new Date().toLocaleString("zh-CN")}`, "报告模式：内部预览；打印须通过正式披露检查", "", `数据行数：${gate.rows}`, `占位符：${gate.placeholderCount}`, `未完成复核：${gate.pendingCount}`, `来源文档：${gate.sourceCount}`, `编制依据：${gate.compilationCount}`, `标准映射缺证据：${gate.coverageMissingEvidence}`, `年度表述疑似不一致：${gate.yearMismatchCount}`, "", "阻断项：", ...(gate.blockers.length ? gate.blockers.map(item => `- [${item.code}] ${item.label}`) : ["- 无"]), "", "说明：此清单用于导出前复核，不替代人工确认、法规判断或外部鉴证。"];
       const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
@@ -620,60 +581,60 @@
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
       toast("已下载导出缺口清单");
     };
-    const applyState = () => {
-      const body = frame.contentDocument?.body;
-      if (!body) return;
-      const enterprise = activeLayout === "enterprise";
-      body.classList.toggle("layout-enterprise", enterprise);
-      const styleName = activeTemplateStyle === "professional" ? "专业画册版" : "经典简洁版";
-      note.textContent = `${styleName} · ${activeMode === "disclosure" ? "正式披露版" : "内部评审版"} · ${enterprise ? "企业画册式横版" : "标准 A4 纵版"}`;
-      updateGate();
-    };
+    const applyPortraitLayout = () => frame.contentDocument?.body?.classList.remove("layout-enterprise");
     const waitForDocument = async () => {
-      await frame.contentDocument?.fonts?.ready;
-      await Promise.all([...frame.contentDocument.querySelectorAll("img")].map(image => image.complete ? Promise.resolve() : new Promise(resolve => { image.onload = resolve; image.onerror = resolve; })));
-    };
-    picker.onchange = () => { activeLayout = picker.value; localStorage.setItem("chengjian_report_layout", activeLayout); applyState(); };
-    stylePicker.onchange = async () => {
-      activeTemplateStyle = stylePicker.value === "professional" ? "professional" : "simple";
-      localStorage.setItem("chengjian_report_template_style", activeTemplateStyle);
-      stylePicker.disabled = true;
-      try { frame.srcdoc = await reportHtml(activeMode, activeTemplateStyle); applyState(); }
-      catch (error) { toast(`模板切换失败：${error.message}`); stylePicker.value = activeTemplateStyle === "professional" ? "simple" : "professional"; activeTemplateStyle = stylePicker.value; }
-      finally { stylePicker.disabled = false; }
-    };
-    modePicker.onchange = async () => {
-      activeMode = modePicker.value === "disclosure" ? "disclosure" : "review";
-      forcedExport = false;
-      localStorage.setItem("chengjian_report_mode", activeMode);
-      modePicker.disabled = true;
-      try { frame.srcdoc = await reportHtml(activeMode, activeTemplateStyle); updateGate(); }
-      catch (error) { toast(`报告模式切换失败：${error.message}`); modePicker.value = activeMode === "disclosure" ? "review" : "disclosure"; activeMode = modePicker.value; updateGate(); }
-      finally { modePicker.disabled = false; }
+      if (!frameReady) await new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => { frame.removeEventListener("load", onLoad); reject(new Error("预览加载超时，请重新打开后再试")); }, 10000);
+        const onLoad = () => { clearTimeout(timeout); resolve(); };
+        frame.addEventListener("load", onLoad, { once: true });
+      });
+      const document = frame.contentDocument;
+      if (!document) throw new Error("预览内容尚未准备好，请稍后重试");
+      await document.fonts?.ready;
+      await Promise.all([...document.querySelectorAll("img")].map(image => image.complete ? Promise.resolve() : new Promise(resolve => { image.onload = resolve; image.onerror = resolve; })));
     };
     $("[data-close]", modal).onclick = close;
     $("[data-download-gaps]", modal).onclick = downloadGaps;
     modal.onclick = event => { if (event.target === modal) close(); };
-    $("[data-print]", modal).onclick = async () => {
-      if (!requireFormalExportApproval()) return;
-      applyState();
-      await waitForDocument();
-      frame.contentWindow?.print();
-    };
-    frame.onload = async () => {
-      applyState();
-      await waitForDocument();
-      if (shouldPrint) {
-        shouldPrint = false;
-        if (requireFormalExportApproval()) frame.contentWindow?.print();
+    printButton.onclick = async () => {
+      if (printButton.disabled) return;
+      printButton.disabled = true;
+      printButton.textContent = "检查中…";
+      try {
+        if (!(await ensureSaved())) return;
+        const reviewPayload = await loadReportPayload("review");
+        lastReportPayload = reviewPayload;
+        const gate = currentExportGate(reviewPayload);
+        if (gate.blockers.length) {
+          gateNote.textContent = `正式披露暂不可打印：${gate.blockers.map(item => item.label).join("；")}`;
+          gateNote.classList.add("is-blocked");
+          toast("正式披露存在未处理的质量缺口，暂不能打印/PDF");
+          return;
+        }
+        const formalPayload = await loadReportPayload("disclosure");
+        lastReportPayload = formalPayload;
+        frameReady = false;
+        frame.srcdoc = window.ChengjianProfessionalReportTemplate.build(formalPayload, { mode: "disclosure" });
+        $(".report-preview-format", modal).textContent = "正式披露版 · 已通过打印前质量检查";
+        gateNote.textContent = "正式披露质量检查通过，可在浏览器打印窗口保存为 PDF。";
+        gateNote.classList.remove("is-blocked");
+        await waitForDocument();
+        frame.contentWindow?.print();
+      } catch (error) {
+        gateNote.textContent = `打印前检查失败：${error.message}`;
+        gateNote.classList.add("is-blocked");
+        toast(`打印/PDF 失败：${error.message}`);
+      } finally {
+        printButton.disabled = false;
+        printButton.textContent = "打印 / PDF";
       }
     };
+    frame.onload = () => { applyPortraitLayout(); frameReady = true; };
     frame.srcdoc = html;
   }
   window.chengjianShowReportPreview = showReportPreview;
-  async function previewReport() { try { if (!(await ensureSaved())) return; const style = localStorage.getItem("chengjian_report_template_style") === "professional" ? "professional" : "simple"; showReportPreview(await reportHtml("review", style), false, "review", style); } catch (error) { toast(`预览生成失败：${error.message}`); } }
+  async function previewReport() { try { if (!(await ensureSaved())) return; showReportPreview(await reportHtml("review", "professional")); } catch (error) { toast(`预览生成失败：${error.message}`); } }
   async function exportWord() { try { if (!(await ensureSaved())) return; const mode = localStorage.getItem("chengjian_report_mode") === "review" ? "review" : "disclosure"; const url = `/api/filing/reports/${encodeURIComponent(state.report.id)}/export?mode=${encodeURIComponent(mode)}`; const request = async overrideReason => { try { return await fetch(`${url}${overrideReason ? `&override_reason=${encodeURIComponent(overrideReason)}` : ""}`, { headers: state.token ? { Authorization: `Bearer ${state.token}` } : {} }); } catch { throw new Error("报告服务暂不可用，请检查服务是否启动或网络连接。"); } }; let response = await request(""); if (response.status === 409) { const gate = await response.json().catch(() => ({})); const details = (gate.data?.blockers || []).map(item => `• ${item.label}`).join("\n"); const reason = window.prompt(`Word 导出同样受正式披露质量闸门保护：\n${details || "存在未满足的正式导出条件"}\n\n如确需导出，请输入授权理由；留空则取消。`); if (!reason?.trim()) return toast("已取消 Word 导出，先完成质量闸门"); response = await request(reason.trim()); } if (!response.ok) { const body = await response.json().catch(() => ({})); throw new Error(body.error || "Word 导出失败"); } const blob = await response.blob(); const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = `${state.report.name || "澄见ESG报告"}.docx`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); toast("Word 报告已下载"); } catch (error) { toast(error.message); } }
-  async function printReport() { try { if (!(await ensureSaved())) return; const mode = localStorage.getItem("chengjian_report_mode") === "review" ? "review" : "disclosure"; const style = localStorage.getItem("chengjian_report_template_style") === "professional" ? "professional" : "simple"; showReportPreview(await reportHtml(mode, style), true, mode, style); } catch (error) { toast(`打印预览生成失败：${error.message}`); } }
   async function hydrateReport() { const filing = await api(`/api/filing/?reportId=${state.report.id}`); filing.data.forEach(row => { state.contents.set(row.item_id, cleanReaderDraftContent(row.content || "")); state.statuses.set(row.item_id, row.review_status); }); await loadContext(); }
   window.chengjianRefreshCurrent = async () => { if (!state.report || !current()) return; await hydrateReport(); renderReportSelect(); renderMain(); };
   window.chengjianNavigateToItem = async itemId => {

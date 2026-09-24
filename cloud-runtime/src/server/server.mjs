@@ -94,9 +94,9 @@ app.get("/", async (_, res) => {
       .replace('content="澄见 ESG 智能填报工作台，支持 AI 草稿、审核与安全填报。"', 'content="金言玉策 ESG 智能填报工作台，支持 AI 草稿、审核与安全填报。"')
       .replace('src="/report-template-simple.js"', 'src="/report-template-simple.js?v=20260901-02"')
       .replace('src="/report-template-professional.js"', 'src="/report-template-professional.js?v=20260901-02"')
-       .replace('src="/app.js"', 'src="/app.js?v=20260919-02"')
-       .replace('src="/ux-v4.js"', 'src="/ux-v4.js?v=20260923-05"')
-      .replace('src="/ai-modes.js"', 'src="/ai-modes.js?v=20260920-01"')
+       .replace('src="/app.js"', 'src="/app.js?v=20260924-01"')
+       .replace('src="/ux-v4.js"', 'src="/ux-v4.js?v=20260924-01"')
+      .replace('src="/ai-modes.js"', 'src="/ai-modes.js?v=20260924-01"')
        .replace('</head>', '<link rel="stylesheet" href="/draft-overrides.css?v=20260830-04"><link rel="stylesheet" href="/professional-content.css?v=20260902-03"><link rel="stylesheet" href="/review-workbench.css?v=20260903-08"><link rel="stylesheet" href="/report-training-index.css?v=20260903-05"><link rel="stylesheet" href="/model-runtime-diagnostic.css?v=20260913-01"><link rel="stylesheet" href="/demo-mode.css?v=20260914-01"><link rel="stylesheet" href="/formal-filing-ui.css?v=20260919-04"></head>')
        .replace('</body>', '<script src="/professional-content.js?v=20260920-01" defer></script><script src="/review-workbench.js?v=20260920-01" defer></script><script src="/report-training-index.js?v=20260920-01" defer></script><script src="/model-runtime-diagnostic.js?v=20260920-01" defer></script></body>');
     res.setHeader("Cache-Control", "no-store, max-age=0");

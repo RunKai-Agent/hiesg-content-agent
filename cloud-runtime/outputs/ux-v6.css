@@ -307,10 +307,20 @@ body.chat-window-open{overflow:hidden}
 .file-analysis-role .cji-select,.pc-venue-field .cji-select{display:block;width:100%}
 .file-analysis-role .cji-select-trigger{height:40px!important;border-color:#cfe2db!important;color:#20564c!important;font-size:12px!important}
 .report-switch>.cji-select{width:196px}
-.report-preview .cji-select--preview{min-width:148px}
-.report-preview .cji-select--layout{min-width:194px}
-.report-preview .cji-select--preview .cji-select-trigger{min-height:38px!important;border-radius:11px!important;font-size:12px!important}
-.report-preview .cji-select-menu{z-index:340}
+.report-preview .report-preview-header{display:block;padding:16px 20px 14px}
+.report-preview-heading,.report-preview-toolbar,.report-preview-actions{display:flex;align-items:center}
+.report-preview-heading{justify-content:space-between;gap:20px}
+.report-preview-heading>div{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 12px;min-width:0}
+.report-preview-heading b{color:#203f39;font-size:18px;line-height:1.3;white-space:nowrap}
+.report-preview-heading span{color:#647b74;font-size:12px;line-height:1.4;white-space:nowrap}
+.report-preview-toolbar{justify-content:space-between;gap:12px 18px;margin-top:12px}
+.report-preview-format{color:#52736a;font-size:12px;line-height:1.4}
+.report-preview-actions{gap:8px;flex:none}
+.report-preview-header .btn{min-height:36px;padding:6px 14px;border-radius:10px;white-space:nowrap}
+.report-preview-gate-note{margin:9px 0 0;color:#54766c;font-size:11px;line-height:1.5}
+.report-preview-gate-note.is-blocked{max-height:70px;overflow:auto;color:#9a691b}
+.report-preview iframe{flex:1;min-height:0}
+@media(max-width:650px){.report-preview .report-preview-header{padding:12px}.report-preview-toolbar{align-items:flex-start;flex-direction:column}.report-preview-actions{width:100%}.report-preview-actions .btn{flex:1;padding:6px 8px;font-size:12px}}
 .compact-fields label>.cji-select{display:block;width:100%}
 .compact-fields label>.cji-select .cji-select-menu{width:100%;min-width:0;max-width:none;max-height:210px;padding:4px}
 .compact-fields label>.cji-select .cji-select-option{min-height:32px;padding:6px 8px;font-size:12px}

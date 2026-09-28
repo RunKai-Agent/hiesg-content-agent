@@ -86,7 +86,7 @@ app.get("/", async (_, res) => {
        .replace('src="/app.js"', 'src="/app.js?v=20260929-01"')
        .replace('src="/ux-v4.js"', 'src="/ux-v4.js?v=20260929-01"')
       .replace('src="/ai-modes.js"', 'src="/ai-modes.js?v=20260924-01"')
-       .replace('</head>', '<link rel="stylesheet" href="/draft-overrides.css?v=20260830-04"><link rel="stylesheet" href="/professional-content.css?v=20260902-03"><link rel="stylesheet" href="/formal-filing-ui.css?v=20260929-01"></head>')
+       .replace('</head>', '<link rel="icon" type="image/png" href="/brand-logo.png"><link rel="stylesheet" href="/draft-overrides.css?v=20260830-04"><link rel="stylesheet" href="/professional-content.css?v=20260902-03"><link rel="stylesheet" href="/formal-filing-ui.css?v=20260929-01"></head>')
        .replace('</body>', '<script src="/professional-content.js?v=20260920-01" defer></script></body>');
     res.setHeader("Cache-Control", "no-store, max-age=0");
     res.type("html").send(versionedHtml);

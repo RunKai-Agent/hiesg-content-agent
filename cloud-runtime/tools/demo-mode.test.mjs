@@ -34,4 +34,5 @@ test("正式填报加载企业化 UI 覆盖样式", async () => {
   assert.match(css, /border-radius: 4px/);
   assert.match(css, /assistant-quick-panel/);
   assert.match(server, /formal-filing-ui\.css/);
+  assert.match(server, /rel="icon" type="image\/png" href="\/brand-logo\.png"/);
 });

@@ -5,12 +5,14 @@ import fs from "node:fs/promises";
 const root = new URL("../", import.meta.url);
 const read = file => fs.readFile(new URL(file, root), "utf8");
 
-test("三风格训练索引与审批工作台已由首页注入", async () => {
+test("正式填报首页不加载训练索引和审批工作台", async () => {
   const server = await read("src/server/server.mjs");
-  assert.match(server, /report-training-index\.css/);
-  assert.match(server, /report-training-index\.js/);
-  assert.match(server, /review-workbench\.css/);
-  assert.match(server, /review-workbench\.js/);
+  assert.match(server, /INTERNAL_ONLY_ASSETS/u);
+  assert.match(server, /"report-training-index\.js"/u);
+  assert.match(server, /"review-workbench\.js"/u);
+  assert.doesNotMatch(server, /<script src="\/report-training-index\.js/u);
+  assert.doesNotMatch(server, /<script src="\/review-workbench\.js/u);
+  assert.match(server, /formal-filing-ui\.css/u);
 });
 
 test("训练索引读取当前账号报告，不再绑定固定演示企业", async () => {

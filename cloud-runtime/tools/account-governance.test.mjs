@@ -56,7 +56,7 @@ test("主页与管理页面统一使用金言玉策品牌资产", () => {
   assert.match(ops, /金言玉策 ESG/);
   assert.match(opsHtml, /account-management\.css\?v=20260919-02/);
   assert.match(css, /brand-logo/);
-  assert.match(server, /app\.js\?v=20260924-01/);
+  assert.match(server, /app\.js\?v=20260929-01/);
   assert.match(server, /金言玉策 ESG · 智能填报工作台/);
 });
 
@@ -100,7 +100,7 @@ test("正式填报的全部辅助模块与主页面共用会话令牌", () => {
 
   const server = read("../src/server/server.mjs");
   assert.match(server, /ai-modes\.js\?v=20260924-01/);
-  assert.match(server, /ux-v4\.js\?v=20260924-01/);
+  assert.match(server, /ux-v4\.js\?v=20260929-01/);
   assert.match(server, /professional-content\.js\?v=20260920-01/);
 });
 

@@ -12,10 +12,13 @@ test("质量测试页改为逐项人工审批并保留训练审查状态", async
   const html = await read("outputs/quality-test-review.html");
   const script = await read("outputs/quality-test-review.js");
   const style = await read("outputs/quality-test-review.css");
-  assert.match(server, /quality-test-review\.html/);
+  assert.match(server, /"quality-test-review\.html"/);
+  assert.doesNotMatch(server, /app\.get\("\/quality-test"/);
   assert.match(routes, /router\.get\("\/quality-test"/);
   assert.match(routes, /router\.post\("\/quality-test\/:itemId\/review"/);
   assert.match(routes, /router\.post\("\/quality-test\/:itemId\/retract"/);
+  assert.match(routes, /router\.use\(authMiddleware\)/);
+  assert.doesNotMatch(routes, /PUBLIC_TRAINING_REVIEW/);
   assert.match(schema, /CREATE TABLE IF NOT EXISTS quality_test_reviews/);
   assert.match(schema, /CREATE TABLE IF NOT EXISTS quality_test_review_events/);
   assert.match(html, /quality-test-review\.js/);

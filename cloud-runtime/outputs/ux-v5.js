@@ -420,7 +420,7 @@
 
   function normalizeQuickOptions(mask) {
     const options = $(".qf-options", mask); if (!options || options.querySelector(".qf-overwrite-row")) return;
-    const note = $(".assistant-quick-header p", mask); if (note) note.textContent = "每项单独调用轻量模型生成，完成后进入人工审批；已有正文默认覆盖。";
+    const note = $(".assistant-quick-header p", mask); if (note) note.textContent = "每项单独调用轻量模型生成，完成后写入当前报告；已有正文默认覆盖。";
     options.innerHTML = '<div class="qf-overwrite-row"><div class="qf-option-copy"><b>已填写内容</b><span>范围内已有正文时：</span></div><div class="qf-choice-row"><label><input type="radio" name="qf-overwrite" value="skip">跳过</label><label><input type="radio" name="qf-overwrite" value="overwrite" checked>覆盖</label></div></div><div class="qf-asset-copy"><b>附属生成</b><span>快速填写后同步准备内容：</span></div><div class="qf-asset-row"><label><input type="checkbox" id="qfTable" checked>表格</label><label><input type="checkbox" id="qfFlow">流程图</label></div>';
   }
 
@@ -463,7 +463,7 @@
     const active = currentItem(), bounds = pageBounds(active), groups = groupedItems(), totalItems = allItems().length; mask.dataset.ready = "1"; mask.classList.add("assistant-quick-panel-ready");
     const tree = Object.entries(groups).map(([chapter, list]) => `<details class="qf-group" ${chapter === active?.l1 ? "open" : ""}><summary><label><input type="checkbox" data-qf-group="${escape(chapter)}"><span>${escape(chapter)}</span></label><em>${list.length} 项</em></summary><div class="qf-group-items">${list.map(item => `<label class="qf-item" data-qf-label="${escape(`${item.l1} ${item.l2} ${item.item}`.toLowerCase())}"><input type="checkbox" data-qf-item value="${escape(item.id)}" ${String(item.id) === String(active?.id) ? "checked" : ""}><span><b>P${escape(item.pageIndex)}</b>${escape(item.item)}</span></label>`).join("")}</div></details>`).join("");
     mask.innerHTML = [
-      `<div class="assistant-quick-header"><div><span class="eyebrow">BATCH GENERATION</span><h3>一键生成工作台</h3><p>10项一组、每组6项并行调用轻量模型；每项独立分析，完成后进入人工审批。</p></div><button class="btn ghost qf-collapse-button" type="button" data-qf-collapse aria-expanded="true">收起</button></div>`,
+      `<div class="assistant-quick-header"><div><span class="eyebrow">BATCH GENERATION</span><h3>一键生成工作台</h3><p>10项一组、每组6项并行调用轻量模型；每项独立分析，完成后写入当前报告。</p></div><button class="btn ghost qf-collapse-button" type="button" data-qf-collapse aria-expanded="true">收起</button></div>`,
       `<div class="qf-summary" id="qfSummary"><b>正在读取当前报告…</b></div>`,
       `<section class="qf-primary-action"><div><span class="qf-primary-kicker">推荐操作</span><b>一键生成本报告</b><small>自动处理 ${totalItems} 项，按10项一组并行调用轻量模型；已有正文默认覆盖。</small></div><button type="button" class="btn primary" data-qf-one-click data-qf-mode="all">一键生成</button></section>`,
       `<details class="qf-advanced"><summary><span><b>更多设置</b><small>企业简档、填报范围、表格和流程图</small></span><em>按需展开</em></summary><div class="qf-advanced-body">`,
@@ -609,7 +609,7 @@
     const oneClick = $("[data-qf-one-click]", mask), stopButton = $("#qfStopButton", mask), controls = [start, oneClick].filter(Boolean);
     const profile = $("#qfProfile", mask)?.value.trim().slice(0, 3000) || defaultQuickProfile();
     const profileKey = quickProfileStorageKey(); if (profileKey) localStorage.setItem(profileKey, profile);
-    const sharedInstruction = `逐项生成可供人工审批的完整送审正文，不要写模板化套话，也不要把披露项改写成资料缺失说明。当前报告的企业主体、行业、业务活动和组织边界只能以已确认的企业资料为准。${profile ? `用户补充要求（只作写作提示，不得覆盖企业资料）：${profile}。` : ""}每一项都要结合本企业业务场景写出责任角色、执行流程、控制动作、记录与复核、管理用途；事件类项目写识别、分级、上报、处置、整改和复盘。必须依赖定量数据的披露项只有在企业资料、填报输入或数据表已经提供数值和单位时才生成，并将这些企业数据写入正文或紧凑统计表；没有企业数据时由系统直接跳过，不生成替代性管理话术，也不写入最终报告。不得虚构数字，不得使用“暂未、尚未、待补充、待核实、正在完善”替代作答，不得出现同行企业名称、标准名称、来源码、训练过程或生成说明。正文不设硬字数上限，但应避免重复；正文段落之间不留空行，每段首行缩进两个汉字。`;
+    const sharedInstruction = `逐项生成完整的正式填报正文，不要写模板化套话，也不要把披露项改写成资料缺失说明。当前报告的企业主体、行业、业务活动和组织边界只能以已确认的企业资料为准。${profile ? `用户补充要求（只作写作提示，不得覆盖企业资料）：${profile}。` : ""}每一项都要结合本企业业务场景写出责任角色、执行流程、控制动作、记录与复核、管理用途；事件类项目写识别、分级、上报、处置、整改和复盘。必须依赖定量数据的披露项只有在企业资料、填报输入或数据表已经提供数值和单位时才生成，并将这些企业数据写入正文或紧凑统计表；没有企业数据时由系统直接跳过，不生成替代性管理话术，也不写入最终报告。不得虚构数字，不得使用“暂未、尚未、待补充、待核实、正在完善”替代作答，不得出现同行企业名称、标准名称、来源码、训练过程或生成说明。正文不设硬字数上限，但应避免重复；正文段落之间不留空行，每段首行缩进两个汉字。`;
     quickFillStopRequested = false;
     quickFillAbortController = new AbortController();
     mask.dataset.qfRunning = "1";
@@ -634,7 +634,7 @@
       const batches = splitGenerationBatches(todo);
       for (let batchIndex = 0; batchIndex < batches.length && !quickFillStopRequested; batchIndex += 1) {
         const batch = batches[batchIndex];
-        updateProgress(mask, settledCount, selected.length, `第 ${batchIndex + 1} / ${batches.length} 组生成中…`, `本组 ${batch.length} 项同时生成，正文完成后自动写入审批队列。`);
+        updateProgress(mask, settledCount, selected.length, `第 ${batchIndex + 1} / ${batches.length} 组生成中…`, `本组 ${batch.length} 项同时生成，正文完成后自动写入当前报告。`);
         await runGenerationWorkers(batch, async item => {
            const generated = await post("/api/filing/generate", { reportId: report, itemId: item.id, pageIndex: item.pageIndex, l1: item.l1, l2: item.l2, itemTitle: item.item, guidance: item.guidance, templates: item.templates, instruction: sharedInstruction, referenceMode: "reference", mode: "quick", generationProfile: "formal_quick_fill", applyMode: "overwrite" });
            if (generated.skipped) return { item, skipped: true, skipReason: generated.skip?.message || "缺少必须的企业数据" };

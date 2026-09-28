@@ -10,28 +10,14 @@ import { createManagedUser, deleteManagedUser, updateManagedUser } from "../serv
 
 const router = Router();
 
-const PUBLIC_TRAINING_REVIEW_PREFIX = "【公网直达审批】";
-const PUBLIC_TRAINING_REVIEW_SERVICE_ERROR = "服务暂时不可用，请稍后重试";
-
-const isPublicTrainingReviewEnabled = () => process.env.PUBLIC_TRAINING_REVIEW === "1";
-const isPublicTrainingReviewRoute = (req) => isPublicTrainingReviewEnabled() && (
-  (req.method === "GET" && ["/training-samples", "/quality-test"].includes(req.path)) ||
-  (req.method === "POST" && (/^\/training-samples\/[^/]+\/review$/.test(req.path) || /^\/quality-test\/[^/]+\/(?:review|retract)$/.test(req.path)))
-);
-const trainingReviewAdminMiddleware = (req, res, next) => (
-  isPublicTrainingReviewRoute(req) ? next() : adminMiddleware(req, res, next)
-);
 const parsePositiveInteger = (value) => {
   const raw = String(value ?? "").trim();
   if (!/^\d+$/.test(raw)) return null;
   const parsed = Number(raw);
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 };
-// 公网审批只能归属服务端配置的正整数用户，不能信任请求中的操作者值。
-const getPublicTrainingReviewActorId = () => parsePositiveInteger(process.env.PUBLIC_TRAINING_REVIEW_ACTOR_ID);
-
-// 只对两个精确的公网训练样本接口跳过登录；旧 /training/feedback 仍需登录。
-router.use((req, res, next) => (isPublicTrainingReviewRoute(req) ? next() : authMiddleware(req, res, next)));
+// Training and quality-review APIs are internal administrator functions.
+router.use(authMiddleware);
 
 const loadTrainingApprovalGate = async (client, row) => {
   const [scopeResult, filingResult, standardResult] = await Promise.all([
@@ -282,7 +268,7 @@ router.post("/training/feedback/:feedbackId/review", adminMiddleware, async (req
   }
 });
 
-router.get("/training-samples", trainingReviewAdminMiddleware, async (req, res) => {
+router.get("/training-samples", adminMiddleware, async (req, res) => {
   try {
     const batchId = String(req.query.batch || "mainline-20260904").trim().slice(0, 120);
     const companyKey = String(req.query.company || "").trim().slice(0, 160);
@@ -323,14 +309,10 @@ router.get("/training-samples", trainingReviewAdminMiddleware, async (req, res) 
   }
 });
 
-router.post("/training-samples/:sampleId/review", trainingReviewAdminMiddleware, async (req, res) => {
+router.post("/training-samples/:sampleId/review", adminMiddleware, async (req, res) => {
   const sampleId = parsePositiveInteger(req.params.sampleId);
   if (sampleId === null) return res.status(400).json({ ok: false, error: "sampleId 必须为正整数" });
-  const publicReview = isPublicTrainingReviewEnabled();
-  const reviewedBy = publicReview ? getPublicTrainingReviewActorId() : req.userId;
-  if (publicReview && reviewedBy === null) {
-    return res.status(500).json({ ok: false, error: PUBLIC_TRAINING_REVIEW_SERVICE_ERROR });
-  }
+  const reviewedBy = req.userId;
   const client = await POOL.connect();
   try {
     const reviewStatus = String(req.body.reviewStatus || "").trim();
@@ -353,7 +335,7 @@ router.post("/training-samples/:sampleId/review", trainingReviewAdminMiddleware,
       throw error;
     }
     if (!String(row.item_markdown || "").trim()) throw new Error("训练样稿正文为空，不能完成审批");
-    const note = `${publicReview ? PUBLIC_TRAINING_REVIEW_PREFIX : ""}${reviewNote || "人工确认正文、统计表和逐项依据已完成核对"}`.slice(0, 2000);
+    const note = (reviewNote || "人工确认正文、统计表和逐项依据已完成核对").slice(0, 2000);
     const updated = await client.query(
       `UPDATE training_sample_library
           SET review_status = $1,
@@ -386,7 +368,7 @@ router.post("/training-samples/:sampleId/review", trainingReviewAdminMiddleware,
   }
 });
 
-router.get("/quality-test", trainingReviewAdminMiddleware, async (req, res) => {
+router.get("/quality-test", adminMiddleware, async (req, res) => {
   try {
     const archive = await loadQualityTestArchive();
     const reviewsResult = await POOL.query(
@@ -432,10 +414,8 @@ router.get("/quality-test", trainingReviewAdminMiddleware, async (req, res) => {
   }
 });
 
-router.post("/quality-test/:itemId/review", trainingReviewAdminMiddleware, async (req, res) => {
-  const publicReview = isPublicTrainingReviewEnabled();
-  const reviewedBy = publicReview ? getPublicTrainingReviewActorId() : req.userId;
-  if (publicReview && reviewedBy === null) return res.status(500).json({ ok: false, error: PUBLIC_TRAINING_REVIEW_SERVICE_ERROR });
+router.post("/quality-test/:itemId/review", adminMiddleware, async (req, res) => {
+  const reviewedBy = req.userId;
   const reviewStatus = String(req.body.reviewStatus || "").trim();
   const reviewNote = String(req.body.reviewNote || "").trim().slice(0, 2000);
   if (!["approved", "rejected", "not_applicable"].includes(reviewStatus)) return res.status(400).json({ ok: false, error: "审批状态不正确" });
@@ -460,7 +440,7 @@ router.post("/quality-test/:itemId/review", trainingReviewAdminMiddleware, async
       error.statusCode = 409;
       throw error;
     }
-    const note = `${publicReview ? PUBLIC_TRAINING_REVIEW_PREFIX : ""}${reviewNote || "人工查看正文、质检提醒和标准提示后确认"}`.slice(0, 2000);
+    const note = (reviewNote || "人工查看正文、质检提醒和标准提示后确认").slice(0, 2000);
     const updated = await client.query(
       `INSERT INTO quality_test_reviews
         (report_id, source_sha256, item_id, item_title, review_status, review_note, usable_for_training, snapshot, reviewed_by, reviewed_at, updated_at)
@@ -493,10 +473,8 @@ router.post("/quality-test/:itemId/review", trainingReviewAdminMiddleware, async
   }
 });
 
-router.post("/quality-test/:itemId/retract", trainingReviewAdminMiddleware, async (req, res) => {
-  const publicReview = isPublicTrainingReviewEnabled();
-  const reviewedBy = publicReview ? getPublicTrainingReviewActorId() : req.userId;
-  if (publicReview && reviewedBy === null) return res.status(500).json({ ok: false, error: PUBLIC_TRAINING_REVIEW_SERVICE_ERROR });
+router.post("/quality-test/:itemId/retract", adminMiddleware, async (req, res) => {
+  const reviewedBy = req.userId;
   const note = String(req.body.reviewNote || "撤回审批，重新查看该披露项").trim().slice(0, 2000);
   const client = await POOL.connect();
   try {
@@ -523,7 +501,7 @@ router.post("/quality-test/:itemId/retract", trainingReviewAdminMiddleware, asyn
           SET review_status = 'pending_review', review_note = $4, usable_for_training = FALSE, reviewed_by = $5, reviewed_at = NULL, snapshot = $6::jsonb, updated_at = NOW()
         WHERE report_id = $1 AND source_sha256 = $2 AND item_id = $3
       RETURNING item_id, review_status, review_note, usable_for_training, reviewed_at`,
-      [archive.payload.reportId, archive.payload.sourceSha256, item.id, `${publicReview ? PUBLIC_TRAINING_REVIEW_PREFIX : ""}${note}`.slice(0, 2000), reviewedBy, JSON.stringify(snapshot)],
+      [archive.payload.reportId, archive.payload.sourceSha256, item.id, note, reviewedBy, JSON.stringify(snapshot)],
     );
     await client.query(
       `INSERT INTO quality_test_review_events

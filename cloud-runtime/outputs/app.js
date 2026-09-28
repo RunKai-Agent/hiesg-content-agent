@@ -479,12 +479,8 @@
     const validationErrorCount = Number.isFinite(reportedErrors) ? Math.max(0, reportedErrors) : errorChecks.length;
     const validationFailed = validationStatus === "failed" || validationErrorCount > 0 || errorChecks.length > 0;
     const validationPassed = validationStatus === "passed" && !validationFailed;
-    const usable = qualityBool(draft.usableForTraining ?? draft.usable_for_training);
     const reviewStatus = qualityStatus(draft.reviewStatus ?? draft.review_status ?? draft.status);
-    const publishStatus = qualityStatus(draft.publishStatus ?? draft.publish_status);
     const reviewApproved = ["approved", "reviewed", "quality_approved"].includes(reviewStatus);
-    const publishApproved = ["approved", "published"].includes(publishStatus);
-    const trainingEligible = usable === true && validationPassed && reviewApproved && publishApproved;
     const validation = validationFailed
       ? { label: `校验未通过${validationErrorCount ? ` · ${validationErrorCount} 项错误` : ""}`, tone: "failed" }
       : validationPassed
@@ -493,28 +489,14 @@
     const retrieval = retrievalStrategy ? { label: `生产检索 · ${retrievalStrategy}`, tone: "passed" } : { label: "检索策略待回传", tone: "pending" };
     const evidence = evidenceCount ? { label: `已回链 ${evidenceCount} 条`, tone: "passed" } : { label: "证据链待回链", tone: "pending" };
     const review = reviewApproved ? { label: "人工复核通过", tone: "passed" } : reviewStatus === "rejected" ? { label: "复核未通过", tone: "failed" } : { label: "待人工复核", tone: "pending" };
-    const training = trainingEligible
-      ? { label: "已满足入训门槛", tone: "passed" }
-      : usable === false
-        ? { label: "明确不入训练集", tone: "failed" }
-        : publishStatus === "manual_override"
-          ? { label: "人工覆盖 · 暂不入训", tone: "failed" }
-          : { label: "暂不入训练集", tone: "pending" };
-    const gateReasons = [];
-    if (usable !== true) gateReasons.push("未得到可入训标记");
-    if (!validationPassed) gateReasons.push("校验未通过");
-    if (!reviewApproved) gateReasons.push("尚未人工复核通过");
-    if (!publishApproved) gateReasons.push("发布状态未满足训练要求");
     const detail = missingItems.length
       ? `待补充或核验：${missingItems.join("；")}`
       : validationFailed
         ? "请先处理校验失败项；如确需采用，必须填写强制采用理由。"
         : !retrievalStrategy || !evidenceCount
           ? `证据质量提示：${!retrievalStrategy ? "检索策略未回传" : "尚未发现可展示的证据回链"}。`
-          : !trainingEligible
-            ? `训练资格未开放：${gateReasons.join("、")}。候选稿不会自动进入训练集。`
-            : "";
-    return { validation, retrieval, evidence, review, training, detail, checks, warningChecks, trainingEligible };
+          : "";
+    return { validation, retrieval, evidence, review, detail, checks, warningChecks };
   }
   function qualityChecksMarkup(quality) {
     if (!quality.checks.length) return "";
@@ -541,7 +523,7 @@
       const reasonId = `draft-reason-${String(draft.id).replace(/[^a-zA-Z0-9_-]/g, "")}`;
       const overrideId = `draft-override-${String(draft.id).replace(/[^a-zA-Z0-9_-]/g, "")}`;
       const overrideField = validationBlocked ? `<label class="draft-label" for="${overrideId}">强制采用理由（校验失败或待核实时必填）</label><textarea id="${overrideId}" class="draft-override-reason" maxlength="2000" placeholder="说明为何在校验未通过或待核实时仍需人工采用，以及谁已确认…"></textarea>` : "";
-      node.innerHTML = `<div class="draft-title">候选草稿 <span>等待你确认</span></div><span class="source-badge">${label}${draft.model ? ` · ${escape(draft.model)}` : ""}</span><div class="draft-quality" role="status" aria-label="候选稿质量摘要"><span class="draft-quality-chip ${quality.retrieval.tone}"><b>检索</b>${escape(quality.retrieval.label)}</span><span class="draft-quality-chip ${quality.evidence.tone}"><b>证据</b>${escape(quality.evidence.label)}</span><span class="draft-quality-chip ${quality.validation.tone}"><b>校验</b>${escape(quality.validation.label)}</span><span class="draft-quality-chip ${quality.review.tone}"><b>复核</b>${escape(quality.review.label)}</span><span class="draft-quality-chip ${quality.training.tone}"><b>训练资格</b>${escape(quality.training.label)}</span></div>${qualityChecksMarkup(quality)}${quality.detail ? `<p class="draft-quality-note">${escape(quality.detail)}</p>` : ""}<label class="draft-label" for="${contentId}">提交前可直接修改正文</label><textarea id="${contentId}" class="draft-content" maxlength="20000">${escape(draft.content)}</textarea><label class="draft-label" for="${reasonId}">修改说明（可选）</label><textarea id="${reasonId}" class="draft-edit-reason" maxlength="2000" placeholder="例如：补充了报告期、数据口径或管理层确认内容…"></textarea>${overrideField}<div class="draft-actions"><button type="button" class="btn primary">确认写入正文</button><button type="button" class="btn reject">拒绝并补充</button></div>`;
+      node.innerHTML = `<div class="draft-title">候选草稿 <span>等待你确认</span></div><span class="source-badge">${label}${draft.model ? ` · ${escape(draft.model)}` : ""}</span><div class="draft-quality" role="status" aria-label="候选稿质量摘要"><span class="draft-quality-chip ${quality.retrieval.tone}"><b>检索</b>${escape(quality.retrieval.label)}</span><span class="draft-quality-chip ${quality.evidence.tone}"><b>证据</b>${escape(quality.evidence.label)}</span><span class="draft-quality-chip ${quality.validation.tone}"><b>校验</b>${escape(quality.validation.label)}</span><span class="draft-quality-chip ${quality.review.tone}"><b>复核</b>${escape(quality.review.label)}</span></div>${qualityChecksMarkup(quality)}${quality.detail ? `<p class="draft-quality-note">${escape(quality.detail)}</p>` : ""}<label class="draft-label" for="${contentId}">提交前可直接修改正文</label><textarea id="${contentId}" class="draft-content" maxlength="20000">${escape(draft.content)}</textarea><label class="draft-label" for="${reasonId}">修改说明（可选）</label><textarea id="${reasonId}" class="draft-edit-reason" maxlength="2000" placeholder="例如：补充了报告期、数据口径或管理层确认内容…"></textarea>${overrideField}<div class="draft-actions"><button type="button" class="btn primary">确认写入正文</button><button type="button" class="btn reject">拒绝并补充</button></div>`;
       const [adopt, reject] = node.querySelectorAll("button");
       adopt.onclick = () => adoptDraft(draft, node);
       reject.onclick = () => rejectDraft(draft, node.querySelector(".draft-edit-reason").value, node);

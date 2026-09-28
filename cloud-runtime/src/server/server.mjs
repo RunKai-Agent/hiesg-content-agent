@@ -6,12 +6,19 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadModelConfig } from "../service/model-service.mjs";
 import { ensureRuntimeSchema } from "../db/runtime-schema.mjs";
-import POOL from "../db/pool.mjs";
 import { initWSS } from "../ws/progress-ws.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..", "..");
-const QUALITY_TEST_HTML = path.join(ROOT, "outputs", "quality-test-review.html");
+// Legacy training/review artifacts remain in the repository for internal use,
+// but are not part of the public filing surface.
+const INTERNAL_ONLY_ASSETS = new Set([
+  "quality-test-review.html", "quality-test-review.js", "quality-test-review.css",
+  "training-samples.html", "training-samples.js", "training-samples.css",
+  "training-sample-review.html", "training-sample-review.js", "training-sample-review.css",
+  "report-training-index.js", "report-training-index.css",
+  "review-workbench.js", "review-workbench.css",
+]);
 
 const app = express();
 const server = http.createServer(app);
@@ -40,14 +47,18 @@ app.use("/api/account", (await import("../routes/account.mjs")).default);
 app.use("/api/filing", (await import("../routes/filing.mjs")).default);
 app.use("/admin", (await import("../routes/admin.mjs")).default);
 
+app.use((req, res, next) => {
+  const pathname = req.path.toLowerCase();
+  if (["/quality-test", "/training-samples", "/training-sample-review", "/api/training-samples"].includes(pathname)
+    || pathname.startsWith("/quality-tests/") || pathname.startsWith("/mainline-20260904/")
+    || INTERNAL_ONLY_ASSETS.has(pathname.slice(1))) return res.sendStatus(404);
+  next();
+});
 app.use(express.static(path.join(ROOT, "outputs"), {
   setHeaders(res) {
     res.setHeader("Cache-Control", "no-store, max-age=0");
   },
 }));
-app.get("/quality-test", (_, res) => {
-  res.sendFile(QUALITY_TEST_HTML);
-});
 app.get("/account", (_, res) => {
   res.sendFile(path.join(ROOT, "outputs", "account-center.html"));
 });
@@ -64,28 +75,6 @@ app.get("/about", (_, res) => {
 app.get("/ops", (_, res) => {
   res.sendFile(path.join(ROOT, "outputs", "ops.html"));
 });
-app.get("/api/training-samples", async (req, res) => {
-  const batchId = String(req.query.batch || "mainline-20260904").trim().slice(0, 120);
-  try {
-    const result = await POOL.query(`
-      SELECT company_key, company_name, industry, case_name, item_id, item_title,
-             item_markdown, source_path, source_sha256, review_status
-      FROM training_sample_library
-      WHERE batch_id = $1
-      ORDER BY company_key, item_id
-    `, [batchId]);
-    res.json({ ok: true, batchId, count: result.rows.length, samples: result.rows });
-  } catch (error) {
-    console.error("[TRAINING_SAMPLES] 读取云端样稿库失败:", error.message);
-    res.status(503).json({ ok: false, error: "训练样稿库暂不可用" });
-  }
-});
-app.get("/training-samples", (_, res) => {
-  res.sendFile(path.join(ROOT, "outputs", "training-samples.html"));
-});
-app.get("/training-sample-review", (_, res) => {
-  res.sendFile(path.join(ROOT, "outputs", "training-sample-review.html"));
-});
 app.get("/", async (_, res) => {
   try {
     const html = await readFile(path.join(ROOT, "outputs", "esg-report-static-view.html"), "utf8");
@@ -94,11 +83,11 @@ app.get("/", async (_, res) => {
       .replace('content="澄见 ESG 智能填报工作台，支持 AI 草稿、审核与安全填报。"', 'content="金言玉策 ESG 智能填报工作台，支持 AI 草稿、审核与安全填报。"')
       .replace('src="/report-template-simple.js"', 'src="/report-template-simple.js?v=20260901-02"')
       .replace('src="/report-template-professional.js"', 'src="/report-template-professional.js?v=20260901-02"')
-       .replace('src="/app.js"', 'src="/app.js?v=20260924-01"')
-       .replace('src="/ux-v4.js"', 'src="/ux-v4.js?v=20260924-01"')
+       .replace('src="/app.js"', 'src="/app.js?v=20260929-01"')
+       .replace('src="/ux-v4.js"', 'src="/ux-v4.js?v=20260929-01"')
       .replace('src="/ai-modes.js"', 'src="/ai-modes.js?v=20260924-01"')
-       .replace('</head>', '<link rel="stylesheet" href="/draft-overrides.css?v=20260830-04"><link rel="stylesheet" href="/professional-content.css?v=20260902-03"><link rel="stylesheet" href="/review-workbench.css?v=20260903-08"><link rel="stylesheet" href="/report-training-index.css?v=20260903-05"><link rel="stylesheet" href="/model-runtime-diagnostic.css?v=20260913-01"><link rel="stylesheet" href="/demo-mode.css?v=20260914-01"><link rel="stylesheet" href="/formal-filing-ui.css?v=20260919-04"></head>')
-       .replace('</body>', '<script src="/professional-content.js?v=20260920-01" defer></script><script src="/review-workbench.js?v=20260920-01" defer></script><script src="/report-training-index.js?v=20260920-01" defer></script><script src="/model-runtime-diagnostic.js?v=20260920-01" defer></script></body>');
+       .replace('</head>', '<link rel="stylesheet" href="/draft-overrides.css?v=20260830-04"><link rel="stylesheet" href="/professional-content.css?v=20260902-03"><link rel="stylesheet" href="/formal-filing-ui.css?v=20260929-01"></head>')
+       .replace('</body>', '<script src="/professional-content.js?v=20260920-01" defer></script></body>');
     res.setHeader("Cache-Control", "no-store, max-age=0");
     res.type("html").send(versionedHtml);
   } catch (e) {

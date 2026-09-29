@@ -42,6 +42,17 @@ test("管理员端删除动作有二次确认且页面保留工作台层级", ()
   assert.match(css, /\.ops-stat/);
 });
 
+test("运营登录页使用独立布局并提供返回入口", () => {
+  const ops = read("../outputs/ops.js");
+  const css = read("../outputs/account-management.css");
+  assert.match(ops, /ops-login-card/);
+  assert.match(ops, /id="opsBack"/);
+  assert.match(ops, /window\.history\.back\(\)/);
+  assert.match(ops, /window\.location\.assign\("\/"\)/);
+  assert.match(css, /\.ops-login-card \{ display: grid/);
+  assert.match(css, /@media \(max-width: 720px\)/);
+});
+
 test("主页与管理页面统一使用金言玉策品牌资产", () => {
   const app = read("../outputs/app.js");
   const account = read("../outputs/account-center.js");
@@ -54,7 +65,7 @@ test("主页与管理页面统一使用金言玉策品牌资产", () => {
   assert.match(account, /金言玉策/);
   assert.match(account, /sessionStorage\.getItem\("chengjian_token"\)/);
   assert.match(ops, /金言玉策 ESG/);
-  assert.match(opsHtml, /account-management\.css\?v=20260928-01/);
+  assert.match(opsHtml, /account-management\.css\?v=20260929-01/);
   assert.match(css, /brand-logo/);
   assert.match(server, /app\.js\?v=20260929-02/);
   assert.match(server, /金言玉策 ESG · 智能填报工作台/);

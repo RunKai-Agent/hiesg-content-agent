@@ -9,7 +9,7 @@
       node.setAttribute("aria-label", "金言玉策 ESG");
       node.innerHTML = '<img class="brand-logo brand-logo-login" src="/brand-logo.png" alt="金言玉策 ESG">';
     });
-    document.title = "金言玉策 ESG · 总账号管理";
+    document.title = "金言玉策 ESG · 团队与客户管理";
   };
   new MutationObserver(applyBrandIdentity).observe(root, { childList: true, subtree: true });
   const create = (tag, className = "", content) => {
@@ -25,9 +25,14 @@
   });
 
   const login = () => {
-    root.className = "login";
-    root.innerHTML = `<form class="login-box" id="form"><div class="login-mark"><i class="mark"></i>澄见 ESG</div><h1>内部运营</h1><p>用于查看账号、报告数量、模型调用费用和训练样本复核。</p><label class="field">运营账号</label><input class="input" name="username" required><label class="field">密码</label><input class="input" type="password" name="password" required><label class="field">管理员密钥</label><input class="input" type="password" name="secret" required><button class="btn primary full">进入运营页</button></form>`;
+    root.className = "ops-login";
+    root.innerHTML = `<div class="ops-login-shell"><header class="ops-login-header"><div class="ops-login-brand"><div class="login-mark"><i class="mark"></i>澄见 ESG</div><div class="ops-login-brand-copy"><b>金言玉策 ESG</b><span>团队与客户管理</span></div></div><button class="ops-login-back" id="opsBack" type="button" aria-label="返回上一页"><span aria-hidden="true">←</span> 返回上一页</button></header><div class="ops-login-card"><section class="ops-login-intro" aria-labelledby="opsLoginTitle"><span class="ops-login-kicker">OPERATIONS CONSOLE</span><h1 id="opsLoginTitle">运营管理</h1><p>集中管理负责员工、客户工作区与报告使用情况。</p><div class="ops-login-hint"><span class="ops-login-hint-icon" aria-hidden="true">◇</span><span>仅授权管理员可进入，客户资料与用量按账号隔离。</span></div></section><form class="ops-login-form" id="form"><div class="ops-login-form-heading"><h2>管理员登录</h2><p>请输入运营账号及管理员密钥</p></div><label class="ops-login-field">运营账号<input name="username" autocomplete="username" required placeholder="请输入运营账号"></label><label class="ops-login-field">密码<input type="password" name="password" autocomplete="current-password" required placeholder="请输入密码"></label><label class="ops-login-field">管理员密钥<input type="password" name="secret" autocomplete="off" required placeholder="请输入管理员密钥"></label><button class="btn primary ops-login-submit" type="submit">进入运营页 <span aria-hidden="true">→</span></button></form></div></div>`;
     applyBrandIdentity();
+    document.querySelector("#opsBack").onclick = () => {
+      const referrer = document.referrer;
+      if (referrer && new URL(referrer).origin === window.location.origin) window.history.back();
+      else window.location.assign("/");
+    };
     document.querySelector("#form").onsubmit = async event => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);

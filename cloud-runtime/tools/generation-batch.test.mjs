@@ -88,6 +88,22 @@ test("快速填报页面使用分组并发，并把质量约束传给每一项",
   assert.doesNotMatch(source, /companyProfile:\s*profile/);
 });
 
+test("开始时聚焦进度区，停止时中断请求和逐字显示队列", async () => {
+  const source = await readFile(new URL("../outputs/ux-v5.js", import.meta.url), "utf8");
+  const style = await readFile(new URL("../outputs/formal-filing-ui.css", import.meta.url), "utf8");
+
+  assert.match(source, /updateProgress\(mask, 0, selected\.length, "准备生成…"/);
+  assert.match(source, /showQuickProgress\(mask\);/);
+  assert.match(source, /mask\.classList\.add\("qf-progress-focus"\)/);
+  assert.match(style, /\.assistant-quick-panel-ready\.qf-progress-focus > \.qf-primary-action/);
+  assert.match(source, /quickFillRunId \+= 1/);
+  assert.match(source, /quickFillAbortController\?\.abort\(\)/);
+  assert.match(source, /if \(!quickFillActive\(runId\)\) \{/);
+  assert.match(source, /requireQuickFillActive\(runId\);\s*if \(generated\.skipped\)/);
+  assert.match(source, /queueQuickReveal\(row\.value\.item, row\.value\.content, runId\)/);
+  assert.doesNotMatch(source, /progress\.scrollIntoView\(\{ behavior: "smooth"/);
+});
+
 test("快速生成默认走逐项模型链路，不静默回退旧模板", async () => {
   const routes = await readFile(new URL("../src/routes/filing.mjs", import.meta.url), "utf8");
   const app = await readFile(new URL("../outputs/app.js", import.meta.url), "utf8");

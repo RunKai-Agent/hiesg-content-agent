@@ -365,3 +365,16 @@
 .login-mark > span:last-child b { font-size: 21px; }
 .login-mark > span:last-child small { color: #677681; font-size: 9px; font-weight: 700; letter-spacing: .16em; }
 .account-brand .brand-logo { flex-basis: 38px; width: 38px; height: 38px; box-shadow: 0 4px 10px rgba(39, 56, 71, .08); }
+
+/* 生成时聚焦进度与停止操作，避免开始后还停留在设置区。 */
+.app .assistant-quick-panel-ready.qf-progress-focus > .qf-summary,
+.app .assistant-quick-panel-ready.qf-progress-focus > .qf-primary-action,
+.app .assistant-quick-panel-ready.qf-progress-focus > .qf-profile,
+.app .assistant-quick-panel-ready.qf-progress-focus > .qf-options,
+.app .assistant-quick-panel-ready.qf-progress-focus > .qf-advanced {
+  display: none !important;
+}
+.app .assistant-quick-panel-ready.qf-progress-focus > .qf-progress {
+  margin-top: 14px;
+  min-height: 190px;
+}

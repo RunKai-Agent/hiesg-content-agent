@@ -5253,6 +5253,8 @@ router.post("/:itemId/drafts/:draftId/adopt", async (req, res) => {
       [req.params.draftId, report.id, req.params.itemId, req.userId]
     );
     if (!draft.rows[0]) throw new Error("候选草稿不存在、已处理或无访问权限");
+    // 快速填报属于自动保存，不等同于人工审批通过或提交审批。
+    const saveAsDraft = draft.rows[0].input_context?.generation_profile === "formal_quick_fill";
     const baseRevisionResult = await client.query(
       "SELECT base_filing_revision FROM draft_versions WHERE id = $1",
       [draft.rows[0].id],
@@ -5285,29 +5287,29 @@ router.post("/:itemId/drafts/:draftId/adopt", async (req, res) => {
     const citationPayload = cleanCitationPayload(filingSource.rows[0]?.citation_payload);
     // 通用企业报告不一定有旧版三风格档案；训练记录仍必须绑定当前报告
     // 的企业键和报告族，不能因为没有旧档案而丢失审批样本归属。
-    const variantProfile = await reportTrainingProfile(report, req.userId);
-    const trainingSourceNotes = { profile: cleanCitationPayload(variantProfile.source_notes), disclosure_item: citationPayload };
+    const variantProfile = saveAsDraft ? null : await reportTrainingProfile(report, req.userId);
+    const trainingSourceNotes = variantProfile ? { profile: cleanCitationPayload(variantProfile.source_notes), disclosure_item: citationPayload } : null;
     const editReason = cleanText(req.body.editReason, 2000);
     const overrideReason = cleanText(req.body.overrideReason, 2000);
     const structuredValidation = draft.rows[0].input_context?.output_format === "json";
     const validationBlocked = structuredValidation && ["failed", "pending"].includes(String(draft.rows[0].validation_status));
     const validationPassed = draft.rows[0].validation_status === "passed";
-    if (validationBlocked && !overrideReason) throw new Error("该候选稿未通过或尚未完成语义校验；只能标记待核实。如确需采用，请填写强制采用理由");
+    if (!saveAsDraft && validationBlocked && !overrideReason) throw new Error("该候选稿未通过或尚未完成语义校验；只能标记待核实。如确需采用，请填写强制采用理由");
     const preferenceLabel = acceptedText === draft.rows[0].content ? "accepted" : "edited";
-    if (validationBlocked) {
+    if (!saveAsDraft && validationBlocked) {
       await client.query(
         "UPDATE generation_runs SET publish_status = 'manual_override', override_reason = $1, overridden_by = $2, overridden_at = NOW() WHERE id = $3",
         [overrideReason, req.userId, draft.rows[0].generation_run_id],
       );
-    } else if (validationPassed) {
+    } else if (!saveAsDraft && validationPassed) {
       await client.query(
         "UPDATE generation_runs SET publish_status = 'approved' WHERE id = $1 AND validation_status = 'passed'",
         [draft.rows[0].generation_run_id],
       );
     }
     const changed = await client.query(
-      "UPDATE filing_data SET revision = revision + 1, content = $1, citation_payload = $2, review_status = 'pending_review', updated_at = NOW() WHERE report_id = $3 AND item_id = $4 RETURNING item_id",
-      [acceptedText, citationPayload, report.id, req.params.itemId]
+      "UPDATE filing_data SET revision = revision + 1, content = $1, citation_payload = $2, review_status = $3, updated_at = NOW() WHERE report_id = $4 AND item_id = $5 RETURNING item_id",
+      [acceptedText, citationPayload, saveAsDraft ? "draft" : "pending_review", report.id, req.params.itemId]
     );
     if (!changed.rows[0]) throw new Error("当前披露项尚未初始化");
     const generatedTableData = draft.rows[0].output_json?.generated_table_data;
@@ -5320,7 +5322,7 @@ router.post("/:itemId/drafts/:draftId/adopt", async (req, res) => {
       );
     }
     await client.query("UPDATE draft_versions SET status = 'adopted' WHERE id = $1", [draft.rows[0].id]);
-    await client.query(
+    if (!saveAsDraft) await client.query(
       `INSERT INTO feedback_pairs
         (generation_run_id, report_id, report_family_id, company_key, style_code, item_id, draft_text, accepted_text, decision, preference_label, edit_reason, source_notes, usable_for_training, created_by)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'approved',$9,$10,$11::jsonb,FALSE,$12)`,
@@ -5328,7 +5330,7 @@ router.post("/:itemId/drafts/:draftId/adopt", async (req, res) => {
     );
     await client.query("UPDATE reports SET updated_at = NOW() WHERE id = $1", [report.id]);
     await client.query("COMMIT");
-    res.json({ ok: true, content: acceptedText, tableData: generatedTableData || null, citationBundle: citationPayload, reviewStatus: "pending_review", preferenceLabel, overridden: validationBlocked });
+    res.json({ ok: true, content: acceptedText, tableData: generatedTableData || null, citationBundle: citationPayload, reviewStatus: saveAsDraft ? "draft" : "pending_review", preferenceLabel, overridden: !saveAsDraft && validationBlocked });
   } catch (e) {
     await client.query("ROLLBACK").catch(() => {});
     res.status(400).json({ ok: false, error: e.message });

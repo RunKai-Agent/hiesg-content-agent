@@ -282,7 +282,7 @@
     const status = state.statuses.get(item.id) || "draft";
     const answers = Object.fromEntries((state.context?.inputs || []).map(input => [input.question_key, input.answer]));
     const tables = tableCollection(state.context?.table, tableRowsFromItem(item).map(row => ({ ...row })));
-    $("#main").innerHTML = `<div class="breadcrumb">${escape(item.l1)}　/　${escape(item.l2)}　/　P${item.pageIndex}</div><div class="title-row"><div><h1>${escape(item.item)}</h1><p>澄见 ESG 2026 通用填报模板 · 当前披露项</p></div><span class="pill ${status === "pending_review" ? "review" : ""}" id="reviewStatus">${statusLabel(status)}</span></div><section class="card"><div class="card-head">模板指引 <span class="chip">当前项</span></div><div class="card-body"><div class="guidance">${escape(item.guidance)}</div></div></section><section class="card"><div class="card-head">本项资料 <span class="chip">仅用于本报告本项，不建立企业知识库</span></div><div class="card-body input-grid">${questionsFor(item).map(question => `<label class="input-field"><b>${question.label}</b><textarea class="contextInput" data-key="${question.key}" placeholder="${escape(question.placeholder)}">${escape(answers[question.key] || "")}</textarea></label>`).join("")}</div></section><section class="card" id="tableSection"><div class="card-head"><span>数据表</span><span class="chip">支持多个命名表格</span><button type="button" class="btn metric-import-shortcut" id="metricImportShortcut">导入指标</button></div><div class="card-body data-tables-host">${tables.map((table, index) => tableBlock(table, index, tables.length)).join("")}<p class="table-note">可在“管理模板”中继续添加独立数据表；每个表格都会随当前披露项保存。</p></div><div class="metric-import-bar"><div><b>指标事实台账</b><span>把已核对的数值按指标字典导入，供后续生成和质量检查使用。</span><small>字段：item_id、metric_code、value、unit、期间、组织边界、evidence_ids；缺少证据会保留为待核实。</small></div><div class="metric-import-actions"><button type="button" class="btn" id="metricImportTemplate">下载 CSV 模板</button><button type="button" class="btn primary" id="metricImportTrigger">选择 CSV 导入</button><input type="file" id="metricImportFile" accept=".csv,.tsv,text/csv,text/tab-separated-values" hidden></div></div></section><section class="card"><div class="card-head">填报正文 <span id="wordCount" class="chip">${content.length} 字</span></div><div class="card-body"><textarea class="editor" id="editor" placeholder="可手动撰写，或在右侧生成候选稿后确认写入。">${escape(content)}</textarea></div><div class="editor-foot"><span>快速生成按披露项逐条调用轻量模型，结果先进入审批队列；任何候选稿都需要确认后写入。</span><div><button class="btn" id="saveButton">立即保存</button><button class="btn primary" id="completeButton">提交人工审批</button></div></div></section>`;
+    $("#main").innerHTML = `<div class="breadcrumb">${escape(item.l1)}　/　${escape(item.l2)}　/　P${item.pageIndex}</div><div class="title-row"><div><h1>${escape(item.item)}</h1><p>澄见 ESG 2026 通用填报模板 · 当前披露项</p></div><span class="pill ${status === "pending_review" ? "review" : ""}" id="reviewStatus">${status === "draft" && content ? "已保存" : statusLabel(status)}</span></div><section class="card"><div class="card-head">模板指引 <span class="chip">当前项</span></div><div class="card-body"><div class="guidance">${escape(item.guidance)}</div></div></section><section class="card"><div class="card-head">本项资料 <span class="chip">仅用于本报告本项，不建立企业知识库</span></div><div class="card-body input-grid">${questionsFor(item).map(question => `<label class="input-field"><b>${question.label}</b><textarea class="contextInput" data-key="${question.key}" placeholder="${escape(question.placeholder)}">${escape(answers[question.key] || "")}</textarea></label>`).join("")}</div></section><section class="card" id="tableSection"><div class="card-head"><span>数据表</span><span class="chip">支持多个命名表格</span><button type="button" class="btn metric-import-shortcut" id="metricImportShortcut">导入指标</button></div><div class="card-body data-tables-host">${tables.map((table, index) => tableBlock(table, index, tables.length)).join("")}<p class="table-note">可在“管理模板”中继续添加独立数据表；每个表格都会随当前披露项保存。</p></div><div class="metric-import-bar"><div><b>指标事实台账</b><span>把已核对的数值按指标字典导入，供后续生成和质量检查使用。</span><small>字段：item_id、metric_code、value、unit、期间、组织边界、evidence_ids；缺少证据会保留为待核实。</small></div><div class="metric-import-actions"><button type="button" class="btn" id="metricImportTemplate">下载 CSV 模板</button><button type="button" class="btn primary" id="metricImportTrigger">选择 CSV 导入</button><input type="file" id="metricImportFile" accept=".csv,.tsv,text/csv,text/tab-separated-values" hidden></div></div></section><section class="card"><div class="card-head">填报正文 <span id="wordCount" class="chip">${content.length} 字</span></div><div class="card-body"><textarea class="editor" id="editor" placeholder="可手动撰写，或在右侧生成候选稿后确认写入。">${escape(content)}</textarea></div></section>`;
     $("#editor").oninput = event => { state.contents.set(item.id, event.target.value); state.statuses.set(item.id, "draft"); $("#wordCount").textContent = `${event.target.value.length} 字`; $("#reviewStatus").textContent = "填写中"; scheduleSave(); updateProgress(); };
     document.querySelectorAll(".contextInput").forEach(input => input.oninput = scheduleSave);
     const tableHost = $(".data-tables-host");
@@ -339,13 +339,13 @@
       currentTables[0] = { id: currentTables[0]?.id || `table_1_${Date.now()}`, name: currentTables[0]?.name || "数据表 1", columns: defaultColumns(), rows: templateRows };
       state.context = { ...state.context, table: tablePayload(currentTables) }; renderMain(); scheduleSave(); return { ok: true, count: templateRows.length };
     };
-    $("#saveButton").onclick = () => persistCurrent(false); $("#completeButton").onclick = () => persistCurrent(true); updateProgress(); updateTree(); renderAssistant();
+    updateProgress(); updateTree(); renderAssistant();
     window.dispatchEvent(new Event("chengjian:ready"));
   }
   function updateTree() { const activeId = String(current()?.id || ""); document.querySelectorAll(".tree-item").forEach(button => button.classList.toggle("active", button.dataset.id === activeId)); }
-  function updateProgress() { const visible = activeItems(); const filled = visible.filter(item => String(state.contents.get(item.id) ?? "").trim()).length; $("#count").textContent = `${filled} / ${visible.length}`; $("#progress").style.width = `${Math.round(filled / Math.max(visible.length, 1) * 100)}%`; $("#saveState").textContent = state.saving === "error" ? "保存失败，请点击重试" : state.saving ? "正在保存…" : state.dirty ? "等待保存…" : "所有修改已保存"; }
-  async function ensureSaved() { const saved = await persistCurrent(false, true); if (!saved.ok) { toast(`保存失败，未执行后续操作：${saved.error}`); return false; } return true; }
-  async function select(index) { if (index === state.index) return; const saved = await persistCurrent(false, true); if (!saved.ok) { toast(`保存失败，未切换当前项：${saved.error}`); return; } state.index = index; await loadContext(); renderMain(); $("#main")?.scrollTo({ top: 0, behavior: "smooth" }); requestAnimationFrame(() => document.querySelector(`.tree-item[data-id="${current().id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" })); }
+  function updateProgress() { const visible = activeItems(); const filled = visible.filter(item => String(state.contents.get(item.id) ?? "").trim()).length; $("#count").textContent = `${filled} / ${visible.length}`; $("#progress").style.width = `${Math.round(filled / Math.max(visible.length, 1) * 100)}%`; $("#saveState").textContent = state.saving === "error" ? "保存失败，请重新编辑重试" : state.saving ? "正在保存…" : state.dirty ? "等待保存…" : "所有修改已保存"; }
+  async function ensureSaved() { const saved = await persistCurrent(true); if (!saved.ok) { toast(`保存失败，未执行后续操作：${saved.error}`); return false; } return true; }
+  async function select(index) { if (index === state.index) return; const saved = await persistCurrent(true); if (!saved.ok) { toast(`保存失败，未切换当前项：${saved.error}`); return; } state.index = index; await loadContext(); renderMain(); $("#main")?.scrollTo({ top: 0, behavior: "smooth" }); requestAnimationFrame(() => document.querySelector(`.tree-item[data-id="${current().id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" })); }
   function tableColumnsFromEditor(root = document) { return [...root.querySelectorAll(".table-head [data-column-key]")].map((cell, index) => ({ key: cell.dataset.columnKey, label: cell.querySelector("[data-column-label]")?.value.trim() || `字段 ${index + 1}` })); }
   function collectTablesFromEditor() {
     const blocks = [...document.querySelectorAll(".data-table-block")];
@@ -358,26 +358,25 @@
   }
   function tablePayload(tables) { const safe = tables.length ? tables : tableCollection([], []); return { tables: safe, columns: safe[0].columns, rows: safe[0].rows }; }
   function collectContext() { const inputs = questionsFor(current()).map(question => ({ questionKey: question.key, questionLabel: question.label, answer: $(`.contextInput[data-key="${question.key}"]`)?.value.trim() || "" })); return { inputs, table: tablePayload(collectTablesFromEditor()) }; }
-  function scheduleSave() { const item = current(); const status = item ? state.statuses.get(item.id) : ""; if (["approved", "verified", "not_applicable"].includes(status)) { state.statuses.set(item.id, "draft"); if ($("#reviewStatus")) $("#reviewStatus").textContent = "填写中"; } clearTimeout(state.autosave); state.changeVersion += 1; state.dirty = true; state.saving = true; updateProgress(); state.autosave = setTimeout(() => persistCurrent(false, true), 900); }
-  async function persistCurrent(markComplete = false, quiet = false) {
+  function scheduleSave() { const item = current(); const status = item ? state.statuses.get(item.id) : ""; if (["approved", "verified", "not_applicable", "pending_review"].includes(status)) { state.statuses.set(item.id, "draft"); if ($("#reviewStatus")) $("#reviewStatus").textContent = "填写中"; } clearTimeout(state.autosave); state.changeVersion += 1; state.dirty = true; state.saving = true; updateProgress(); state.autosave = setTimeout(() => persistCurrent(true), 900); }
+  async function persistCurrent(quiet = false) {
     if (!state.report || !current()) return { ok: true };
-    if (!markComplete && !state.dirty && !state.saving) return { ok: true };
+    if (!state.dirty && !state.saving) return { ok: true };
     if (state.savePromise) {
       const previous = await state.savePromise;
-      if (!previous.ok || (!markComplete && !state.dirty)) return previous;
+      if (!previous.ok || !state.dirty) return previous;
     }
     clearTimeout(state.autosave);
     state.autosave = null;
     const item = current();
     const content = cleanReaderDraftContent($("#editor")?.value ?? state.contents.get(item.id) ?? "");
     const versionAtStart = state.changeVersion;
-    if (markComplete && !String(content).trim()) { const error = "正文为空，请先生成或填写内容后再标记完成"; if (!quiet) toast(error); return { ok: false, error }; }
     state.saving = "request";
     updateProgress();
     let task;
     task = (async () => {
       try {
-        const status = markComplete ? "pending_review" : state.statuses.get(item.id) || "draft";
+        const status = "draft";
         const detail = collectContext();
         await api(`/api/filing/reports/${state.report.id}/items/${encodeURIComponent(item.id)}/context`, { method: "PUT", body: JSON.stringify({ ...detail, pageIndex: item.pageIndex, l1: item.l1, l2: item.l2, itemTitle: item.item, guidance: item.guidance }) });
         await api("/api/filing/", { method: "POST", body: JSON.stringify({ reportId: state.report.id, items: [{ itemId: item.id, pageIndex: item.pageIndex, l1: item.l1, l2: item.l2, itemTitle: item.item, guidance: item.guidance, content, reviewStatus: status }] }) });
@@ -386,13 +385,14 @@
         state.dirty = state.changeVersion !== versionAtStart;
         state.saving = false;
         updateProgress();
-        if (markComplete) { $("#reviewStatus").textContent = "待人工审批"; toast("本项已保存并提交人工审批"); } else if (!quiet) toast("当前项已保存");
+        if (!state.dirty && $("#reviewStatus")) $("#reviewStatus").textContent = content ? "已保存" : "未填写";
+        if (!quiet) toast("当前项已保存");
         return { ok: true };
       } catch (error) {
         state.saving = "error";
         state.dirty = true;
         updateProgress();
-        if (!quiet) toast(error.message);
+        toast(`保存失败：${error.message}`, "error");
         return { ok: false, error: error.message };
       } finally {
         if (state.savePromise === task) state.savePromise = null;

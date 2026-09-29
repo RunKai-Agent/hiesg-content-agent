@@ -63,7 +63,7 @@ test("快速填报页面使用分组并发，并把质量约束传给每一项",
   assert.match(source, /不得使用“暂未、尚未、待补充、待核实、正在完善”替代作答/);
   assert.match(source, /不得出现同行企业名称、标准名称、来源码、训练过程或生成说明/);
   assert.match(source, /generated\.draft\?\.validationStatus/);
-  assert.match(source, /质量检查提示，已照常填入/);
+  assert.match(source, /质量检查提示，已照常保存/);
   assert.doesNotMatch(source, /按模板快速填写参考稿/);
   assert.match(source, /每项单独调用轻量模型生成/);
   assert.match(source, /每组最多10项、每组6项并行调用轻量模型/);
@@ -72,7 +72,7 @@ test("快速填报页面使用分组并发，并把质量约束传给每一项",
   assert.match(source, /qf-log-link/);
   assert.match(source, /tone, row\.value\.item/);
   assert.match(source, /qualityWarning/);
-  assert.match(source, /质量检查提示，已照常填入/);
+  assert.match(source, /质量检查提示，已照常保存/);
   assert.doesNotMatch(source, /质量门未通过，候选稿已保留在审批区/);
   assert.match(source, /已有正文默认覆盖/);
   assert.match(source, /generationProfile/);
@@ -94,7 +94,8 @@ test("快速生成默认走逐项模型链路，不静默回退旧模板", async
 
   assert.match(routes, /ESG_FAST_GENERATION_PIPELINE\s*!==\s*"0"/);
   assert.match(routes, /UNIFIED_TEXT_MODEL_GENERATION\s*!==\s*"0"/);
-  assert.match(app, /快速生成按披露项逐条调用轻量模型，结果先进入审批队列/);
+  assert.doesNotMatch(app, /editor-foot|id="saveButton"|id="completeButton"/);
+  assert.match(app, /setTimeout\(\(\) => persistCurrent\(true\), 900\)/);
   assert.doesNotMatch(app, /快速填写按模板直接写入/);
   assert.match(routes, /report\.industry_name\s*\|\|\s*report\.industry_code/);
   assert.match(routes, /companyProfile 不作为企业事实或主体依据/);
@@ -106,4 +107,6 @@ test("快速生成默认走逐项模型链路，不静默回退旧模板", async
   assert.match(routes, /const applyMode/);
   assert.match(routes, /正式填报采用候选稿时只支持覆盖写入/);
   assert.match(routes, /revision = revision \+ 1, content = \$1/);
+  assert.match(routes, /generation_profile === "formal_quick_fill"/);
+  assert.match(routes, /saveAsDraft \? "draft" : "pending_review"/);
 });

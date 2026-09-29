@@ -74,11 +74,13 @@ test("审批工作台提供来源展示、理由约束和快捷键", async () =>
   assert.doesNotMatch(script, /\.innerHTML\s*=/u);
 });
 
-test("填报完成只进入待人工审批，不能绕过审批链路", async () => {
+test("快速填报保存草稿，正式填报不显示提交审批按钮", async () => {
   const app = await read("outputs/app.js");
   const routes = await read("src/routes/filing.mjs");
-  assert.match(app, /const status = markComplete \? "pending_review"/u);
-  assert.match(app, /提交人工审批/u);
+  assert.doesNotMatch(app, /id="completeButton"|id="saveButton"|editor-foot/u);
+  assert.match(routes, /const saveAsDraft = draft\.rows\[0\]\.input_context\?\.generation_profile === "formal_quick_fill"/u);
+  assert.match(routes, /reviewStatus: saveAsDraft \? "draft" : "pending_review"/u);
+  assert.match(routes, /if \(!saveAsDraft\) await client\.query\(/u);
   assert.match(routes, /人工审批必须通过审批工作台完成/u);
   assert.match(routes, /reviewStatus: \["draft", "pending_review"\]/u);
 });

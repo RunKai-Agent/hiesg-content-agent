@@ -14,7 +14,22 @@ export async function authMiddleware(req, res, next) {
   try {
     const user = await getUserById(decoded.userId);
     if (!user || user.account_status !== "active") return res.status(403).json({ error: "账号已停用，请联系工作人员" });
+    if (decoded.purpose === "client-workspace") {
+      const actor = await getUserById(decoded.actorUserId);
+      if (user.role !== "client" || actor?.role !== "staff" || actor.account_status !== "active" || !actor.login_enabled || Number(user.manager_user_id) !== Number(actor.id)) {
+        return res.status(403).json({ error: "员工与客户的授权关系已失效，请重新选择客户" });
+      }
+      req.userId = user.id;
+      req.actorUserId = actor.id;
+      req.username = user.username;
+      req.role = user.role;
+      req.account = user;
+      req.isDelegated = true;
+      return next();
+    }
+    if (!user.login_enabled) return res.status(403).json({ error: "客户工作区不支持直接登录" });
     req.userId = user.id;
+    req.actorUserId = user.id;
     req.username = user.username;
     req.role = user.role;
     req.account = user;
@@ -22,6 +37,11 @@ export async function authMiddleware(req, res, next) {
   } catch {
     return res.status(503).json({ error: "账号状态暂时无法确认，请稍后重试" });
   }
+}
+
+export function staffMiddleware(req, res, next) {
+  if (req.isDelegated || req.role !== "staff") return res.status(403).json({ error: "仅员工账号可访问" });
+  next();
 }
 
 export function adminMiddleware(req, res, next) {

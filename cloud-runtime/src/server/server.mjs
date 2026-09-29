@@ -44,6 +44,7 @@ app.use(express.json({ limit: "80mb" }));
 
 app.use("/api/auth", (await import("../routes/auth.mjs")).default);
 app.use("/api/account", (await import("../routes/account.mjs")).default);
+app.use("/api/staff", (await import("../routes/staff.mjs")).default);
 app.use("/api/filing", (await import("../routes/filing.mjs")).default);
 app.use("/admin", (await import("../routes/admin.mjs")).default);
 
@@ -83,8 +84,8 @@ app.get("/", async (_, res) => {
       .replace('content="澄见 ESG 智能填报工作台，支持 AI 草稿、审核与安全填报。"', 'content="金言玉策 ESG 智能填报工作台，支持 AI 草稿、审核与安全填报。"')
       .replace('src="/report-template-simple.js"', 'src="/report-template-simple.js?v=20260901-02"')
       .replace('src="/report-template-professional.js"', 'src="/report-template-professional.js?v=20260901-02"')
-       .replace('src="/app.js"', 'src="/app.js?v=20260929-01"')
-       .replace('src="/ux-v4.js"', 'src="/ux-v4.js?v=20260929-01"')
+       .replace('src="/app.js"', 'src="/app.js?v=20260929-02"')
+       .replace('src="/ux-v4.js"', 'src="/ux-v4.js?v=20260929-02"')
       .replace('src="/ai-modes.js"', 'src="/ai-modes.js?v=20260924-01"')
        .replace('</head>', '<link rel="icon" type="image/png" href="/brand-logo.png"><link rel="stylesheet" href="/draft-overrides.css?v=20260830-04"><link rel="stylesheet" href="/professional-content.css?v=20260902-03"><link rel="stylesheet" href="/formal-filing-ui.css?v=20260929-01"></head>')
        .replace('</body>', '<script src="/professional-content.js?v=20260920-01" defer></script></body>');

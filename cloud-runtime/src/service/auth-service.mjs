@@ -38,6 +38,85 @@ export async function createManagedUser({ username, password, tokenBudget = 5000
   return { user: result.rows[0] };
 }
 
+export async function createStaffUser({ username, password }) {
+  if (!JWT_SECRET) throw new Error("服务端未配置 JWT_SECRET");
+  validateManagedAccountInput(username, password);
+  const name = String(username).trim();
+  if (name.toLowerCase() === "wang") throw new Error("管理员账号名不可复用");
+  const hash = await bcrypt.hash(password, SALT_ROUNDS);
+  const result = await POOL.query(
+    `INSERT INTO users (username, password_hash, role, account_status, login_enabled)
+     VALUES ($1, $2, 'staff', 'active', TRUE)
+     RETURNING id, username, role, account_status, created_at`,
+    [name, hash],
+  );
+  return result.rows[0];
+}
+
+export async function createClientAccount({ username, managerUserId, tokenBudget = 500000, billingLimit = 100, orderLabel = "" }) {
+  if (!JWT_SECRET) throw new Error("服务端未配置 JWT_SECRET");
+  const name = String(username || "").trim();
+  if (name.length < 2 || name.length > 50 || name.toLowerCase() === "wang") throw new Error("客户账号名称需为 2–50 字且不能占用管理员名称");
+  const managerId = Number(managerUserId);
+  if (!Number.isInteger(managerId) || managerId < 1) throw new Error("请选择负责员工");
+  const manager = await POOL.query("SELECT id FROM users WHERE id = $1 AND role = 'staff' AND account_status = 'active'", [managerId]);
+  if (!manager.rows[0]) throw new Error("负责员工不存在或已停用");
+  const budget = Number(tokenBudget);
+  const limit = Number(billingLimit);
+  if (!Number.isSafeInteger(budget) || budget < 1 || budget > 1000000000) throw new Error("令牌额度须为 1–10 亿的整数");
+  if (!Number.isFinite(limit) || limit < 0 || limit > 100000000) throw new Error("计费上限无效");
+  const hash = await bcrypt.hash(crypto.randomBytes(48).toString("hex"), SALT_ROUNDS);
+  const result = await POOL.query(
+    `INSERT INTO users (username, password_hash, role, account_status, manager_user_id, login_enabled, token_budget, billing_limit, order_label)
+     VALUES ($1, $2, 'client', 'active', $3, FALSE, $4, $5, $6)
+     RETURNING id, username, role, account_status, manager_user_id, token_budget, billing_limit, order_label`,
+    [name, hash, managerId, budget, limit, String(orderLabel || "").trim().slice(0, 160)],
+  );
+  return result.rows[0];
+}
+
+export async function updateClientAccount(userId, { managerUserId, accountStatus, tokenBudget, billingLimit, orderLabel } = {}) {
+  const id = Number(userId);
+  if (!Number.isInteger(id) || id < 1) throw new Error("客户账号编号无效");
+  const managerId = Number(managerUserId);
+  if (!Number.isInteger(managerId) || managerId < 1) throw new Error("请选择负责员工");
+  const manager = await POOL.query("SELECT id FROM users WHERE id = $1 AND role = 'staff' AND account_status = 'active'", [managerId]);
+  if (!manager.rows[0]) throw new Error("负责员工不存在或已停用");
+  const budget = Number(tokenBudget);
+  const limit = Number(billingLimit);
+  if (!Number.isSafeInteger(budget) || budget < 1 || budget > 1000000000) throw new Error("令牌额度须为 1–10 亿的整数");
+  if (!Number.isFinite(limit) || limit < 0 || limit > 100000000) throw new Error("计费上限无效");
+  if (!["active", "revoked"].includes(accountStatus)) throw new Error("账号状态无效");
+  const result = await POOL.query(
+    `UPDATE users SET manager_user_id = $2, account_status = $3, token_budget = $4, billing_limit = $5,
+       order_label = $6, login_enabled = FALSE WHERE id = $1 AND role = 'client'
+     RETURNING id, username, role, account_status, manager_user_id, token_budget, billing_limit, order_label`,
+    [id, managerId, accountStatus, budget, limit, String(orderLabel || "").trim().slice(0, 160)],
+  );
+  if (!result.rows[0]) throw new Error("客户账号不存在");
+  return result.rows[0];
+}
+
+export async function convertLegacyClient(userId, managerUserId) {
+  const managerId = Number(managerUserId);
+  if (!Number.isInteger(managerId) || managerId < 1) throw new Error("请选择负责员工");
+  const manager = await POOL.query("SELECT id FROM users WHERE id = $1 AND role = 'staff' AND account_status = 'active'", [managerId]);
+  if (!manager.rows[0]) throw new Error("负责员工不存在或已停用");
+  const result = await POOL.query(
+    `UPDATE users SET role = 'client', manager_user_id = $2, login_enabled = FALSE
+      WHERE id = $1 AND role = 'employee'
+      RETURNING id, username, role, account_status, manager_user_id, token_budget, billing_limit, order_label`,
+    [Number(userId), managerId],
+  );
+  if (!result.rows[0]) throw new Error("待迁移客户账号不存在");
+  return result.rows[0];
+}
+
+export function issueClientWorkspaceToken(staffId, clientId) {
+  if (!JWT_SECRET) throw new Error("服务端未配置 JWT_SECRET");
+  return jwt.sign({ userId: clientId, actorUserId: staffId, purpose: "client-workspace" }, JWT_SECRET, { expiresIn: JWT_EXPIRE });
+}
+
 export async function updateManagedUser(userId, changes = {}) {
   const status = ["active", "revoked"].includes(String(changes.accountStatus)) ? String(changes.accountStatus) : null;
   const tokenBudget = changes.tokenBudget === undefined ? null : Math.max(1, Math.min(1000000000, Number.parseInt(changes.tokenBudget, 10) || 500000));
@@ -94,11 +173,12 @@ export async function login(username, password) {
   if (!JWT_SECRET) throw new Error("服务端未配置 JWT_SECRET");
   if (!username || !password) throw new Error("用户名和密码不能为空");
 
-  const result = await POOL.query("SELECT id, username, password_hash, role, account_status FROM users WHERE username = $1", [username]);
+  const result = await POOL.query("SELECT id, username, password_hash, role, account_status, login_enabled FROM users WHERE username = $1", [username]);
   if (result.rows.length === 0) throw new Error("用户名或密码错误");
 
   const user = result.rows[0];
   if (user.account_status !== "active") throw new Error("账号已停用，请联系工作人员");
+  if (!user.login_enabled) throw new Error("该客户工作区不支持直接登录，请由负责员工进入");
   const valid = await bcrypt.compare(password, user.password_hash);
   if (!valid) throw new Error("用户名或密码错误");
 
@@ -117,6 +197,6 @@ export function verifyToken(token) {
 }
 
 export async function getUserById(userId) {
-  const result = await POOL.query("SELECT id, username, role, account_status, token_budget, billing_enabled, billing_limit, order_label, created_at, last_login_at FROM users WHERE id = $1", [userId]);
+  const result = await POOL.query("SELECT id, username, role, account_status, manager_user_id, login_enabled, token_budget, billing_enabled, billing_limit, order_label, created_at, last_login_at FROM users WHERE id = $1", [userId]);
   return result.rows[0] || null;
 }

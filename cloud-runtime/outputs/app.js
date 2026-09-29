@@ -2,7 +2,7 @@
   const items = window.CHENGJIAN_ITEMS || [];
   const $ = (selector, root = document) => root.querySelector(selector);
   const tokenStorage = window.sessionStorage;
-  const state = { token: tokenStorage.getItem("chengjian_token") || "", report: null, reports: [], index: 0, contents: new Map(), statuses: new Map(), context: null, drafts: [], chat: [], metricDictionary: null, autosave: null, savePromise: null, changeVersion: 0, dirty: false, saving: false, workspaceMode: "filing" };
+  const state = { token: tokenStorage.getItem("chengjian_token") || "", staffToken: tokenStorage.getItem("chengjian_staff_token") || "", staffClients: [], clientId: tokenStorage.getItem("chengjian_active_client_id") || "", switchingClient: false, report: null, reports: [], index: 0, contents: new Map(), statuses: new Map(), context: null, drafts: [], chat: [], metricDictionary: null, autosave: null, savePromise: null, changeVersion: 0, dirty: false, saving: false, workspaceMode: "filing" };
   const applyBrandIdentity = () => {
     document.querySelectorAll("#app .brand, #app .login-mark").forEach(node => {
       if (node.dataset.cjBrandIdentity === "1") return;
@@ -25,7 +25,10 @@
     if (authExpired && document.querySelector("#auth")) return;
     authExpired = true;
     tokenStorage.removeItem("chengjian_token");
+    tokenStorage.removeItem("chengjian_staff_token");
+    tokenStorage.removeItem("chengjian_active_client_id");
     state.token = "";
+    state.staffToken = "";
     showLogin();
   });
   window.addEventListener("chengjian-report-identity-confirmed", event => {
@@ -48,6 +51,36 @@
     return lines.join("\n").replace(/[ \t]+\n/gu, "\n").replace(/\n{3,}/gu, "\n\n").trim();
   };
   const api = async (url, options = {}) => { let response; try { response = await fetch(url, { ...options, headers: { "Content-Type": "application/json", ...(state.token ? { Authorization: `Bearer ${state.token}` } : {}), ...(options.headers || {}) } }); } catch { throw new Error("报告服务暂不可用，请检查服务是否启动或网络连接。"); } if (response.status === 401) { window.dispatchEvent(new CustomEvent("chengjian-auth-expired")); throw new Error("登录状态已过期，请重新登录"); } const body = await response.json().catch(() => ({ ok: false, error: "服务返回无效数据" })); if (!response.ok || !body.ok) { const error = new Error(body.error || "请求失败"); error.status = response.status; error.data = body.data; throw error; } return body; };
+  const staffApi = async (url, options = {}) => {
+    const response = await fetch(url, { ...options, headers: { "Content-Type": "application/json", Authorization: `Bearer ${state.staffToken}`, ...(options.headers || {}) } });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok || !body.ok) throw new Error(body.error || "客户工作区暂时不可用");
+    return body.data;
+  };
+  async function enterClient(clientId) {
+    if (state.switchingClient) return;
+    state.switchingClient = true;
+    try {
+      const data = await staffApi(`/api/staff/clients/${encodeURIComponent(clientId)}/workspace`, { method: "POST" });
+      state.token = data.token;
+      state.clientId = String(data.client.id);
+      tokenStorage.setItem("chengjian_token", state.token);
+      tokenStorage.setItem("chengjian_active_client_id", state.clientId);
+      await hydrate();
+    } finally { state.switchingClient = false; }
+  }
+  async function enterStaffWorkspace() {
+    state.staffClients = await staffApi("/api/staff/clients");
+    const client = state.staffClients.find(item => String(item.id) === state.clientId && item.account_status === "active") || state.staffClients.find(item => item.account_status === "active");
+    if (client) return enterClient(client.id);
+    tokenStorage.removeItem("chengjian_token"); tokenStorage.removeItem("chengjian_active_client_id"); state.token = ""; state.clientId = "";
+    $("#app").innerHTML = `<div class="staff-empty"><h1>客户工作区</h1><p>当前负责 ${state.staffClients.length} 个客户，暂无可进入的客户工作区。</p><a href="/account">查看客户列表</a><button id="staffLogout">退出</button></div>`;
+    $("#staffLogout").onclick = logout;
+  }
+  function logout() {
+    ["chengjian_token", "chengjian_staff_token", "chengjian_active_client_id"].forEach(key => tokenStorage.removeItem(key));
+    state.token = ""; state.staffToken = ""; state.clientId = ""; state.staffClients = []; showLogin();
+  }
   const trainingContext = () => {
     const report = state.report || {};
     const familyId = String(report.report_family_id || report.reportFamilyId || "").trim();
@@ -246,6 +279,23 @@
     $("#reportSelect").onchange = event => switchReport(event.target.value); $("#drawerReportSelect").onchange = event => switchReport(event.target.value); $("#createReport").onclick = createReport; $("#archiveReport").onclick = archiveReport;
     ["reportName", "companyName", "reportYear", "reportPeriod"].forEach(id => $("#" + id).addEventListener("change", saveReport)); $("#industryName").addEventListener("change", saveIndustry);
     const accountButton = document.createElement("button"); accountButton.className = "btn ghost"; accountButton.type = "button"; accountButton.textContent = "账号与用量"; accountButton.id = "accountCenter"; $(".top-actions").insertBefore(accountButton, $("#preview"));
+    if (state.staffToken) {
+      accountButton.textContent = `我的客户 · ${state.staffClients.length}`;
+      const chooser = document.createElement("label");
+      chooser.className = "staff-client-switch";
+      chooser.innerHTML = `<span>当前客户</span><select id="staffClientSelect" aria-label="切换负责的客户">${state.staffClients.map(client => `<option value="${escape(client.id)}" ${String(client.id) === state.clientId ? "selected" : ""} ${client.account_status !== "active" ? "disabled" : ""}>${escape(client.username)}</option>`).join("")}</select>`;
+      $(".report-switch").before(chooser);
+      chooser.querySelector("select").onchange = async event => {
+        const selected = event.target.value;
+        if (selected === state.clientId) return;
+        if (state.switchingClient) { event.target.value = state.clientId; return; }
+        const previous = state.clientId;
+        event.target.disabled = true;
+        try { if (!(await ensureSaved())) { event.target.value = previous; return; } await enterClient(selected); }
+        catch (error) { toast(error.message, "error"); if (state.clientId !== previous) logout(); else event.target.value = previous; }
+        finally { if (event.target.isConnected) event.target.disabled = false; }
+      };
+    }
     const actionIcons = {
       accountCenter: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20c.8-3.4 3-5.1 6.5-5.1s5.7 1.7 6.5 5.1"/></svg>',
       preview: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 12s3.2-5.5 9.2-5.5 9.2 5.5 9.2 5.5-3.2 5.5-9.2 5.5S2.8 12 2.8 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>',
@@ -257,7 +307,7 @@
       const label = button.textContent.trim(); button.dataset.iconReady = "1"; button.classList.add("top-action-button");
       button.innerHTML = `${actionIcons[id]}<span>${label}</span>`;
     });
-    accountButton.onclick = () => { window.location.href = "/account"; }; $("#logout").onclick = () => { tokenStorage.removeItem("chengjian_token"); state.token = ""; showLogin(); }; $("#preview").onclick = previewReport; $("#exportWord").onclick = exportWord; $("#send").onclick = generate;
+    accountButton.onclick = () => { window.location.href = "/account"; }; $("#logout").onclick = logout; $("#preview").onclick = previewReport; $("#exportWord").onclick = exportWord; $("#send").onclick = generate;
     $("#prompt").onkeydown = event => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") generate(); }; document.querySelectorAll("[data-q]").forEach(button => button.onclick = () => { $("#prompt").value = button.dataset.q; generate(); }); bindPanels();
   }
   function bindPanels() { const side = $(".side"), copilot = $(".copilot"), mask = $("#panelMask"); const toggle = panel => { const opening = !panel.classList.contains("open"); closePanels(); if (opening) { panel.classList.add("open"); mask.classList.add("visible"); } }; $("#navToggle").onclick = () => toggle(side); $("#aiToggle").onclick = () => toggle(copilot); mask.onclick = closePanels; }
@@ -652,6 +702,6 @@
     renderReportSelect();
     renderMain();
   }
-  function showLogin() { $("#app").innerHTML = `<div class="login"><form class="login-box" id="auth"><div class="login-mark"><i class="mark"></i>澄见 ESG</div><h1>进入正式填报</h1><p>上传企业自己的资料，系统会按披露项逐条生成专属 ESG 报告，登录后直接进入正式填报工作台。</p><label class="field">用户名</label><input class="input" name="username" autocomplete="username" required minlength="2"><label class="field">密码</label><input class="input" name="password" type="password" autocomplete="current-password" required minlength="6"><button class="btn primary full" id="authButton">登录</button><div class="auth-switch">由工作人员创建账号后登录。<button class="link" type="button" id="toggle">需要创建账号</button></div></form></div>`; let register = false; $("#toggle").onclick = () => { register = !register; $("#authButton").textContent = register ? "创建账号" : "登录"; $("#toggle").textContent = register ? "返回登录" : "需要创建账号"; }; $("#auth").onsubmit = async event => { event.preventDefault(); const form = new FormData(event.currentTarget); try { const response = await fetch(`/api/auth/${register ? "register" : "login"}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: form.get("username"), password: form.get("password") }) }); const data = await response.json(); if (!response.ok || !data.ok) throw new Error(data.error || "登录失败"); state.token = data.token; tokenStorage.setItem("chengjian_token", state.token); await hydrate(); } catch (error) { toast(error.message); } }; }
-  state.token ? hydrate().catch(error => { toast(error.message, "error"); showLogin(); }) : showLogin();
+  function showLogin() { $("#app").innerHTML = `<div class="login"><form class="login-box" id="auth"><div class="login-mark"><i class="mark"></i>澄见 ESG</div><h1>进入正式填报</h1><p>上传企业自己的资料，系统会按披露项逐条生成专属 ESG 报告，登录后直接进入正式填报工作台。</p><label class="field">用户名</label><input class="input" name="username" autocomplete="username" required minlength="2"><label class="field">密码</label><input class="input" name="password" type="password" autocomplete="current-password" required minlength="6"><button class="btn primary full" id="authButton">登录</button><div class="auth-switch">由工作人员创建账号后登录。<button class="link" type="button" id="toggle">需要创建账号</button></div></form></div>`; let register = false; $("#toggle").onclick = () => { register = !register; $("#authButton").textContent = register ? "创建账号" : "登录"; $("#toggle").textContent = register ? "返回登录" : "需要创建账号"; }; $("#auth").onsubmit = async event => { event.preventDefault(); const form = new FormData(event.currentTarget); try { const response = await fetch(`/api/auth/${register ? "register" : "login"}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: form.get("username"), password: form.get("password") }) }); const data = await response.json(); if (!response.ok || !data.ok) throw new Error(data.error || "登录失败"); if (data.user?.role === "staff") { tokenStorage.removeItem("chengjian_token"); state.token = ""; state.staffToken = data.token; tokenStorage.setItem("chengjian_staff_token", data.token); await enterStaffWorkspace(); } else { tokenStorage.removeItem("chengjian_staff_token"); tokenStorage.removeItem("chengjian_active_client_id"); state.staffToken = ""; state.staffClients = []; state.clientId = ""; state.token = data.token; tokenStorage.setItem("chengjian_token", state.token); await hydrate(); } } catch (error) { toast(error.message); if (state.staffToken) logout(); } }; }
+  (state.staffToken ? enterStaffWorkspace() : state.token ? hydrate() : Promise.resolve(showLogin())).catch(error => { toast(error.message, "error"); logout(); });
 })();

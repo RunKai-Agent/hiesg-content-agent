@@ -314,7 +314,7 @@
     cleanDeepCopy(); enhanceTemplatePanel();
   }
 
-  const choiceSelector = "#reportSelect, #drawerReportSelect, #reportPeriod, #enterpriseFileRole, [data-pc-venue], .report-modal select[name=period]";
+  const choiceSelector = "#staffClientSelect, #reportSelect, #drawerReportSelect, #reportPeriod, #enterpriseFileRole, [data-pc-venue], .report-modal select[name=period]";
   let openChoice = null;
   const closeChoice = wrapper => {
     const target = wrapper || openChoice;

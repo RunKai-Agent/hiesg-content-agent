@@ -11,12 +11,24 @@ export async function ensureRuntimeSchema() {
   // readable while new uploads can establish their own company identity.
   await POOL.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR(16) NOT NULL DEFAULT 'employee'");
   await POOL.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS account_status VARCHAR(16) NOT NULL DEFAULT 'active'");
+  await POOL.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS manager_user_id INT REFERENCES users(id) ON DELETE SET NULL");
+  await POOL.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS login_enabled BOOLEAN NOT NULL DEFAULT TRUE");
   await POOL.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS token_budget BIGINT NOT NULL DEFAULT 500000");
   await POOL.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS billing_enabled BOOLEAN NOT NULL DEFAULT TRUE");
   await POOL.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS billing_limit DECIMAL(12,4) NOT NULL DEFAULT 100.0000");
   await POOL.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS order_label VARCHAR(160) NOT NULL DEFAULT ''");
   await POOL.query("UPDATE users SET role = 'owner' WHERE username = 'wang'");
   await POOL.query("UPDATE users SET role = 'employee' WHERE username <> 'wang' AND role IS NULL");
+  await POOL.query("CREATE INDEX IF NOT EXISTS idx_users_manager ON users(manager_user_id) WHERE manager_user_id IS NOT NULL");
+  await POOL.query("ALTER TABLE usage_logs ADD COLUMN IF NOT EXISTS actor_user_id INT REFERENCES users(id) ON DELETE SET NULL");
+  await POOL.query(`CREATE TABLE IF NOT EXISTS usage_reservations (
+    id UUID PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    reserved_tokens BIGINT NOT NULL CHECK (reserved_tokens > 0),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    expires_at TIMESTAMPTZ NOT NULL DEFAULT NOW() + INTERVAL '24 hours'
+  )`);
+  await POOL.query("CREATE INDEX IF NOT EXISTS idx_usage_reservations_user ON usage_reservations(user_id, expires_at)");
   await POOL.query("ALTER TABLE reports ADD COLUMN IF NOT EXISTS company_key VARCHAR(160) NOT NULL DEFAULT ''");
   await POOL.query("ALTER TABLE reports ADD COLUMN IF NOT EXISTS company_id VARCHAR(160) NOT NULL DEFAULT ''");
   await POOL.query("ALTER TABLE reports ADD COLUMN IF NOT EXISTS company_identity_status VARCHAR(32) NOT NULL DEFAULT 'unconfirmed'");

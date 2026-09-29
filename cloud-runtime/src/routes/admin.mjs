@@ -6,7 +6,7 @@ import { buildStandardApplicabilitySuggestions } from "../service/standard-appli
 import { getClauseCrosswalk, getTemplateItems } from "../templates/chengjian-template.mjs";
 import POOL from "../db/pool.mjs";
 import { loadQualityTestArchive, qualityTestItem, qualityTestSnapshot } from "../service/quality-test-review.mjs";
-import { createManagedUser, deleteManagedUser, updateManagedUser } from "../service/auth-service.mjs";
+import { createManagedUser, deleteManagedUser, updateManagedUser, createStaffUser, createClientAccount, updateClientAccount, convertLegacyClient } from "../service/auth-service.mjs";
 
 const router = Router();
 
@@ -634,6 +634,77 @@ router.delete("/users/:userId", adminMiddleware, async (req, res) => {
   } catch (error) {
     res.status(400).json({ ok: false, error: error.message });
   }
+});
+
+router.get("/team", adminMiddleware, async (_req, res) => {
+  try {
+    const [staff, clients, legacy] = await Promise.all([
+      POOL.query(`SELECT s.id, s.username, s.account_status, s.last_login_at,
+                          COUNT(c.id)::INT AS client_count
+                     FROM users s LEFT JOIN users c ON c.manager_user_id = s.id AND c.role = 'client'
+                    WHERE s.role = 'staff' GROUP BY s.id ORDER BY s.username`),
+      POOL.query(`SELECT c.id, c.username, c.order_label, c.account_status, c.manager_user_id,
+                          c.token_budget, c.billing_limit, c.billing_enabled,
+                          COALESCE(usage.used_tokens, 0)::BIGINT AS used_tokens,
+                          COALESCE(usage.total_cost, 0)::DECIMAL(12,4) AS total_cost,
+                          COALESCE(reports.report_count, 0)::INT AS report_count
+                     FROM users c
+                     LEFT JOIN (SELECT user_id, SUM(input_tokens + output_tokens) AS used_tokens, SUM(cost) AS total_cost
+                                  FROM usage_logs GROUP BY user_id) usage ON usage.user_id = c.id
+                     LEFT JOIN (SELECT user_id, COUNT(*) AS report_count FROM reports WHERE status <> 'archived' GROUP BY user_id) reports ON reports.user_id = c.id
+                    WHERE c.role = 'client' ORDER BY c.username`),
+      POOL.query(`SELECT u.id, u.username, u.order_label, u.account_status,
+                          COUNT(r.id) FILTER (WHERE r.status <> 'archived')::INT AS report_count
+                     FROM users u LEFT JOIN reports r ON r.user_id = u.id
+                    WHERE u.role = 'employee' GROUP BY u.id ORDER BY u.username`),
+    ]);
+    res.json({ ok: true, data: { staff: staff.rows, clients: clients.rows, legacy: legacy.rows } });
+  } catch (error) {
+    res.status(500).json({ ok: false, error: `团队账号暂时无法读取：${error.message}` });
+  }
+});
+
+router.post("/team/staff", adminMiddleware, async (req, res) => {
+  try {
+    const user = await createStaffUser({ username: req.body?.username, password: req.body?.password });
+    res.status(201).json({ ok: true, data: user });
+  } catch (error) { res.status(400).json({ ok: false, error: error.message }); }
+});
+
+router.patch("/team/staff/:staffId", adminMiddleware, async (req, res) => {
+  const staffId = Number(req.params.staffId);
+  const status = String(req.body?.accountStatus || "");
+  if (!Number.isInteger(staffId) || staffId < 1 || !["active", "revoked"].includes(status)) return res.status(400).json({ ok: false, error: "员工编号或状态无效" });
+  try {
+    if (status === "revoked") {
+      const assigned = await POOL.query("SELECT COUNT(*)::INT AS count FROM users WHERE role = 'client' AND manager_user_id = $1 AND account_status = 'active'", [staffId]);
+      if (assigned.rows[0].count > 0) return res.status(409).json({ ok: false, error: "请先转移该员工负责的客户，再停用员工账号" });
+    }
+    const result = await POOL.query("UPDATE users SET account_status = $2 WHERE id = $1 AND role = 'staff' RETURNING id, username, role, account_status", [staffId, status]);
+    if (!result.rows[0]) return res.status(404).json({ ok: false, error: "员工账号不存在" });
+    res.json({ ok: true, data: result.rows[0] });
+  } catch { res.status(500).json({ ok: false, error: "员工状态更新失败" }); }
+});
+
+router.post("/team/clients", adminMiddleware, async (req, res) => {
+  try {
+    const client = await createClientAccount(req.body || {});
+    res.status(201).json({ ok: true, data: client });
+  } catch (error) { res.status(400).json({ ok: false, error: error.message }); }
+});
+
+router.patch("/team/clients/:clientId", adminMiddleware, async (req, res) => {
+  try {
+    const client = await updateClientAccount(req.params.clientId, req.body || {});
+    res.json({ ok: true, data: client });
+  } catch (error) { res.status(400).json({ ok: false, error: error.message }); }
+});
+
+router.post("/team/legacy/:userId/convert", adminMiddleware, async (req, res) => {
+  try {
+    const client = await convertLegacyClient(req.params.userId, req.body?.managerUserId);
+    res.json({ ok: true, data: client });
+  } catch (error) { res.status(400).json({ ok: false, error: error.message }); }
 });
 
 export default router;

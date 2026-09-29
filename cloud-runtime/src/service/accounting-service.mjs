@@ -1,4 +1,5 @@
 import POOL from "../db/pool.mjs";
+import crypto from "node:crypto";
 import { getProvider } from "./model-service.mjs";
 
 export async function assertUsageAllowance(userId, estimatedTokens = 0) {
@@ -19,17 +20,54 @@ export async function assertUsageAllowance(userId, estimatedTokens = 0) {
   const tokenBudget = Number(account.token_budget || 0);
   const totalCost = Number(account.total_cost || 0);
   const requested = Math.max(0, Number(estimatedTokens) || 0);
-  if (tokenBudget > 0 && usedTokens + requested > tokenBudget) {
+  const pending = await POOL.query("SELECT COALESCE(SUM(reserved_tokens), 0)::BIGINT AS tokens FROM usage_reservations WHERE user_id = $1 AND expires_at > NOW()", [userId]);
+  const reservedTokens = Number(pending.rows[0]?.tokens || 0);
+  if (tokenBudget > 0 && usedTokens + reservedTokens + requested > tokenBudget) {
     throw Object.assign(new Error(`已达到本账号令牌预算墙（${usedTokens}/${tokenBudget} tokens），请联系工作人员调整额度`), { statusCode: 429, code: "TOKEN_BUDGET_EXCEEDED" });
   }
   const billingLimit = Number(account.billing_limit || 0);
   if (account.billing_enabled && billingLimit > 0 && totalCost >= billingLimit) {
     throw Object.assign(new Error(`已达到本账号计费上限（${totalCost.toFixed(4)}/${billingLimit.toFixed(4)}），请联系工作人员处理`), { statusCode: 429, code: "BILLING_LIMIT_EXCEEDED" });
   }
-  return { usedTokens, tokenBudget, totalCost, billingLimit, billingEnabled: account.billing_enabled };
+  return { usedTokens, reservedTokens, tokenBudget, totalCost, billingLimit, billingEnabled: account.billing_enabled };
 }
 
-export async function recordUsage(userId, taskType, usage) {
+export async function reserveUsageAllowance(userId, estimatedTokens) {
+  const requested = Math.max(1, Math.ceil(Number(estimatedTokens) || 0));
+  const client = await POOL.connect();
+  try {
+    await client.query("BEGIN");
+    const accountResult = await client.query("SELECT account_status, token_budget, billing_enabled, billing_limit FROM users WHERE id = $1 FOR UPDATE", [userId]);
+    const account = accountResult.rows[0];
+    if (!account || account.account_status !== "active") throw Object.assign(new Error("客户工作区已停用"), { statusCode: 403 });
+    await client.query("DELETE FROM usage_reservations WHERE user_id = $1 AND expires_at <= NOW()", [userId]);
+    const usage = await client.query("SELECT COALESCE(SUM(input_tokens + output_tokens), 0)::BIGINT AS used_tokens, COALESCE(SUM(cost), 0)::DECIMAL(12,4) AS total_cost FROM usage_logs WHERE user_id = $1", [userId]);
+    const reserved = await client.query("SELECT COALESCE(SUM(reserved_tokens), 0)::BIGINT AS tokens FROM usage_reservations WHERE user_id = $1 AND expires_at > NOW()", [userId]);
+    const usedTokens = Number(usage.rows[0].used_tokens);
+    const pendingTokens = Number(reserved.rows[0].tokens);
+    const budget = Number(account.token_budget);
+    if (budget > 0 && usedTokens + pendingTokens + requested > budget) {
+      throw Object.assign(new Error(`已达到当前客户的令牌额度（已使用 ${usedTokens} / 上限 ${budget}）`), { statusCode: 429, code: "TOKEN_BUDGET_EXCEEDED" });
+    }
+    if (account.billing_enabled && Number(account.billing_limit) > 0 && Number(usage.rows[0].total_cost) >= Number(account.billing_limit)) {
+      throw Object.assign(new Error("已达到当前客户的计费上限"), { statusCode: 429, code: "BILLING_LIMIT_EXCEEDED" });
+    }
+    const id = crypto.randomUUID();
+    await client.query("INSERT INTO usage_reservations (id, user_id, reserved_tokens) VALUES ($1, $2, $3)", [id, userId, requested]);
+    await client.query("COMMIT");
+    return id;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally { client.release(); }
+}
+
+export async function releaseUsageReservation(userId, reservationId) {
+  if (!reservationId) return;
+  await POOL.query("DELETE FROM usage_reservations WHERE id = $1 AND user_id = $2", [reservationId, userId]);
+}
+
+export async function recordUsage(userId, taskType, usage, { actorUserId = null, reservationId = null } = {}) {
   const { provider, model, imageModel } = getProvider(taskType);
   const normalized = {
     inputTokens: Math.max(0, Number(usage?.inputTokens ?? usage?.input_tokens) || 0),
@@ -39,11 +77,25 @@ export async function recordUsage(userId, taskType, usage) {
   const actualModel = String(model || imageModel || provider.model || "configured-model").trim();
   const cost = Number(provider.calculateCost(normalized)) || 0;
 
-  await POOL.query(
-    `INSERT INTO usage_logs (user_id, task_type, provider_id, model, input_tokens, output_tokens, cost)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-    [userId, taskType, provider.id, actualModel, normalized.inputTokens, normalized.outputTokens, cost]
-  );
+  const client = await POOL.connect();
+  try {
+    await client.query("BEGIN");
+    if (reservationId) {
+      await client.query("SELECT id FROM users WHERE id = $1 FOR UPDATE", [userId]);
+      const reserved = await client.query("SELECT id FROM usage_reservations WHERE id = $1 AND user_id = $2 FOR UPDATE", [reservationId, userId]);
+      if (!reserved.rows[0]) throw new Error("模型用量预留记录不存在，不能完成记账");
+    }
+    await client.query(
+      `INSERT INTO usage_logs (user_id, actor_user_id, task_type, provider_id, model, input_tokens, output_tokens, cost)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [userId, actorUserId || userId, taskType, provider.id, actualModel, normalized.inputTokens, normalized.outputTokens, cost],
+    );
+    if (reservationId) await client.query("DELETE FROM usage_reservations WHERE id = $1 AND user_id = $2", [reservationId, userId]);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally { client.release(); }
 
   return { cost, model: actualModel, ...normalized };
 }

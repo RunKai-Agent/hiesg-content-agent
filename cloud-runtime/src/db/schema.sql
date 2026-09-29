@@ -5,6 +5,8 @@ CREATE TABLE IF NOT EXISTS users (
   api_key VARCHAR(64) UNIQUE,
   role VARCHAR(16) NOT NULL DEFAULT 'employee',
   account_status VARCHAR(16) NOT NULL DEFAULT 'active',
+  manager_user_id INT REFERENCES users(id) ON DELETE SET NULL,
+  login_enabled BOOLEAN NOT NULL DEFAULT TRUE,
   token_budget BIGINT NOT NULL DEFAULT 500000,
   billing_enabled BOOLEAN NOT NULL DEFAULT TRUE,
   billing_limit DECIMAL(12,4) NOT NULL DEFAULT 100.0000,
@@ -44,6 +46,7 @@ CREATE TABLE IF NOT EXISTS reports (
 );
 
 CREATE INDEX IF NOT EXISTS idx_reports_user ON reports(user_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_users_manager ON users(manager_user_id) WHERE manager_user_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS report_contexts (
   report_id UUID PRIMARY KEY REFERENCES reports(id) ON DELETE CASCADE,
@@ -322,6 +325,7 @@ CREATE INDEX IF NOT EXISTS idx_report_assets_item ON report_assets(report_id, it
 CREATE TABLE IF NOT EXISTS usage_logs (
   id SERIAL PRIMARY KEY,
   user_id INT NOT NULL REFERENCES users(id),
+  actor_user_id INT REFERENCES users(id) ON DELETE SET NULL,
   task_type VARCHAR(16) NOT NULL,
   provider_id VARCHAR(32) NOT NULL,
   model VARCHAR(64) NOT NULL,
@@ -332,3 +336,12 @@ CREATE TABLE IF NOT EXISTS usage_logs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_usage_user ON usage_logs(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS usage_reservations (
+  id UUID PRIMARY KEY,
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  reserved_tokens BIGINT NOT NULL CHECK (reserved_tokens > 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMPTZ NOT NULL DEFAULT NOW() + INTERVAL '24 hours'
+);
+CREATE INDEX IF NOT EXISTS idx_usage_reservations_user ON usage_reservations(user_id, expires_at);

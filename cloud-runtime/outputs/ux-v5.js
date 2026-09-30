@@ -39,7 +39,7 @@
   let quickRevealQueue = Promise.resolve();
 
   const deepCommands = [
-    ["生成候选正文", "依据当前披露项已填写资料生成候选正文；缺少事实用【待补充：具体信息】标记，不要猜测。"],
+    ["生成正文", "依据当前披露项已填写资料生成正文；缺少事实用【待补充：具体信息】标记，不要猜测。"],
     ["检查缺失事实与口径", "检查当前披露项仍缺少的事实、数据、单位、统计期间和依据，只列出待补充项，不要猜测或补写数字。"],
     ["优化数据表", "依据当前披露项已填写资料分析数据表的指标、单位、统计期间和数据口径；缺少数值留空并标记待补充，不要生成假数据。"],
     ["核对正文与数据表", "核对当前正文与数据表的指标、数值、单位和统计期间，列出不一致或需要复核的地方，不要擅自修改事实。"],
@@ -188,14 +188,13 @@
         seenFallback.add(key);
         return true;
       });
-      if (!assets.length) { board.innerHTML = '<div class="asset-empty"><b>正文配图位</b><span>流程图、统计图或上传图片会居中显示在这里。</span><small>右侧生成结果确认后，也会自动回到本区。</small></div>'; return; }
+      if (!assets.length) { board.innerHTML = '<div class="asset-empty"><b>正文配图位</b><span>流程图、统计图或上传图片会居中显示在这里。</span></div>'; return; }
       board.innerHTML = assets.map(asset => {
         const type = asset.asset_type || asset.assetType || "visual";
         const label = ({ flowchart: "流程图", chart: "统计图", visual: "章节配图" })[type] || "配图";
         const source = asset.source_type || asset.sourceType || "ai";
-        const adopted = asset.status === "adopted";
         const image = asset.data_url || asset.dataUrl || "";
-        return `<article class="asset-board-item ${adopted ? "is-adopted" : "is-pending"}"><div class="asset-board-image"><img src="${escape(image)}" alt="${label}"><span class="asset-status">${adopted ? "已落地" : "待确认"}</span></div><div class="asset-board-meta"><div><b>${label}</b><span>${source === "upload" ? "人工上传" : source === "system" ? "系统生成" : "AI 生成"}</span></div><small>${adopted ? "已保存并可随报告预览 / 导出" : "确认后将插入正文"}</small><div class="asset-board-actions">${adopted ? "" : `<button class="btn primary" data-asset-action="adopt" data-asset-id="${escape(asset.id)}">插入正文</button>`}<button class="btn ${adopted ? "reject" : "ghost"}" data-asset-action="delete" data-asset-id="${escape(asset.id)}">${adopted ? "删除 / 替换" : "移除"}</button></div></div></article>`;
+        return `<article class="asset-board-item is-adopted"><div class="asset-board-image"><img src="${escape(image)}" alt="${label}"><span class="asset-status">已保存</span></div><div class="asset-board-meta"><div><b>${label}</b><span>${source === "upload" ? "人工上传" : source === "system" ? "系统生成" : "AI 生成"}</span></div><small>随本项正文进入报告</small><div class="asset-board-actions"><button class="btn reject" data-asset-action="delete" data-asset-id="${escape(asset.id)}">删除 / 替换</button></div></div></article>`;
       }).join("");
     } catch (error) { if (document.body.contains(board)) board.innerHTML = `<div class="asset-empty asset-error">暂时无法读取配图：${escape(error.message)}</div>`; }
   }
@@ -216,7 +215,7 @@
         else {
           assetCard?.classList.add("is-removing"); button.textContent = "正在移除…"; toast("正在移除配图…");
           assetCard?.remove();
-          if (board && !board.querySelector(".asset-board-item")) board.innerHTML = '<div class="asset-empty"><b>正文配图位</b><span>流程图、统计图或上传图片会居中显示在这里。</span><small>右侧生成结果确认后，也会自动回到本区。</small></div>';
+          if (board && !board.querySelector(".asset-board-item")) board.innerHTML = '<div class="asset-empty"><b>正文配图位</b><span>流程图、统计图或上传图片会居中显示在这里。</span></div>';
           try { await request(url, { method: "DELETE" }); } catch (error) { await refreshAssets(true); throw error; }
         }
         if (action === "adopt") {
@@ -623,7 +622,7 @@
     }
     if ($("#qfFlow", mask)?.checked) {
       const result = await post("/api/filing/generate-flowchart", { ...common, mode: "quick", flowTheme: "jade", flowLayout: "horizontal" });
-      await post(`/api/filing/reports/${encodeURIComponent(report)}/items/${encodeURIComponent(item.id)}/assets/${encodeURIComponent(result.asset.id)}/adopt`); counts.assets += 1;
+      counts.assets += 1;
     }
   }
   async function runQuickFill(mask) {
@@ -668,7 +667,7 @@
         const batch = batches[batchIndex];
         updateProgress(mask, settledCount, selected.length, `第 ${batchIndex + 1} / ${batches.length} 组生成中…`, `本组 ${batch.length} 项同时生成，完成后自动保存到当前报告。`);
         await runGenerationWorkers(batch, async item => {
-           const generated = await post("/api/filing/generate", { reportId: report, itemId: item.id, pageIndex: item.pageIndex, l1: item.l1, l2: item.l2, itemTitle: item.item, guidance: item.guidance, templates: item.templates, instruction: sharedInstruction, referenceMode: "reference", mode: "quick", generationProfile: "formal_quick_fill", applyMode: "overwrite" });
+           const generated = await post("/api/filing/generate", { reportId: report, itemId: item.id, pageIndex: item.pageIndex, l1: item.l1, l2: item.l2, itemTitle: item.item, guidance: item.guidance, templates: item.templates, instruction: sharedInstruction, referenceMode: "reference", mode: "quick", generationProfile: "formal_quick_fill", applyMode: "overwrite", batchMode: true });
            requireQuickFillActive(runId);
            if (generated.skipped) return { item, skipped: true, skipReason: generated.skip?.message || "缺少必须的企业数据" };
            const generatedText = generated.draft?.content || "";
@@ -676,8 +675,9 @@
             throw new Error("正式快速填报未获得外部模型结果，已停止写入，避免把本地回退稿写入报告");
           }
           const validationStatus = String(generated.draft?.validationStatus || "").toLowerCase();
-          const qualityWarning = ["failed", "pending"].includes(validationStatus);
-          const needsReview = qualityWarning || /【待补充|请先补充|请填写|资料不足|待核实|待确认/u.test(generatedText);
+          if (["failed", "pending"].includes(validationStatus)) throw new Error("生成内容无法使用，请重新生成此项");
+          const qualityWarning = false;
+          const needsReview = false;
           const adopted = await post(`/api/filing/${encodeURIComponent(item.id)}/drafts/${encodeURIComponent(generated.draft.id)}/adopt`, { reportId: report, applyMode: "overwrite", writeMode: "overwrite" });
           if (adopted.reviewStatus !== "draft") throw new Error("快速填报未能保存为草稿，请检查当前项状态");
           return { item, content: adopted.content || generatedText, needsReview, qualityWarning };
@@ -780,4 +780,4 @@
   window.addEventListener("load", () => setTimeout(enhance, 240));
 })();
 if (!document.querySelector('link[data-ux-v6]')) { const style = document.createElement("link"); style.rel = "stylesheet"; style.href = "/ux-v6.css?v=20260928-01"; style.dataset.uxV6 = "1"; document.head.append(style); }
-if (!document.querySelector('script[data-ux-v6]')) { const script = document.createElement("script"); script.src = "/ux-v6.js?v=20260928-01"; script.defer = true; script.dataset.uxV6 = "1"; document.head.append(script); }
+if (!document.querySelector('script[data-ux-v6]')) { const script = document.createElement("script"); script.src = "/ux-v6.js?v=20260930-03"; script.defer = true; script.dataset.uxV6 = "1"; document.head.append(script); }

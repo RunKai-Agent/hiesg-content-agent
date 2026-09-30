@@ -1,12 +1,13 @@
 import { pathToFileURL } from 'node:url';
 
 const CHECKS = [
-  { name: '首页', path: '/', status: 200, includes: ['/report-template-simple.js?v=20260901-02', '/report-template-professional.js?v=20260901-02', '/app.js?v=20260913-03', '/ai-modes.js?v=20260831-20', '/ux-v4.js?v=20260909-01', '/draft-overrides.css?v=20260830-04'] },
-  { name: '经典简洁模板', path: '/report-template-simple.js?v=20260901-02', status: 200, includes: ['2026.08.29-enterprise-1', 'ChengjianSimpleReportTemplate'] },
-  { name: '专业画册模板', path: '/report-template-professional.js?v=20260901-02', status: 200, includes: ['2026.08.31-case-50', 'ChengjianProfessionalReportTemplate'] },
-  { name: '应用脚本', path: '/app.js?v=20260913-03', status: 200, includes: ['data-template-style', 'ChengjianSimpleReportTemplate', 'chengjian_report_template_style'] },
-  { name: 'AI 模式脚本', path: '/ai-modes.js?v=20260831-20', status: 200 },
-  { name: '交互增强脚本', path: '/ux-v4.js?v=20260909-01', status: 200 },
+  { name: '首页', path: '/', status: 200, includes: ['/report-template-simple.js?v=20260930-01', '/report-template-professional.js?v=20260930-01', '/report-template-final.js?v=20260930-03', '/app.js?v=20260930-03', '/ai-modes.js?v=20260930-03', '/ux-v4.js?v=20260930-03', '/draft-overrides.css?v=20260830-04'] },
+  { name: '经典简洁模板', path: '/report-template-simple.js?v=20260930-01', status: 200, includes: ['2026.08.29-enterprise-1', 'ChengjianSimpleReportTemplate'] },
+  { name: '专业画册模板', path: '/report-template-professional.js?v=20260930-01', status: 200, includes: ['2026.08.31-case-50', 'ChengjianProfessionalReportTemplate'] },
+  { name: '最终报告模板', path: '/report-template-final.js?v=20260930-03', status: 200, includes: ['ChengjianProfessionalReportTemplate', 'A4 portrait'] },
+  { name: '应用脚本', path: '/app.js?v=20260930-03', status: 200, includes: ['showReportPreview(await reportHtml())', '打印 / 保存 PDF'] },
+  { name: 'AI 模式脚本', path: '/ai-modes.js?v=20260930-03', status: 200 },
+  { name: '交互增强脚本', path: '/ux-v4.js?v=20260930-03', status: 200 },
   { name: '候选稿样式', path: '/draft-overrides.css?v=20260830-04', status: 200 },
   { name: '中文字体', path: '/assets/fonts/NotoSansSC-Regular.otf', method: 'HEAD', status: 200 },
   { name: '未授权模板接口', path: '/api/filing/template', status: 401 },

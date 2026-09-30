@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
@@ -18,18 +19,17 @@ test("classic concise and professional report templates are independently wired"
     read("outputs/report-template-professional.js"),
   ]);
 
-  assert.match(server, /report-template-simple\.js\?v=20260901-02/);
-  assert.match(server, /report-template-professional\.js\?v=20260901-02/);
-  assert.match(server, /app\.js\?v=20260902-03/);
-  assert.match(smoke, /report-template-simple\.js\?v=20260901-02/);
-  assert.match(smoke, /report-template-professional\.js\?v=20260901-02/);
+  assert.match(server, /report-template-simple\.js\?v=20260930-01/);
+  assert.match(server, /report-template-professional\.js\?v=20260930-01/);
+  assert.match(server, /app\.js\?v=20260930-03/);
+  assert.match(smoke, /report-template-simple\.js\?v=20260930-01/);
+  assert.match(smoke, /report-template-professional\.js\?v=20260930-01/);
   assert.match(html, /src="\/report-template-simple\.js"/);
   assert.match(html, /src="\/report-template-professional\.js"/);
   assert.doesNotMatch(html, /src="\/report-template\.js"/);
-  assert.match(app, /data-template-style/);
-  assert.match(app, /ChengjianSimpleReportTemplate/);
+  assert.match(app, /showReportPreview\(await reportHtml\(\)\)/);
+  assert.match(html, /src="\/report-template-final\.js\?v=20260930-03"/);
   assert.match(app, /ChengjianProfessionalReportTemplate/);
-  assert.match(app, /chengjian_report_template_style/);
   assert.match(simple, /version:\s*"2026\.08\.29-enterprise-1"/);
   assert.match(simple, /window\.ChengjianSimpleReportTemplate/);
   assert.match(simple, /window\.ChengjianReportTemplate = window\.ChengjianSimpleReportTemplate/);
@@ -47,4 +47,17 @@ test("classic concise and professional report templates are independently wired"
   const fontPath = path.join(root, "outputs", "assets", "fonts", "NotoSansSC-Regular.otf");
   const font = await stat(fontPath);
   assert.ok(font.isFile() && font.size > 100_000, "the packaged Chinese font must be present and non-empty");
+});
+
+test("report preview and print templates use the current public brand", async () => {
+  for (const file of ["report-template-simple.js", "report-template-professional.js", "report-template.js"]) {
+    const context = { window: {} };
+    vm.runInNewContext(await read(`outputs/${file}`), context, { filename: file });
+    const html = context.window.ChengjianReportTemplate.build({
+      report: { name: "2026 年 ESG 报告", company_name: "测试企业", report_year: "2026" },
+      rows: [],
+    });
+    assert.match(html, /金言玉策 ESG/);
+    assert.doesNotMatch(html, /澄见|CHENGJIAN ESG|<b>澄<\/b>/);
+  }
 });

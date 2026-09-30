@@ -4,12 +4,13 @@ import { runPublicSmoke } from './public-readonly-smoke.mjs';
 
 test('public smoke accepts the current template versions and auth boundaries', async () => {
   const responses = new Map([
-    ['/', { status: 200, body: '<script src="/report-template-simple.js?v=20260901-02"></script><script src="/report-template-professional.js?v=20260901-02"></script><script src="/app.js?v=20260913-03"></script><script src="/ai-modes.js?v=20260831-20"></script><script src="/ux-v4.js?v=20260909-01"></script><link href="/draft-overrides.css?v=20260830-04">' }],
-    ['/report-template-simple.js?v=20260901-02', { status: 200, body: 'version: "2026.08.29-enterprise-1" ChengjianSimpleReportTemplate' }],
-    ['/report-template-professional.js?v=20260901-02', { status: 200, body: 'version: "2026.08.31-case-50" ChengjianProfessionalReportTemplate' }],
-    ['/app.js?v=20260913-03', { status: 200, body: 'data-template-style ChengjianSimpleReportTemplate ChengjianProfessionalReportTemplate chengjian_report_template_style' }],
-    ['/ai-modes.js?v=20260831-20', { status: 200, body: '' }],
-    ['/ux-v4.js?v=20260909-01', { status: 200, body: '' }],
+    ['/', { status: 200, body: '<script src="/report-template-simple.js?v=20260930-01"></script><script src="/report-template-professional.js?v=20260930-01"></script><script src="/report-template-final.js?v=20260930-03"></script><script src="/app.js?v=20260930-03"></script><script src="/ai-modes.js?v=20260930-03"></script><script src="/ux-v4.js?v=20260930-03"></script><link href="/draft-overrides.css?v=20260830-04">' }],
+    ['/report-template-simple.js?v=20260930-01', { status: 200, body: 'version: "2026.08.29-enterprise-1" ChengjianSimpleReportTemplate' }],
+    ['/report-template-professional.js?v=20260930-01', { status: 200, body: 'version: "2026.08.31-case-50" ChengjianProfessionalReportTemplate' }],
+    ['/report-template-final.js?v=20260930-03', { status: 200, body: 'ChengjianProfessionalReportTemplate A4 portrait' }],
+    ['/app.js?v=20260930-03', { status: 200, body: 'showReportPreview(await reportHtml()) 打印 / 保存 PDF' }],
+    ['/ai-modes.js?v=20260930-03', { status: 200, body: '' }],
+    ['/ux-v4.js?v=20260930-03', { status: 200, body: '' }],
     ['/draft-overrides.css?v=20260830-04', { status: 200, body: '' }],
     ['/assets/fonts/NotoSansSC-Regular.otf', { status: 200, body: '' }],
     ['/api/filing/template', { status: 401, body: '' }],
@@ -28,5 +29,5 @@ test('public smoke accepts the current template versions and auth boundaries', a
 
   const result = await runPublicSmoke('http://example.test', fetchImpl);
   assert.equal(result.failed, 0);
-  assert.equal(result.passed, 11);
+  assert.equal(result.passed, 12);
 });

@@ -264,7 +264,7 @@
     if (!rows.length) return "";
     const tableRows = rows.map(row => `<tr><td>${escapeHtml(row.industry || "—")}</td><td>${escapeHtml(row.standards || "—")}</td><td>${escapeHtml(row.metrics || "—")}</td><td>${escapeHtml(row.evidence || "—")}</td></tr>`).join("");
     return `<section class="chapter-content coverage-matrix-content" style="--chapter:${palette.brand}">
-      <div class="chapter-ribbon"><span>澄见 ESG <small>CHENGJIAN ESG</small></span><em>${escapeHtml(meta.company || "企业可持续发展报告")}</em></div>
+      <div class="chapter-ribbon"><span>金言玉策 ESG <small>ESG REPORTING</small></span><em>${escapeHtml(meta.company || "企业可持续发展报告")}</em></div>
       <header class="running-chapter"><span>CM</span><b>行业覆盖矩阵</b><small>INDUSTRY COVERAGE</small></header>
       <section class="report-table-block is-long"><div class="table-title"><span>COVERAGE MATRIX</span><b>行业、适用标准、关键指标与证据回链</b><em>${rows.length} 条映射</em></div>
         <div class="table-scroll"><table><thead><tr><th>行业</th><th>适用标准</th><th>关键指标</th><th>证据回链</th></tr></thead><tbody>${tableRows}</tbody></table></div>
@@ -436,14 +436,14 @@
     return `<section class="chapter-opener${isAppendix ? " appendix-opener" : ""} density-${density}" style="--chapter:${theme.color}">
       <div class="chapter-orbit"></div>
       <div class="chapter-ghost-en">${theme.en}</div>
-      <div class="chapter-brand">澄见 ESG <small>CHENGJIAN ESG</small></div>
+      <div class="chapter-brand">金言玉策 ESG <small>ESG REPORTING</small></div>
       <div class="chapter-copy"><div class="chapter-code">${theme.code}</div><span>${theme.en}</span><h1>${escapeHtml(chapter.name)}</h1><p class="chapter-deck"><b>${escapeHtml(theme.slogan || "把行动转化为可持续价值")}</b><span>${escapeHtml(theme.intro)}</span></p></div>
       <div class="chapter-editorial"><div class="chapter-agenda agenda-count-${Math.min(chapter.topics.length, 4)}"><label>本章导览 · CHAPTER MAP</label>${agenda}</div><div class="chapter-spotlight spotlight-${spotlightType}"><label>${metrics.length ? "关键数字 · AT A GLANCE" : chapterVisual ? "本章视觉 · CHAPTER VIEW" : "重点内容 · HIGHLIGHTS"}</label>${spotlight}${chapterQuality}</div></div>
       <div class="chapter-signal"><span>本章披露构成 · DISCLOSURE MIX</span><i style="--share:${chapterShare}%"></i><b>${chapterShare}%</b></div>
       <div class="chapter-meta"><b>${chapter.topics.length}</b><span>专题</span><b>${itemCount}</b><span>披露项</span></div>
     </section>
     <section class="chapter-content${isAppendix ? " appendix-content" : ""}" style="--chapter:${theme.color}">
-      <div class="chapter-ribbon"><span>澄见 ESG <small>CHENGJIAN ESG</small></span><em>${escapeHtml(meta.company || "企业可持续发展报告")}</em></div>
+      <div class="chapter-ribbon"><span>金言玉策 ESG <small>ESG REPORTING</small></span><em>${escapeHtml(meta.company || "企业可持续发展报告")}</em></div>
       <nav class="report-nav" aria-label="报告章节导航">${chapterNav}</nav>
       <header class="running-chapter"><span>${theme.code}</span><b>${escapeHtml(chapter.name)}</b><small>${theme.en}</small></header>
       ${chapter.topics.map((topic, topicIndex) => `<section class="topic-section">
@@ -476,7 +476,7 @@
       .back-seal{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1mm;width:16mm;height:16mm;border:1px solid rgba(255,255,255,.8);border-radius:2mm;background:rgba(255,255,255,.07);font-style:normal}
       .back-seal b{display:block;color:#fff;font-size:5.5mm;line-height:1;font-weight:600}
       .back-center b{display:block;margin-top:8mm;font-size:22px;letter-spacing:.08em}
-      .back-center .back-seal b{margin-top:0;font-size:5.5mm;letter-spacing:0}
+      .back-center .back-seal b{margin-top:0;font-size:3.2mm;letter-spacing:0}
       .back-center span{display:block;margin-top:4mm;font-size:10px;letter-spacing:.26em;opacity:.7}
       .back-note{position:absolute;left:20mm;right:20mm;bottom:12mm;margin:0;padding-top:5mm;border-top:1px solid rgba(255,255,255,.25);font-size:9px;line-height:1.7;opacity:.8}
       .screen-only{display:block}.print-only{display:none}
@@ -654,7 +654,7 @@
       body.layout-enterprise .overview-page,body.layout-enterprise .toc-page{background-image:radial-gradient(color-mix(in srgb,var(--brand) 6%,transparent) .3mm,transparent .4mm),linear-gradient(180deg,#fff 0%,#fbfdfc 100%)}
       .toc-seal{position:absolute;z-index:1;right:8mm;bottom:6mm;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6mm;width:12mm;height:12mm;border:1px solid rgba(255,255,255,.75);border-radius:1.5mm;background:rgba(255,255,255,.06);color:#fff;font-style:normal}
       .toc-seal b{display:block;color:#fff;font-size:4mm;line-height:1;font-weight:600}
-      body.layout-enterprise .toc-seal b{font-size:4mm;line-height:1}
+      body.layout-enterprise .toc-seal b{font-size:2.6mm;line-height:1}
       /* Case-inspired type and editorial rhythm: calm hierarchy, generous Chinese line spacing, and compact data labels. */
       body.layout-enterprise .chapter-copy h1,body.layout-enterprise .topic-head h2,body.layout-enterprise .item-head h3,body.layout-enterprise .front-title{letter-spacing:0;font-weight:600}
       body.layout-enterprise .chapter-deck{display:flex;flex-direction:column;gap:2mm;margin-top:0;color:var(--muted)}
@@ -881,7 +881,7 @@
       || coverCandidates.find(asset => /^(cover|photo|image)$/i.test(asset?.asset_type || asset?.assetType || ""));
     const coverImage = String(report.cover_image || report.coverImage || coverAsset?.data_url || coverAsset?.dataUrl || "").trim();
     const coverMedia = coverImage ? `<div class="cover-photo"><img src="${escapeHtml(coverImage)}" alt="报告封面视觉"></div>` : "";
-    const tocHero = `<div class="toc-hero${coverImage ? " has-image" : ""}">${coverImage ? `<img src="${escapeHtml(coverImage)}" alt="报告视觉">` : ""}<div><b>目录</b><span>CONTENTS</span></div><i class="toc-seal"><b>澄</b><b>见</b></i></div>`;
+    const tocHero = `<div class="toc-hero${coverImage ? " has-image" : ""}">${coverImage ? `<img src="${escapeHtml(coverImage)}" alt="报告视觉">` : ""}<div><b>目录</b><span>CONTENTS</span></div><i class="toc-seal"><b>金言</b><b>玉策</b></i></div>`;
     const companyMissing = !String(report.company_name || report.companyName || "").trim() || /未填写|待补充|待完善/.test(company);
     const missingCount = rows.filter(rowHasMissing).length + (companyMissing ? 1 : 0);
     const placeholderTokenCount = rows.reduce((total, row) => total + ((String(row.content || "").match(placeholderPattern) || []).length), 0);
@@ -978,7 +978,7 @@
       <main class="report-shell">
         <section class="cover-page">
           ${coverMedia}
-          <div class="cover-grid"></div><div class="cover-poster"><span>IMPACT</span><span>PEOPLE</span><span>PLANET</span><span>GOVERNANCE</span></div><div class="cover-brand">澄见 ESG <small>CHENGJIAN ESG</small></div><div class="cover-status ${coverStatusTone}"><b>${qualityLabel}</b><small>${escapeHtml(coverStatusDetail)}</small></div>
+          <div class="cover-grid"></div><div class="cover-poster"><span>IMPACT</span><span>PEOPLE</span><span>PLANET</span><span>GOVERNANCE</span></div><div class="cover-brand">金言玉策 ESG <small>ESG REPORTING</small></div><div class="cover-status ${coverStatusTone}"><b>${qualityLabel}</b><small>${escapeHtml(coverStatusDetail)}</small></div>
           <div class="cover-main"><span class="cover-kicker">SUSTAINABILITY REPORT</span><h1>${escapeHtml(title)}</h1><p class="cover-company">${escapeHtml(company)}</p><div class="cover-rule"></div><div class="cover-year">${escapeHtml(year)}<small>${escapeHtml(period)} · 可持续发展信息披露</small></div></div>
           <div class="cover-map">${coverMap}</div><div class="cover-legend"><span><i></i>已覆盖</span><span><i class="pending"></i>待确认</span></div><div class="cover-bottom"><span><b>报告期间</b>${escapeHtml(year)} · ${escapeHtml(period)}</span><span><b>生成状态</b>${needsReview ? "存在待核查内容" : "已完成基础内容检查"}</span></div>
         </section>
@@ -995,9 +995,9 @@
         ${chapters.map((chapter, index) => renderChapter(chapter, index, chapters, { company, year, totalRows: rows.length })).join("") || '<section class="chapter-content"><p>尚未填写正文。</p></section>'}
         <section class="back-cover">
           <div class="cover-grid"></div>
-          <div class="back-brand">澄见 ESG <small>CHENGJIAN ESG</small></div>
-          <div class="back-center"><i class="back-seal"><b>澄</b><b>见</b></i><b>以行动回答未来</b><span>SUSTAINABILITY REPORT · ${escapeHtml(year)}</span></div>
-          <p class="back-note">澄见 ESG 自动排版模板 · 本报告由企业填报数据生成，正式发布前须完成人工复核与适用的鉴证程序。</p>
+          <div class="back-brand">金言玉策 ESG <small>ESG REPORTING</small></div>
+          <div class="back-center"><i class="back-seal"><b>金言</b><b>玉策</b></i><b>以行动回答未来</b><span>SUSTAINABILITY REPORT · ${escapeHtml(year)}</span></div>
+          <p class="back-note">金言玉策 ESG 自动排版模板 · 本报告由企业填报数据生成，正式发布前须完成人工复核与适用的鉴证程序。</p>
         </section>
       </main>
     </body></html>`;

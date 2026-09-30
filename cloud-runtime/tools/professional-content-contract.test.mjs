@@ -8,14 +8,15 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
 const read = relative => readFile(path.join(root, relative), "utf8");
 
-test("专业内容看板接入报告级数据、标准和复核状态", async () => {
+test("专业内容看板接入已填写数据与标准信息，不展示报告复核队列", async () => {
   const [server, script, style] = await Promise.all([
     read("src/server/server.mjs"),
     read("outputs/professional-content.js"),
     read("outputs/professional-content.css"),
   ]);
   assert.match(server, /professional-content\.css\?v=20260902-03/);
-  assert.match(server, /professional-content\.js\?v=20260920-01/);
+  assert.match(server, /professional-content\.js\?v=20260930-03/);
+  assert.match(script, /\.pc-audit-panel,\.pc-risks,\.pc-kpi.warning,\.pc-kpi.risk/);
   assert.match(script, /professionalOverview/);
   assert.match(script, /pcProfileOverlay/);
   assert.match(script, /报告编制档案/);

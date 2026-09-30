@@ -22,7 +22,7 @@ test("offline /generate harness connects template, industry reference, snapshot 
   const [templateItems, server, template] = await Promise.all([
     getTemplateItems(),
     readFile(path.join(root, "src/server/server.mjs"), "utf8"),
-    readFile(path.join(root, "outputs/report-template.js"), "utf8"),
+    readFile(path.join(root, "outputs/report-template-final.js"), "utf8"),
   ]);
   assert.equal(templateItems.length, 192);
   const item = templateItems.find(row => row.item === "创新驱动数据表。");
@@ -63,15 +63,13 @@ test("offline /generate harness connects template, industry reference, snapshot 
   // Confirm that the context's downstream presentation entry is the current
   // local HTML/PDF export asset, without starting Express or a browser.
   assert.match(server, /express\.static/);
-  assert.match(server, /report-template-professional\.js\?v=20260901-/);
-  assert.match(template, /version:\s*"2026\.08\.31-case-56"/);
-  assert.match(template, /@font-face\{[^}]*CJ Noto Sans SC[^}]*NotoSansSC-Regular\.otf/);
-  assert.match(template, /formal-cover/);
-  assert.match(template, /formal-toc-page/);
-  assert.match(template, /formal-content/);
-  assert.match(template, /renderCoverageTags/);
-  assert.match(template, /coverage-tags/);
-  assert.match(template, /@page[^}]*size:A4 landscape/);
+  assert.match(server, /report-template-professional\.js\?v=20260930-01/);
+  assert.match(template, /2026\.09\.30-final/);
+  assert.match(template, /NotoSansSC-Regular\.otf/);
+  assert.match(template, /class="page cover"/);
+  assert.match(template, /class="page contents"/);
+  assert.match(template, /class="page chapter"/);
+  assert.match(template, /@page\{size:A4 portrait/);
 });
 
 test("离线 harness 对服务依赖缺失给出明确错误", async () => {

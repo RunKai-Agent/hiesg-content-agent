@@ -123,6 +123,6 @@ test("快速生成默认走逐项模型链路，不静默回退旧模板", async
   assert.match(routes, /const applyMode/);
   assert.match(routes, /正式填报采用候选稿时只支持覆盖写入/);
   assert.match(routes, /revision = revision \+ 1, content = \$1/);
-  assert.match(routes, /generation_profile === "formal_quick_fill"/);
-  assert.match(routes, /saveAsDraft \? "draft" : "pending_review"/);
+  assert.match(routes, /const saveAsDraft = true/);
+  assert.match(routes, /batchMode \? "ready" : "adopted"/);
 });

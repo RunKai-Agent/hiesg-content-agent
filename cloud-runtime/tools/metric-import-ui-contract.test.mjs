@@ -14,6 +14,7 @@ test("filing page exposes the governed CSV metric import flow", async () => {
     assert.match(`${app}\n${css}`, new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), `missing metric import UI contract: ${token}`);
   }
   assert.match(app, /facts\/import/);
-  assert.match(app, /均保持待审核状态/);
-  assert.match(server, /app\.js\?v=20260929-02/);
+  assert.match(app, /已写入 \$\{imported\} 条企业事实/);
+  assert.doesNotMatch(app, /均保持待审核状态/);
+  assert.match(server, /app\.js\?v=20260930-03/);
 });

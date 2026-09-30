@@ -12,8 +12,7 @@
   const visibleItems = () => typeof window.chengjianGetActiveItems === "function" ? window.chengjianGetActiveItems() : (window.CHENGJIAN_ITEMS || []);
   const activeItem = () => visibleItems().find(item => String(item.id) === $(".tree-item.active")?.dataset.id);
   const statusOf = row => {
-    const rows = Array.isArray(row.table) ? row.table : (Array.isArray(row.table?.rows) ? row.table.rows : []);
-    return row.review_status === "approved" ? "done" : row.review_status === "pending_review" ? "review" : row.content?.trim() || row.inputs?.some(input => input.answer?.trim()) || rows.some(cell => Object.values(cell || {}).some(value => String(value || "").trim())) ? "draft" : "todo";
+    return row.content?.trim() || row.has_user_input || row.has_table_value ? "done" : "todo";
   };
 
   function formatGuidance(value) {
@@ -47,7 +46,7 @@
       $("#applyTemplate")?.addEventListener("click", () => applyTable(rows));
     } else if (type === "case") {
       const text = cases.map(template => `[${template.source || "优秀案例"}]\n${template.text || template.note || ""}`).join("\n\n") || "本项暂无可展示的优秀案例。";
-      box.innerHTML = `<p class="template-source">案例只用于理解表达结构；不得直接当作本企业事实写入报告。</p><pre class="template-preview">${escape(text)}</pre><p class="template-empty">使用“深度生成”时，系统会结合本项已填写资料生成候选稿，仍须人工确认。</p>`;
+      box.innerHTML = `<p class="template-source">案例只用于理解表达结构；不得直接当作本企业事实写入报告。</p><pre class="template-preview">${escape(text)}</pre><p class="template-empty">生成正文会直接写入当前披露项，可继续编辑。</p>`;
     } else {
       box.innerHTML = `<p class="template-source">上年填报仅显示当前企业同一报告模板的历史已确认内容。</p><p class="template-empty">当前演示账号尚无可引用的上年填报内容。</p>`;
     }
@@ -160,11 +159,11 @@
   async function renderTreeState() {
     const reportId = $("#reportSelect")?.value; const tree = $("#tree"); if (!reportId || !tree || tree.dataset.loading === reportId) return; tree.dataset.loading = reportId;
     try {
-      const result = await request(`/api/filing/?reportId=${encodeURIComponent(reportId)}`); const rows = new Map((result.data || []).map(row => [String(row.item_id), row])); const topics = new Map(); let done = 0, review = 0, draft = 0;
+      const result = await request(`/api/filing/?reportId=${encodeURIComponent(reportId)}`); const rows = new Map((result.data || []).map(row => [String(row.item_id), row])); const topics = new Map(); let done = 0;
       const catalog = visibleItems();
-      tree.querySelectorAll(".tree-item").forEach(button => { const item = catalog.find(row => String(row.id) === button.dataset.id); const state = statusOf(rows.get(button.dataset.id) || {}); button.classList.remove("s-done", "s-review", "s-draft"); if (state !== "todo") button.classList.add(`s-${state}`); const serial = item ? (catalog.filter(row => row.l1 === item.l1 && row.l2 === item.l2).findIndex(row => String(row.id) === String(item.id)) + 1) : ""; button.title = item ? `${item.item}（参考模板第 ${item.pageIndex} 页）` : ""; button.innerHTML = `<i class="dot"></i><span class="tree-index">${serial}</span><span class="tree-label">${escape(item?.item || button.textContent)}</span>`; const key = `${item?.l1}|${item?.l2}`; const value = topics.get(key) || { done: 0, total: 0 }; value.total += 1; value.done += state === "done" ? 1 : 0; topics.set(key, value); if (state === "done") done += 1; else if (state === "review") review += 1; else if (state === "draft") draft += 1; });
+      tree.querySelectorAll(".tree-item").forEach(button => { const item = catalog.find(row => String(row.id) === button.dataset.id); const state = statusOf(rows.get(button.dataset.id) || {}); button.classList.remove("s-done", "s-review", "s-draft"); if (state === "done") button.classList.add("s-done"); const serial = item ? (catalog.filter(row => row.l1 === item.l1 && row.l2 === item.l2).findIndex(row => String(row.id) === String(item.id)) + 1) : ""; button.title = item ? `${item.item}（参考模板第 ${item.pageIndex} 页）` : ""; button.innerHTML = `<i class="dot"></i><span class="tree-index">${serial}</span><span class="tree-label">${escape(item?.item || button.textContent)}</span>`; const key = `${item?.l1}|${item?.l2}`; const value = topics.get(key) || { done: 0, total: 0 }; value.total += 1; value.done += state === "done" ? 1 : 0; topics.set(key, value); if (state === "done") done += 1; });
       tree.querySelectorAll(".tree-topic").forEach(node => { const item = node.nextElementSibling && catalog.find(row => String(row.id) === node.nextElementSibling.dataset.id); const value = topics.get(`${item?.l1}|${item?.l2}`); if (value) node.innerHTML = `<span>${escape(item.l2)}</span><span class="topic-count">${value.done}/${value.total}</span>`; });
-      const count = $("#count"); if (count) count.className = "ux-count", count.innerHTML = `<b>完成 ${done} · 待确认 ${review}</b><span>填写中 ${draft} · 未填 ${catalog.length - done - review - draft}</span>`;
+      const count = $("#count"); if (count) count.className = "ux-count", count.innerHTML = `<b>已填写 ${done}</b><span>未填写 ${catalog.length - done}</span>`;
     } catch (_) { tree.dataset.loading = ""; }
   }
   function enhance() {
@@ -183,5 +182,5 @@
   const observer = new MutationObserver(() => requestAnimationFrame(enhance)); observer.observe(document.body, { childList: true, subtree: true }); window.addEventListener("load", () => setTimeout(enhance, 80));
   if (!document.querySelector('link[data-ux-v5]')) { const style = document.createElement("link"); style.rel = "stylesheet"; style.href = "/ux-v5.css?v=20260909-01"; style.dataset.uxV5 = "1"; document.head.append(style); }
   if (!document.querySelector('link[data-ux-v5-overrides]')) { const style = document.createElement("link"); style.rel = "stylesheet"; style.href = "/ux-v5-overrides.css?v=20260914-03"; style.dataset.uxV5Overrides = "1"; document.head.append(style); }
-  if (!document.querySelector('script[data-ux-v5]')) { const script = document.createElement("script"); script.src = "/ux-v5.js?v=20260929-02"; script.defer = true; script.dataset.uxV5 = "1"; document.head.append(script); }
+  if (!document.querySelector('script[data-ux-v5]')) { const script = document.createElement("script"); script.src = "/ux-v5.js?v=20260930-03"; script.defer = true; script.dataset.uxV5 = "1"; document.head.append(script); }
 })();

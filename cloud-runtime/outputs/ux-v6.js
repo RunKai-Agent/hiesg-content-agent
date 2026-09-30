@@ -74,7 +74,7 @@
   }
 
   function rowIsFilled(row) {
-    return Boolean(row?.content?.trim()) || row?.review_status === "approved" || row?.review_status === "pending_review";
+    return Boolean(row?.content?.trim()) || Boolean(row?.has_user_input) || Boolean(row?.has_table_value);
   }
 
   async function refreshTreeProgress() {
@@ -246,7 +246,7 @@
     copilot.before(marker);
     const mask = document.createElement("div");
     mask.className = "wechat-chat-mask";
-    mask.innerHTML = '<section class="wechat-chat-window" role="dialog" aria-modal="true" aria-labelledby="expandedChatTitle"><aside class="wechat-chat-sidebar"><div class="wechat-chat-brand"><span class="wechat-brand-mark">澄</span><div><b>澄见 ESG</b><small>智能填报工作台</small></div></div><div class="wechat-chat-search">搜索当前对话</div><button type="button" class="wechat-chat-contact active"><span class="wechat-contact-avatar">AI</span><span><b>澄见助手</b><small>' + escape(item?.item || "当前披露项") + '</small></span></button><div class="wechat-chat-privacy"><b>隐私提示</b><span>仅围绕当前披露项处理已授权资料，不对未知事实或数据进行推测。</span></div></aside><section class="wechat-chat-main"><header class="wechat-chat-header"><div><b id="expandedChatTitle">澄见 AI 填报助手</b><span>' + escape(item?.item || "当前披露项") + ' · 深度思考</span></div><button type="button" class="wechat-chat-close" aria-label="关闭放大聊天窗口">×</button></header><div class="wechat-chat-host"></div></section></section>';
+    mask.innerHTML = '<section class="wechat-chat-window" role="dialog" aria-modal="true" aria-labelledby="expandedChatTitle"><aside class="wechat-chat-sidebar"><div class="wechat-chat-brand"><span class="wechat-brand-mark">金</span><div><b>金言玉策 ESG</b><small>智能填报工作台</small></div></div><div class="wechat-chat-search">搜索当前对话</div><button type="button" class="wechat-chat-contact active"><span class="wechat-contact-avatar">AI</span><span><b>金言玉策助手</b><small>' + escape(item?.item || "当前披露项") + '</small></span></button><div class="wechat-chat-privacy"><b>隐私提示</b><span>仅围绕当前披露项处理已授权资料，不对未知事实或数据进行推测。</span></div></aside><section class="wechat-chat-main"><header class="wechat-chat-header"><div><b id="expandedChatTitle">金言玉策 AI 填报助手</b><span>' + escape(item?.item || "当前披露项") + ' · 深度思考</span></div><button type="button" class="wechat-chat-close" aria-label="关闭放大聊天窗口">×</button></header><div class="wechat-chat-host"></div></section></section>';
     document.body.append(mask);
     $(".wechat-chat-host", mask).append(copilot);
     const onKeydown = event => { if (event.key === "Escape") closeExpandedChat(); };
@@ -296,7 +296,7 @@
         );
         success = true; clear.textContent = "已清空";
         const empty = document.createElement("div"); empty.className = "message ai chat-empty-state";
-        empty.innerHTML = "<small>澄见助手</small><span>聊天记录已清空，你可以继续提出新的处理要求。</span>";
+        empty.innerHTML = "<small>金言玉策助手</small><span>聊天记录已清空，你可以继续提出新的处理要求。</span>";
         chat.replaceChildren(empty);
         setTimeout(() => Promise.resolve().then(() => window.chengjianRefreshCurrent?.()).catch(() => {}), 0);
         toast("当前披露项的聊天记录已清空", "success");

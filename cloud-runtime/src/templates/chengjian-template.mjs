@@ -253,9 +253,9 @@ export async function getTemplateItems() {
     return { id: String(index), pageIndex: card.pageIndex, item: card.item, guidance: card.guidance, templates: card.templates || [], l1, l2, color, tableTemplate: tableRowsFromCard(card) };
   });
   const additions = supplement.map(([item, l1, l2, pageIndex, guidance, tableTemplate], offset) => ({
-    id: String(base.length + offset), pageIndex, item, guidance, templates: [{ source: "澄见 ESG v0.2 补充模板", text: "仅依据已填写资料和经复核的数据生成；缺少事实时明确标记待补充。" }], l1, l2, color: l1 === "社会维度议题" ? "#9368C9" : l1 === "可持续发展治理" ? "#9A795D" : "#63768B", tableTemplate,
+    id: String(base.length + offset), pageIndex, item, guidance, templates: [{ source: "金言玉策 ESG v0.2 补充模板", text: "仅依据已填写资料和经复核的数据生成；缺少事实时明确标记待补充。" }], l1, l2, color: l1 === "社会维度议题" ? "#9368C9" : l1 === "可持续发展治理" ? "#9A795D" : "#63768B", tableTemplate,
   }));
-  return [...base, ...additions].map(row => ({ ...row, templates: row.templates.map(t => ({ ...t, source: String(t.source || "澄见 ESG 通用模板参考").replace(/HiESG/gi, "澄见 ESG"), text: String(t.text || t.note || "").replace(/HiESG/gi, "澄见 ESG") })) }));
+  return [...base, ...additions].map(row => ({ ...row, templates: row.templates.map(t => ({ ...t, source: String(t.source || "金言玉策 ESG 通用模板参考").replace(/HiESG/gi, "金言玉策 ESG"), text: String(t.text || t.note || "").replace(/HiESG/gi, "金言玉策 ESG") })) }));
 }
 
 export async function findTemplateItem(itemId) {

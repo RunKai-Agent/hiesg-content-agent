@@ -60,15 +60,16 @@ test("主页与管理页面统一使用金言玉策品牌资产", () => {
   const opsHtml = read("../outputs/ops.html");
   const css = read("../outputs/formal-filing-ui.css");
   const server = read("../src/server/server.mjs");
+  const homeHtml = read("../outputs/esg-report-static-view.html");
   assert.match(app, /金言玉策 ESG/);
   assert.match(app, /brand-logo/);
   assert.match(account, /金言玉策/);
   assert.match(account, /sessionStorage\.getItem\("chengjian_token"\)/);
   assert.match(ops, /金言玉策 ESG/);
-  assert.match(opsHtml, /account-management\.css\?v=20260929-01/);
+  assert.match(opsHtml, /account-management\.css\?v=20260930-01/);
   assert.match(css, /brand-logo/);
-  assert.match(server, /app\.js\?v=20260929-02/);
-  assert.match(server, /金言玉策 ESG · 智能填报工作台/);
+  assert.match(server, /app\.js\?v=20260930-01/);
+  assert.match(homeHtml, /<title>金言玉策 ESG · 智能填报工作台<\/title>/);
 });
 
 test("员工账号中心只读取当前账号的用量", () => {
@@ -110,7 +111,7 @@ test("正式填报的全部辅助模块与主页面共用会话令牌", () => {
   }
 
   const server = read("../src/server/server.mjs");
-  assert.match(server, /ai-modes\.js\?v=20260924-01/);
+  assert.match(server, /ai-modes\.js\?v=20260930-01/);
   assert.match(server, /ux-v4\.js\?v=20260929-02/);
   assert.match(server, /professional-content\.js\?v=20260920-01/);
 });

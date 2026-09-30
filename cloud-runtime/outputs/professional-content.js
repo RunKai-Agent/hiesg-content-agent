@@ -395,7 +395,7 @@
     const pending = checks.filter(check => !check.ready);
     host.innerHTML = checks.map(check => `<div class="pc-check-row"><span class="pc-check-mark ${check.ready ? "ready" : "pending"}">${check.ready ? "✓" : "!"}</span><span><b>${escape(check.label)}</b><small>${check.ready ? "当前页面已具备" : escape(check.hint)}</small></span><em>${check.ready ? "已具备" : "待补充"}</em></div>`).join("");
     const note = $("[data-pc-check-summary]");
-    if (note) note.textContent = pending.length ? `下一步：${pending[0].hint}` : "当前页面的基础填报信息已具备，可进入复核。";
+    if (note) note.textContent = pending.length ? `下一步：${pending[0].hint}` : "当前页面的基础填报信息已具备，可预览报告。";
   }
 
   function notify(message, type = "info") {
@@ -411,13 +411,33 @@
     if (!id) return notify("请先创建或选择一份报告", "error");
     const existing = $("#pcOverviewOverlay");
     if (existing) existing.remove();
-    document.body.insertAdjacentHTML("beforeend", `<div class="pc-overview-overlay" id="pcOverviewOverlay"><section class="pc-overview-dialog pc-overview-loading" role="dialog" aria-modal="true" aria-label="报告总览"><div class="pc-loading-state"><span class="pc-loading-mark"></span><b>正在读取报告数据</b><span>汇总目录、数据表、标准映射和复核状态…</span></div></section></div>`);
+    document.body.insertAdjacentHTML("beforeend", `<div class="pc-overview-overlay" id="pcOverviewOverlay"><section class="pc-overview-dialog pc-overview-loading" role="dialog" aria-modal="true" aria-label="报告总览"><div class="pc-loading-state"><span class="pc-loading-mark"></span><b>正在读取报告数据</b><span>汇总已填写目录、数据表和标准映射…</span></div></section></div>`);
     try {
       const summary = summarize(await requestPreview(id));
       const overlay = $("#pcOverviewOverlay");
       if (!overlay) return;
       overlay.outerHTML = render(summary);
       const current = $("#pcOverviewOverlay");
+      current.querySelectorAll(".pc-audit-panel,.pc-risks,.pc-kpi.warning,.pc-kpi.risk").forEach(node => node.remove());
+      const filledKpi = current.querySelector(".pc-kpi.ready");
+      if (filledKpi) filledKpi.innerHTML = `<span>已填写</span><b>${summary.filled}</b><small>项进入报告正文</small>`;
+      current.querySelector(".pc-panel-note")?.replaceChildren(document.createTextNode("已填写 / 总项数"));
+      current.querySelectorAll(".pc-chapter-row").forEach((node, index) => {
+        const chapter = summary.chapters[index];
+        if (!chapter) return;
+        const detail = node.querySelector(".pc-chapter-name span");
+        if (detail) detail.textContent = `${chapter.filled}/${chapter.total} 已填写 · ${chapter.data} 项有数据表`;
+        const meter = node.querySelector(".pc-chapter-meter");
+        if (meter) meter.innerHTML = progressBar(chapter.filled, chapter.total);
+      });
+      const dataPanelNote = current.querySelector(".pc-data-panel .pc-panel-note");
+      if (dataPanelNote) dataPanelNote.textContent = "数据概览";
+      const footer = current.querySelector(".pc-overview-footer span");
+      if (footer) footer.textContent = "报告预览直接使用已填写的披露项；未填写项目不会出现在最终报告中。";
+      const standards = current.querySelector(".pc-standards .pc-panel-note");
+      if (standards) standards.textContent = "标准登记信息";
+      const heroText = current.querySelector(".pc-overview-hero p");
+      if (heroText) heroText.textContent = "总览仅统计当前报告已填写的信息；标准登记不等于企业已采纳相应编制依据。";
       const close = () => current?.remove();
       current.querySelectorAll("[data-pc-close]").forEach(button => button.onclick = close);
       current.querySelector("[data-pc-refresh]")?.addEventListener("click", () => { close(); openOverview(); });

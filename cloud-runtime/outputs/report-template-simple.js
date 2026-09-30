@@ -214,7 +214,7 @@
     const spotlight = metrics.length ? renderMetricCards(metrics, "chapter-metrics") : chapterVisual ? `<figure class="chapter-visual"><img src="${escapeHtml(chapterVisual.data_url || chapterVisual.dataUrl || "")}" alt="章节视觉"><figcaption>本章视觉 · 企业已确认内容</figcaption></figure>` : `<div class="focus-list">${focusItems}</div>`;
     return `<section class="chapter-opener" style="--chapter:${theme.color}">
       <div class="chapter-orbit"></div>
-      <div class="chapter-brand">澄见 ESG <small>CHENGJIAN ESG</small></div>
+      <div class="chapter-brand">金言玉策 ESG <small>ESG REPORTING</small></div>
       <div class="chapter-code">${theme.code}</div>
       <div class="chapter-copy"><span>${theme.en}</span><h1>${escapeHtml(chapter.name)}</h1><p>${escapeHtml(theme.intro)}</p></div>
       <div class="chapter-editorial"><div class="chapter-agenda"><label>本章导览 · CHAPTER MAP</label>${agenda}</div><div class="chapter-spotlight"><label>${metrics.length ? "关键数字 · AT A GLANCE" : chapterVisual ? "本章视觉 · CHAPTER VIEW" : "重点内容 · HIGHLIGHTS"}</label>${spotlight}</div></div>
@@ -298,7 +298,7 @@
     return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><style>${reportCss()}</style></head><body class="layout-enterprise">
       <main class="report-shell">
         <section class="cover-page">
-          <div class="cover-grid"></div><div class="cover-poster"><span>IMPACT</span><span>PEOPLE</span><span>PLANET</span><span>GOVERNANCE</span></div><div class="cover-brand">澄见 ESG <small>CHENGJIAN ESG</small></div><div class="cover-status">${qualityLabel}</div>
+          <div class="cover-grid"></div><div class="cover-poster"><span>IMPACT</span><span>PEOPLE</span><span>PLANET</span><span>GOVERNANCE</span></div><div class="cover-brand">金言玉策 ESG <small>ESG REPORTING</small></div><div class="cover-status">${qualityLabel}</div>
           <div class="cover-main"><span class="cover-kicker">SUSTAINABILITY REPORT</span><h1>${escapeHtml(title)}</h1><p class="cover-company">${escapeHtml(company)}</p><div class="cover-rule"></div><div class="cover-year">${escapeHtml(year)}<small>${escapeHtml(period)} · 可持续发展信息披露</small></div></div>
           <div class="cover-map">${coverMap}</div><div class="cover-bottom"><span><b>报告期间</b>${escapeHtml(year)} · ${escapeHtml(period)}</span><span><b>生成状态</b>${missingCount ? `仍有 ${missingCount} 项内容待完善` : "已完成基础内容检查"}</span></div>
         </section>
@@ -311,7 +311,7 @@
         </section>
         <section class="toc-page"><div class="front-label">CONTENTS</div><h1 class="front-title">目录</h1><p class="front-intro">章节按企业已填写内容动态生成；未填写章节不会进入本次预览。</p><div class="toc-list">${toc || '<p class="front-intro">尚未填写可生成的报告内容。</p>'}</div></section>
         ${chapters.map(renderChapter).join("") || '<section class="chapter-content"><p>尚未填写正文。</p></section>'}
-        <section class="chapter-content"><div class="report-footer-note">澄见 ESG 自动排版模板 · 本报告由企业填报数据生成，正式发布前须完成人工复核与适用的鉴证程序。</div></section>
+        <section class="chapter-content"><div class="report-footer-note">金言玉策 ESG 自动排版模板 · 本报告由企业填报数据生成，正式发布前须完成人工复核与适用的鉴证程序。</div></section>
       </main>
     </body></html>`;
   }

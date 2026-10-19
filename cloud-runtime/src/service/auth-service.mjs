@@ -173,7 +173,7 @@ export async function login(username, password) {
   if (!JWT_SECRET) throw new Error("服务端未配置 JWT_SECRET");
   if (!username || !password) throw new Error("用户名和密码不能为空");
 
-  const result = await POOL.query("SELECT id, username, password_hash, role, account_status, login_enabled FROM users WHERE username = $1", [username]);
+  const result = await POOL.query("SELECT id, username, password_hash, role, account_status, login_enabled, last_login_at FROM users WHERE username = $1", [username]);
   if (result.rows.length === 0) throw new Error("用户名或密码错误");
 
   const user = result.rows[0];
@@ -182,10 +182,11 @@ export async function login(username, password) {
   const valid = await bcrypt.compare(password, user.password_hash);
   if (!valid) throw new Error("用户名或密码错误");
 
+  const firstLogin = !user.last_login_at;
   await POOL.query("UPDATE users SET last_login_at = NOW() WHERE id = $1", [user.id]);
 
   const token = jwt.sign({ userId: user.id, username: user.username, role: user.role }, JWT_SECRET, { expiresIn: JWT_EXPIRE });
-  return { token, user: { id: user.id, username: user.username, role: user.role, account_status: user.account_status } };
+  return { token, user: { id: user.id, username: user.username, role: user.role, account_status: user.account_status, first_login: firstLogin } };
 }
 
 export function verifyToken(token) {

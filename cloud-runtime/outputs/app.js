@@ -2,7 +2,7 @@
   const items = window.CHENGJIAN_ITEMS || [];
   const $ = (selector, root = document) => root.querySelector(selector);
   const tokenStorage = window.sessionStorage;
-  const state = { token: tokenStorage.getItem("chengjian_token") || "", staffToken: tokenStorage.getItem("chengjian_staff_token") || "", staffClients: [], clientId: tokenStorage.getItem("chengjian_active_client_id") || "", switchingClient: false, report: null, reports: [], index: 0, contents: new Map(), statuses: new Map(), context: null, drafts: [], chat: [], metricDictionary: null, autosave: null, savePromise: null, changeVersion: 0, dirty: false, saving: false, workspaceMode: "filing" };
+  const state = { token: tokenStorage.getItem("chengjian_token") || "", staffToken: tokenStorage.getItem("chengjian_staff_token") || "", staffClients: [], clientId: tokenStorage.getItem("chengjian_active_client_id") || "", switchingClient: false, report: null, reports: [], index: 0, contents: new Map(), statuses: new Map(), context: null, drafts: [], chat: [], metricDictionary: null, autosave: null, savePromise: null, changeVersion: 0, dirty: false, saving: false, workspaceMode: "filing", onboardingPending: sessionStorage.getItem("chengjian_tutorial_pending") === "1", onboardingUserId: sessionStorage.getItem("chengjian_tutorial_user_id") || "" };
   const filledRows = new Map();
   const recoveryOffered = new Set();
   const recoveryPrefix = "cj_unsaved_";
@@ -72,6 +72,88 @@
     renderReportSelect();
   });
   const escape = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "\"":"&quot;", "'":"&#39;" })[char]);
+  const onboardingPendingKey = userId => `chengjian_tutorial_pending_${String(userId || "unknown")}`;
+  function updateOnboardingLogin(user) {
+    const userId = String(user?.id || "");
+    if (!userId) return;
+    const key = onboardingPendingKey(userId);
+    if (user.first_login && localStorage.getItem(key) !== "done") localStorage.setItem(key, "1");
+    state.onboardingUserId = userId;
+    state.onboardingPending = localStorage.getItem(key) === "1";
+    sessionStorage.setItem("chengjian_tutorial_user_id", userId);
+    if (state.onboardingPending) sessionStorage.setItem("chengjian_tutorial_pending", "1");
+    else sessionStorage.removeItem("chengjian_tutorial_pending");
+  }
+  const onboardingSteps = [
+    { title: "选择或新建一份报告", target: ".report-switch", body: "在顶部选择当前报告。没有报告时，点“新建报告”，按实际企业主体创建；不同公司的资料请分别放入各自的报告。" },
+    { title: "核对企业与报告信息", target: ".report-card", body: "确认企业全称、所属行业、报告年度和期间。主体或期间不正确，会影响后续披露内容的适用范围。" },
+    { title: "上传本企业资料", target: "#fileAnalysisCard", body: "打开顶部“企业资料分析”，上传本企业的制度、经营资料和已核实数据。同行案例和标准可作写法参考，不能当作本企业事实。" },
+    { title: "按需快速生成", target: "#assistantQuickPanel", body: "在右侧 AI 填报助手使用“快速填报”。系统逐项生成并写入报告，已有正文默认覆盖；生成中可随时停止。生成依据应以本企业资料为准。" },
+    { title: "逐项查看并导出", target: ".top-actions", body: "生成完成后可在左侧逐项查看正文和数据表，必要时直接修改；系统会自动保存已完成内容。最后使用“预览与打印”或“导出 Word”。" },
+  ];
+  let onboardingStep = 0;
+  let onboardingReturnFocus = null;
+  function finishOnboarding() {
+    document.querySelector(".cj-onboarding-target")?.classList.remove("cj-onboarding-target");
+    document.querySelector(".cj-onboarding-mask")?.remove();
+    document.removeEventListener("keydown", handleOnboardingKeydown, true);
+    if (state.onboardingPending) {
+      localStorage.setItem(onboardingPendingKey(state.onboardingUserId), "done");
+      sessionStorage.removeItem("chengjian_tutorial_pending");
+      state.onboardingPending = false;
+    }
+    if (onboardingReturnFocus?.isConnected) onboardingReturnFocus.focus();
+  }
+  function handleOnboardingKeydown(event) {
+    const mask = document.querySelector(".cj-onboarding-mask");
+    if (!mask) return;
+    if (event.key === "Escape") { event.preventDefault(); finishOnboarding(); return; }
+    if (event.key === "Tab") {
+      const controls = [...mask.querySelectorAll("button:not(:disabled)")];
+      if (!controls.length) return;
+      const first = controls[0], last = controls.at(-1);
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    }
+  }
+  function renderOnboardingStep() {
+    const mask = document.querySelector(".cj-onboarding-mask");
+    const step = onboardingSteps[onboardingStep];
+    if (!mask || !step) return;
+    document.querySelector(".cj-onboarding-target")?.classList.remove("cj-onboarding-target");
+    const compact = window.matchMedia("(max-width: 900px)").matches;
+    if (compact && onboardingStep === 1 && !$(".side")?.classList.contains("open")) $("#navToggle")?.click();
+    if (compact && onboardingStep === 3 && !$(".copilot")?.classList.contains("open")) $("#aiToggle")?.click();
+    const compactTargets = ["#navToggle", ".report-card", "#mobileActionToggle", "#assistantQuickPanel", "#mobileActionToggle"];
+    const target = document.querySelector(compact ? compactTargets[onboardingStep] : step.target) || document.querySelector(".report-switch") || document.querySelector("#main");
+    target?.classList.add("cj-onboarding-target");
+    target?.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+    const body = compact && onboardingStep === 0
+      ? "点左上角“目录”可切换报告；没有报告时，点右上角“⋯”并选择“新建报告”，按实际企业主体创建。不同公司的资料请分别放入各自的报告。"
+      : compact && onboardingStep === 2
+        ? "点右上角“⋯”并选择“企业资料分析”，上传本企业的制度、经营资料和已核实数据。同行案例和标准可作写法参考，不能当作本企业事实。"
+        : compact && onboardingStep === 4
+          ? "生成完成后可在左侧目录逐项查看正文和数据表，必要时直接修改；已完成内容会自动保存。右上角“⋯”中可打开预览或导出 Word。"
+          : step.body;
+    mask.innerHTML = `<section class="cj-onboarding-dialog" role="dialog" aria-modal="true" aria-labelledby="cjOnboardingTitle" aria-describedby="cjOnboardingBody"><div class="cj-onboarding-kicker">新手操作教程 <span>第 ${onboardingStep + 1} / ${onboardingSteps.length} 步</span></div><h2 id="cjOnboardingTitle">${step.title}</h2><p id="cjOnboardingBody">${body}</p><div class="cj-onboarding-progress" aria-hidden="true"><i style="width:${((onboardingStep + 1) / onboardingSteps.length) * 100}%"></i></div><div class="cj-onboarding-actions"><button class="btn ghost" type="button" data-tutorial-skip>跳过教程</button><span><button class="btn" type="button" data-tutorial-prev ${onboardingStep === 0 ? "disabled" : ""}>上一步</button><button class="btn primary" type="button" data-tutorial-next>${onboardingStep === onboardingSteps.length - 1 ? "完成" : "下一步"}</button></span></div></section>`;
+    mask.querySelector("[data-tutorial-skip]").onclick = finishOnboarding;
+    mask.querySelector("[data-tutorial-prev]").onclick = () => { if (onboardingStep > 0) { onboardingStep -= 1; renderOnboardingStep(); mask.querySelector("[data-tutorial-next]").focus(); } };
+    mask.querySelector("[data-tutorial-next]").onclick = () => { if (onboardingStep < onboardingSteps.length - 1) { onboardingStep += 1; renderOnboardingStep(); mask.querySelector("[data-tutorial-next]").focus(); } else finishOnboarding(); };
+  }
+  function openOnboarding({ automatic = false } = {}) {
+    if (automatic && !state.onboardingPending) return;
+    if (document.querySelector(".cj-onboarding-mask")) return;
+    onboardingReturnFocus = document.activeElement;
+    onboardingStep = 0;
+    const mask = document.createElement("div");
+    mask.className = "cj-onboarding-mask";
+    mask.setAttribute("role", "presentation");
+    document.body.append(mask);
+    document.addEventListener("keydown", handleOnboardingKeydown, true);
+    renderOnboardingStep();
+    mask.querySelector("[data-tutorial-next]")?.focus();
+  }
+  function scheduleFirstLoginTutorial() { if (state.onboardingPending) setTimeout(() => openOnboarding({ automatic: true }), 650); }
   const cleanReaderDraftContent = value => {
     const draftHeaderPattern = /^\s*【.*(?:快速参考底稿|参考稿).*】\s*$/u;
     const reportYearLinePattern = /^(?:报告年度|填报年度|披露年度|报告年份)\s*[：:]\s*(?:19|20)\d{2}(?:\s*(?:年度|年))?(?:\s*(?:报告期间|期间)\s*[：:]\s*[^。；;]*)?$/u;
@@ -307,7 +389,7 @@
   function shell() {
     bindMetricImportEvents();
     const demoBar = "";
-    $("#app").innerHTML = `<div class="app ${isDemoMode() ? "demo-workspace" : ""}"><header class="top"><div class="brand"><i class="mark"></i><span>金言玉策 ESG <small>ESG REPORTING</small></span></div><button class="header-icon menu-toggle" id="navToggle" aria-label="打开报告导航">☰<span>目录</span></button><div class="report-switch"><label>当前报告</label><select id="reportSelect"></select><button class="btn ${isDemoMode() ? "demo-only-hidden" : ""}" id="createReport">新建报告</button></div><div class="top-actions"><span class="chip" id="saveState">所有修改已保存</span><button class="btn ghost" id="preview">预览与打印</button><button class="btn ghost" id="exportWord">导出 Word</button><button class="btn ghost" id="logout">退出</button></div><button class="header-icon ai-toggle" id="aiToggle" aria-label="打开 AI 填报助手">AI</button></header>${demoBar}<button class="panel-mask" id="panelMask" aria-label="关闭侧栏"></button><div class="workspace"><aside class="side"><div class="side-title"><span>${isDemoMode() ? "演示披露项" : "报告导航"}</span><span id="count">0 / ${activeItems().length}</span></div><section class="report-card"><label class="drawer-report-switch">切换报告<select id="drawerReportSelect"></select></label><label>报告名称</label><input id="reportName" placeholder="例如：2026 年 ESG 报告"><label>企业名称</label><input id="companyName" placeholder="填写企业名称"><label>行业（用于匹配披露场景）</label><input id="industryName" placeholder="例如：制造业、科技、金融、能源、医药"><div class="compact-fields"><label>年度<input id="reportYear" placeholder="2026"></label><label>期间<select id="reportPeriod"><option>年度</option><option>半年度</option><option>第一季度</option><option>第二季度</option><option>第三季度</option><option>第四季度</option></select></label></div><p class="template-tag">${isDemoMode() ? "快速演示 · 6 项代表性披露" : `金言玉策 ESG ${escape(state.report?.report_year || new Date().getFullYear())} 通用填报模板 ${escape(state.report?.template_version || "v0.2")}`}</p><div id="identityGate" class="identity-gate" role="status"></div><div class="progress"><i id="progress"></i></div><button class="btn archive-report" id="archiveReport">归档本报告</button></section><nav id="tree"></nav></aside><main class="main" id="main"></main><aside class="copilot"><div class="copilot-title"><div><h2>AI 填报助手</h2><span>基于当前资料与模板生成</span></div><span class="state online">受控生成</span></div><div class="assistant-note">每项按披露要求独立调用轻量模型；资料不足时写清管理事实和数据口径，不把同行数据当成本企业结果。</div><div class="chat" id="chat"></div><div class="quick"><button data-q="请根据当前资料生成候选正文。">生成候选正文</button><button data-q="请列出本项仍需补充或确认的事实。">检查待补充项</button><button data-q="请将候选内容改写为正式、审慎的报告表述。">正式改写</button></div><div class="prompt"><textarea id="prompt" placeholder="补充说明或告诉 AI 如何处理…"></textarea><div class="prompt-actions"><span class="chip">候选稿生成后进入人工审批</span><button class="btn primary" id="send">生成候选稿</button></div></div></aside></div></div>`;
+    $("#app").innerHTML = `<div class="app ${isDemoMode() ? "demo-workspace" : ""}"><header class="top"><div class="brand"><i class="mark"></i><span>金言玉策 ESG <small>ESG REPORTING</small></span></div><button class="header-icon menu-toggle" id="navToggle" aria-label="打开报告导航">☰<span>目录</span></button><div class="report-switch"><label>当前报告</label><select id="reportSelect"></select><button class="btn ${isDemoMode() ? "demo-only-hidden" : ""}" id="createReport">新建报告</button></div><div class="top-actions"><span class="chip" id="saveState">所有修改已保存</span><button class="btn ghost" id="onboardingLaunch" type="button" title="查看新手操作教程">新手教程</button><button class="btn ghost" id="preview">预览与打印</button><button class="btn ghost" id="exportWord">导出 Word</button><button class="btn ghost" id="logout">退出</button></div><button class="header-icon ai-toggle" id="aiToggle" aria-label="打开 AI 填报助手">AI</button></header>${demoBar}<button class="panel-mask" id="panelMask" aria-label="关闭侧栏"></button><div class="workspace"><aside class="side"><div class="side-title"><span>${isDemoMode() ? "演示披露项" : "报告导航"}</span><span id="count">0 / ${activeItems().length}</span></div><section class="report-card"><label class="drawer-report-switch">切换报告<select id="drawerReportSelect"></select></label><label>报告名称</label><input id="reportName" placeholder="例如：2026 年 ESG 报告"><label>企业名称</label><input id="companyName" placeholder="填写企业名称"><label>行业（用于匹配披露场景）</label><input id="industryName" placeholder="例如：制造业、科技、金融、能源、医药"><div class="compact-fields"><label>年度<input id="reportYear" placeholder="2026"></label><label>期间<select id="reportPeriod"><option>年度</option><option>半年度</option><option>第一季度</option><option>第二季度</option><option>第三季度</option><option>第四季度</option></select></label></div><p class="template-tag">${isDemoMode() ? "快速演示 · 6 项代表性披露" : `金言玉策 ESG ${escape(state.report?.report_year || new Date().getFullYear())} 通用填报模板 ${escape(state.report?.template_version || "v0.2")}`}</p><div id="identityGate" class="identity-gate" role="status"></div><div class="progress"><i id="progress"></i></div><button class="btn archive-report" id="archiveReport">归档本报告</button></section><nav id="tree"></nav></aside><main class="main" id="main"></main><aside class="copilot"><div class="copilot-title"><div><h2>AI 填报助手</h2><span>基于当前资料与模板生成</span></div><span class="state online">受控生成</span></div><div class="assistant-note">每项按披露要求独立调用轻量模型；资料不足时写清管理事实和数据口径，不把同行数据当成本企业结果。</div><div class="chat" id="chat"></div><div class="quick"><button data-q="请根据当前资料生成候选正文。">生成候选正文</button><button data-q="请列出本项仍需补充或确认的事实。">检查待补充项</button><button data-q="请将候选内容改写为正式、审慎的报告表述。">正式改写</button></div><div class="prompt"><textarea id="prompt" placeholder="补充说明或告诉 AI 如何处理…"></textarea><div class="prompt-actions"><span class="chip">候选稿生成后进入人工审批</span><button class="btn primary" id="send">生成候选稿</button></div></div></aside></div></div>`;
     $("#reportPeriod").outerHTML = `<select id="reportPeriod"><option>年度</option><option>半年度</option><option>第一季度</option><option>第二季度</option><option>第三季度</option><option>第四季度</option></select>`;
     if ($(".prompt-actions .chip")) $(".prompt-actions .chip").textContent = "生成后自动写入本项正文";
     if ($("#send")) $("#send").textContent = "生成正文";
@@ -335,16 +417,17 @@
     }
     const actionIcons = {
       accountCenter: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20c.8-3.4 3-5.1 6.5-5.1s5.7 1.7 6.5 5.1"/></svg>',
+      onboardingLaunch: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h10.5L19 8v11.5H5z"/><path d="M15.5 4.5V8H19M8 12h8M8 15.5h6"/></svg>',
       preview: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 12s3.2-5.5 9.2-5.5 9.2 5.5 9.2 5.5-3.2 5.5-9.2 5.5S2.8 12 2.8 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>',
       exportWord: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l3 3V20.5H7Z"/><path d="M14 3.5v3.4h3"/><path d="m9.2 11 1.5 5 1.3-3.2L13.3 16l1.5-5"/></svg>',
       logout: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5.5v16H10"/><path d="M13 8l4 4-4 4M8.5 12H17"/></svg>'
     };
-    ["accountCenter", "preview", "exportWord", "logout"].forEach(id => {
+    ["accountCenter", "onboardingLaunch", "preview", "exportWord", "logout"].forEach(id => {
       const button = $("#" + id); if (!button || button.dataset.iconReady) return;
       const label = button.textContent.trim(); button.dataset.iconReady = "1"; button.classList.add("top-action-button");
       button.innerHTML = `${actionIcons[id]}<span>${label}</span>`;
     });
-    accountButton.onclick = async () => { if (await ensureSaved()) window.location.href = "/account"; }; $("#logout").onclick = () => logout(); $("#preview").onclick = previewReport; $("#exportWord").onclick = exportWord; $("#send").onclick = generate;
+    accountButton.onclick = async () => { if (await ensureSaved()) window.location.href = "/account"; }; $("#onboardingLaunch").onclick = () => openOnboarding(); $("#logout").onclick = () => logout(); $("#preview").onclick = previewReport; $("#exportWord").onclick = exportWord; $("#send").onclick = generate;
     $("#prompt").onkeydown = event => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") generate(); }; document.querySelectorAll("[data-q]").forEach(button => button.onclick = () => { $("#prompt").value = button.dataset.q; generate(); }); bindPanels();
   }
   function bindPanels() { const side = $(".side"), copilot = $(".copilot"), mask = $("#panelMask"); const toggle = panel => { const opening = !panel.classList.contains("open"); closePanels(); if (opening) { panel.classList.add("open"); mask.classList.add("visible"); } }; $("#navToggle").onclick = () => toggle(side); $("#aiToggle").onclick = () => toggle(copilot); mask.onclick = closePanels; }
@@ -685,13 +768,15 @@
     api("/api/filing/metric-dictionary").then(dictionary => { state.metricDictionary = dictionary.data; }).catch(() => { state.metricDictionary = null; });
     if (!state.report) {
       $("#main").innerHTML = `<div class="workspace-loading empty"><h2>还没有报告</h2><p>点击“新建报告”，填写主体信息并上传该企业资料。</p></div>`;
+      scheduleFirstLoginTutorial();
       return;
     }
     renderReportSelect();
     await hydrateReport();
     renderReportSelect();
     renderMain();
+    scheduleFirstLoginTutorial();
   }
-  function showLogin() { $("#app").innerHTML = `<div class="login"><form class="login-box" id="auth"><div class="login-mark"><i class="mark"></i>金言玉策 ESG</div><h1>进入正式填报</h1><p>上传企业自己的资料，系统会按披露项逐条生成专属 ESG 报告，登录后直接进入正式填报工作台。</p><label class="field">用户名</label><input class="input" name="username" autocomplete="username" required minlength="2"><label class="field">密码</label><input class="input" name="password" type="password" autocomplete="current-password" required minlength="6"><button class="btn primary full" id="authButton">登录</button><div class="auth-switch">账号由管理员创建，请使用分配的账号登录。</div></form></div>`; $("#auth").onsubmit = async event => { event.preventDefault(); const form = new FormData(event.currentTarget); try { const response = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: form.get("username"), password: form.get("password") }) }); const data = await response.json(); if (!response.ok || !data.ok) throw new Error(data.error || "登录失败"); if (data.user?.role === "staff") { tokenStorage.removeItem("chengjian_token"); state.token = ""; state.staffToken = data.token; tokenStorage.setItem("chengjian_staff_token", data.token); await enterStaffWorkspace(); } else { tokenStorage.removeItem("chengjian_staff_token"); tokenStorage.removeItem("chengjian_active_client_id"); state.staffToken = ""; state.staffClients = []; state.clientId = ""; state.token = data.token; tokenStorage.setItem("chengjian_token", state.token); await hydrate(); } } catch (error) { toast(error.message); if (state.staffToken) logout(true); } }; }
+  function showLogin() { $("#app").innerHTML = `<div class="login"><form class="login-box" id="auth"><div class="login-mark"><i class="mark"></i>金言玉策 ESG</div><h1>进入正式填报</h1><p>上传企业自己的资料，系统会按披露项逐条生成专属 ESG 报告，登录后直接进入正式填报工作台。</p><label class="field">用户名</label><input class="input" name="username" autocomplete="username" required minlength="2"><label class="field">密码</label><input class="input" name="password" type="password" autocomplete="current-password" required minlength="6"><button class="btn primary full" id="authButton">登录</button><div class="auth-switch">账号由管理员创建，请使用分配的账号登录。</div></form></div>`; $("#auth").onsubmit = async event => { event.preventDefault(); const form = new FormData(event.currentTarget); try { const response = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: form.get("username"), password: form.get("password") }) }); const data = await response.json(); if (!response.ok || !data.ok) throw new Error(data.error || "登录失败"); updateOnboardingLogin(data.user); if (data.user?.role === "staff") { tokenStorage.removeItem("chengjian_token"); state.token = ""; state.staffToken = data.token; tokenStorage.setItem("chengjian_staff_token", data.token); await enterStaffWorkspace(); } else { tokenStorage.removeItem("chengjian_staff_token"); tokenStorage.removeItem("chengjian_active_client_id"); state.staffToken = ""; state.staffClients = []; state.clientId = ""; state.token = data.token; tokenStorage.setItem("chengjian_token", state.token); await hydrate(); } } catch (error) { toast(error.message); if (state.staffToken) logout(true); } }; }
   (state.staffToken ? enterStaffWorkspace() : state.token ? hydrate() : Promise.resolve(showLogin())).catch(error => { toast(error.message, "error"); logout(); });
 })();

@@ -780,4 +780,4 @@
   window.addEventListener("load", () => setTimeout(enhance, 240));
 })();
 if (!document.querySelector('link[data-ux-v6]')) { const style = document.createElement("link"); style.rel = "stylesheet"; style.href = "/ux-v6.css?v=20261019-01"; style.dataset.uxV6 = "1"; document.head.append(style); }
-if (!document.querySelector('script[data-ux-v6]')) { const script = document.createElement("script"); script.src = "/ux-v6.js?v=20261019-01"; script.defer = true; script.dataset.uxV6 = "1"; document.head.append(script); }
+if (!document.querySelector('script[data-ux-v6]')) { const script = document.createElement("script"); script.src = "/ux-v6.js?v=20261019-02"; script.defer = true; script.dataset.uxV6 = "1"; document.head.append(script); }

@@ -68,7 +68,7 @@ test("主页与管理页面统一使用金言玉策品牌资产", () => {
   assert.match(ops, /金言玉策 ESG/);
   assert.match(opsHtml, /account-management\.css\?v=20260930-01/);
   assert.match(css, /brand-logo/);
-  assert.match(server, /app\.js\?v=20261019-01/);
+  assert.match(server, /app\.js\?v=20261019-02/);
   assert.match(homeHtml, /<title>金言玉策 ESG · 智能填报工作台<\/title>/);
 });
 
@@ -112,8 +112,21 @@ test("正式填报的全部辅助模块与主页面共用会话令牌", () => {
 
   const server = read("../src/server/server.mjs");
   assert.match(server, /ai-modes\.js\?v=20261019-01/);
-  assert.match(server, /ux-v4\.js\?v=20261019-01/);
+  assert.match(server, /ux-v4\.js\?v=20261019-02/);
   assert.match(server, /professional-content\.js\?v=20261019-01/);
+});
+
+test("新账号首次登录显示可跳过教程，右上角可再次打开", () => {
+  const authService = read("../src/service/auth-service.mjs");
+  const app = read("../outputs/app.js");
+  const mobile = read("../outputs/ux-v6.js");
+  assert.match(authService, /last_login_at/);
+  assert.match(authService, /first_login: firstLogin/);
+  assert.match(app, /scheduleFirstLoginTutorial/);
+  assert.match(app, /data-tutorial-skip/);
+  assert.match(app, /onboardingLaunch/);
+  assert.match(app, /上一步/);
+  assert.match(mobile, /data-mobile-action="onboardingLaunch"/);
 });
 
 test("来源校验失败返回可识别的 JSON 错误", () => {

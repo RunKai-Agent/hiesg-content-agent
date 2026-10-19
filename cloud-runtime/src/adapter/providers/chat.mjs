@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { normalizeUsage } from '../../service/usage-pricing.mjs';
 
 const curlConfigValue = value => String(value ?? "").replace(/\\/g, "\\\\").replace(/"/g, "\\\"").replace(/\r/g, "\\r").replace(/\n/g, "\\n");
 const contentText = value => {
@@ -117,6 +118,7 @@ export class ChatProvider extends ModelAdapter {
     if (selectedThinking !== "disabled" && selectedReasoning && selectedReasoning !== "none") body.reasoning_effort = selectedReasoning;
     if (options.responseFormat === "json_object") body.response_format = { type: "json_object" };
 
+    const requestStartedAt = new Date().toISOString();
     const response = await this._fetch(this.apiKey, this._chatUrl, {
       method: "POST",
       body: JSON.stringify(body),
@@ -133,11 +135,7 @@ export class ChatProvider extends ModelAdapter {
     const usage = response.usage || {};
     return {
       text: text.trim(),
-      usage: {
-        inputTokens: usage.prompt_tokens || usage.input_tokens || 0,
-        outputTokens: usage.completion_tokens || usage.output_tokens || 0,
-        totalTokens: usage.total_tokens || (usage.prompt_tokens || usage.input_tokens || 0) + (usage.completion_tokens || usage.output_tokens || 0),
-      },
+      usage: normalizeUsage({ ...usage, requestStartedAt, receivedAt: new Date().toISOString(), responseCreatedAt: Number.isSafeInteger(response.created) && response.created > 0 ? new Date(response.created * 1000).toISOString() : '' }),
     };
   }
 

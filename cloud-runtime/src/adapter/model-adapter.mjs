@@ -1,3 +1,5 @@
+import { calculateUsageCharge } from '../service/usage-pricing.mjs';
+
 export class ModelAdapter {
   constructor(config) {
     this.id = config.id;
@@ -29,8 +31,8 @@ export class ModelAdapter {
   }
 
   calculateCost(usage) {
-    if (!this.pricing) throw new Error("模型费率未配置，不能记为零费用");
-    const p = this.pricing;
-    return (usage.inputTokens || 0) * p.input + (usage.outputTokens || 0) * p.output;
+    return this.calculateCharge(usage).cost;
   }
+
+  calculateCharge(usage) { return calculateUsageCharge(this.pricing, usage); }
 }

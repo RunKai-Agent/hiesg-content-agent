@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
 import POOL from "./pool.mjs";
+import { ensureBillingCostPrecision } from './billing-schema.mjs';
 
 const SCHEMA_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), "schema.sql");
 const TRAINING_SCHEMA_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), "training-schema.sql");
@@ -66,6 +67,7 @@ async function migrateCurrentSchema() {
   await addColumnIfMissing("report_sources", "analysis_status", "VARCHAR(24) NOT NULL DEFAULT 'extracted'");
   await addColumnIfMissing("report_sources", "analysis_error", "TEXT NOT NULL DEFAULT ''");
   await addColumnIfMissing("usage_logs", "pricing_snapshot", "JSONB NOT NULL DEFAULT '{}'::jsonb");
+  await ensureBillingCostPrecision(POOL);
   await addColumnIfMissing("draft_versions", "instruction", "TEXT NOT NULL DEFAULT ''");
   await addColumnIfMissing("draft_versions", "rejection_reason", "TEXT NOT NULL DEFAULT ''");
   await addColumnIfMissing("draft_versions", "source_type", "VARCHAR(32) NOT NULL DEFAULT 'ai'");

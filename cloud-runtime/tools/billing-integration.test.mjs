@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { BILLING_PROFILE } from '../src/service/usage-pricing.mjs';
+
+test('真实数据库：缓存费用精度、费率快照、Token/费用墙、历史金额和失败预留', { skip: process.env.BILLING_INTEGRATION_DB !== '1' }, async () => {
+  assert.equal(process.env.PG_DATABASE, 'verify_db');
+  assert.match(process.env.PG_HOST || '', /^\/tmp\/hiesg-verify\./);
+  const { default: pool } = await import('../src/db/pool.mjs');
+  const { loadModelConfig } = await import('../src/service/model-service.mjs');
+  const accounting = await import('../src/service/accounting-service.mjs');
+  const { ensureBillingCostPrecision } = await import('../src/db/billing-schema.mjs');
+  try {
+    const user = (await pool.query("INSERT INTO users(username,password_hash,role) VALUES($1,'test-only','employee') RETURNING id", ['billing_' + Date.now()])).rows[0];
+    await pool.query("ALTER TABLE usage_logs ALTER COLUMN cost TYPE NUMERIC(10,6)");
+    const old = (await pool.query("INSERT INTO usage_logs(user_id,task_type,provider_id,model,input_tokens,output_tokens,cost) VALUES($1,'chat','legacy','legacy',1,1,1.234567) RETURNING id,cost,pricing_snapshot", [user.id])).rows[0];
+    await ensureBillingCostPrecision(pool); await ensureBillingCostPrecision(pool);
+    const after = (await pool.query('SELECT cost,pricing_snapshot FROM usage_logs WHERE id=$1', [old.id])).rows[0];
+    assert.equal(Number(after.cost), Number(old.cost)); assert.deepEqual(after.pricing_snapshot, {});
+    assert.equal(Number((await pool.query("SELECT numeric_scale FROM information_schema.columns WHERE table_name='usage_logs' AND column_name='cost'")).rows[0].numeric_scale), 12);
+    await loadModelConfig({ env: { ESG_MODEL_API_URL: 'https://relay.example/v1/responses', ESG_MODEL_API_KEY: 'test-only', ESG_MODEL_NAME: 'gpt-5.6-sol', ESG_MODEL_PROTOCOL: 'responses', ESG_DRAFT_API_KEY: 'test-only', ESG_BILLING_PROFILE: BILLING_PROFILE, ESG_BILLING_CURRENCY: 'USD' } });
+    const tinyUsage = { prompt_tokens: 1, completion_tokens: 0, total_tokens: 1, prompt_cache_hit_tokens: 1, prompt_cache_miss_tokens: 0, requestStartedAt: '2026-10-19T04:01:00Z', receivedAt: '2026-10-19T04:02:00Z' };
+    await accounting.recordUsage(user.id, 'draft', tinyUsage);
+    const tiny = (await pool.query('SELECT * FROM usage_logs WHERE user_id=$1 ORDER BY id DESC LIMIT 1', [user.id])).rows[0];
+    assert.equal(tiny.cost, '0.000000003000');
+    assert.equal(tiny.pricing_snapshot.cached_input_tokens, 1);
+    assert.equal(tiny.pricing_snapshot.uncached_input_tokens, 0);
+    assert.equal(tiny.pricing_snapshot.estimated, false);
+    assert.equal(tiny.pricing_snapshot.currency, 'USD');
+    await accounting.recordUsage(user.id, 'draft', { ...tinyUsage, prompt_tokens: 2, total_tokens: 2, prompt_cache_hit_tokens: 2 });
+    const second = (await pool.query('SELECT pricing_snapshot FROM usage_logs WHERE user_id=$1 ORDER BY id DESC LIMIT 1', [user.id])).rows[0];
+    assert.equal(second.pricing_snapshot.rate_version, tiny.pricing_snapshot.rate_version);
+    await accounting.recordUsage(user.id, 'chat', { inputTokens: 50, outputTokens: 10, totalTokens: 60, cachedInputTokens: 30 });
+    const relay = (await pool.query('SELECT cost,pricing_snapshot FROM usage_logs WHERE user_id=$1 ORDER BY id DESC LIMIT 1', [user.id])).rows[0];
+    assert.equal(Number(relay.cost), .0001);
+    assert.equal(relay.pricing_snapshot.calculation_mode, 'relay_estimate');
+    assert.equal(relay.pricing_snapshot.estimated, true);
+    const tokens = Number((await pool.query('SELECT SUM(input_tokens+output_tokens) AS n FROM usage_logs WHERE user_id=$1', [user.id])).rows[0].n);
+    assert.equal(tokens, 65, '缓存命中不应再额外计入Token墙');
+    await pool.query('UPDATE users SET token_budget=$1 WHERE id=$2', [tokens, user.id]);
+    await assert.rejects(accounting.reserveUsageAllowance(user.id, 1), error => error.code === 'TOKEN_BUDGET_EXCEEDED');
+    await pool.query('UPDATE users SET token_budget=500000,billing_limit=1.2345 WHERE id=$1', [user.id]);
+    await assert.rejects(accounting.reserveUsageAllowance(user.id, 1), error => error.code === 'BILLING_LIMIT_EXCEEDED');
+    await pool.query('UPDATE users SET billing_limit=100 WHERE id=$1', [user.id]);
+    const reservation = await accounting.reserveUsageAllowance(user.id, 20);
+    await assert.rejects(accounting.recordUsage(user.id, 'draft', {}, { reservationId: reservation }), /用量不完整/);
+    assert.equal(Number((await pool.query('SELECT COUNT(*) AS n FROM usage_reservations WHERE id=$1', [reservation])).rows[0].n), 1);
+    await accounting.releaseUsageReservation(user.id, reservation);
+    assert.equal(Number((await pool.query('SELECT cost FROM usage_logs WHERE id=$1', [old.id])).rows[0].cost), 1.234567);
+  } finally { await pool.end(); }
+});

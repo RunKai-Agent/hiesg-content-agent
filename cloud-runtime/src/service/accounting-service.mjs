@@ -1,6 +1,7 @@
 import POOL from "../db/pool.mjs";
 import crypto from "node:crypto";
 import { getProvider } from "./model-service.mjs";
+import { normalizeUsage } from './usage-pricing.mjs';
 
 export async function assertUsageAllowance(userId, estimatedTokens = 0) {
   const result = await POOL.query(
@@ -69,15 +70,13 @@ export async function releaseUsageReservation(userId, reservationId) {
 
 export async function recordUsage(userId, taskType, usage, { actorUserId = null, reservationId = null } = {}) {
   const { provider, model, imageModel } = getProvider(taskType);
-  const normalized = {
-    inputTokens: Math.max(0, Number(usage?.inputTokens ?? usage?.input_tokens) || 0),
-    outputTokens: Math.max(0, Number(usage?.outputTokens ?? usage?.output_tokens) || 0),
-    totalTokens: Math.max(0, Number(usage?.totalTokens ?? usage?.total_tokens) || 0),
-  };
+  const normalized = normalizeUsage(usage);
+  if (!normalized.usageComplete && normalized.reportedTotalTokens === null) throw new Error('模型用量不完整，保留额度预留，不记录为零费用');
   const actualModel = String(model || imageModel || provider.model || "configured-model").trim();
-  const cost = Number(provider.calculateCost(normalized)) || 0;
-  const pricingSnapshot = { model: actualModel, input_price_per_token: provider.pricing.input, output_price_per_token: provider.pricing.output, currency: provider.pricing.currency || process.env.ESG_BILLING_CURRENCY || "部署计价单位", estimated: true };
-  pricingSnapshot.rate_version = crypto.createHash("sha256").update(JSON.stringify(pricingSnapshot)).digest("hex").slice(0, 16);
+  const charge = provider.calculateCharge(normalized), cost = charge.cost;
+  const pricingSnapshot = { model: actualModel, ...charge.snapshot, currency: provider.pricing.currency || process.env.ESG_BILLING_CURRENCY || '部署计价单位' };
+  const rateIdentity = { model: actualModel, currency: pricingSnapshot.currency, mode: pricingSnapshot.calculation_mode, tariff: pricingSnapshot.tariff_version, period: pricingSnapshot.period, input: pricingSnapshot.input_price_per_token, cached: pricingSnapshot.cached_input_price_per_token, output: pricingSnapshot.output_price_per_token };
+  pricingSnapshot.rate_version = crypto.createHash("sha256").update(JSON.stringify(rateIdentity)).digest("hex").slice(0, 16);
 
   const client = await POOL.connect();
   try {

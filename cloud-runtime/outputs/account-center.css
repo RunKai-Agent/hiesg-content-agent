@@ -39,3 +39,4 @@ td { color: #405462; }
 .account-error p { color: var(--account-muted); line-height: 1.7; }
 .account-button { display: inline-block; margin-top: 14px; padding: 11px 16px; color: #fff; background: var(--account-brand); text-decoration: none; }
 @media (max-width: 760px) { .account-wrap { width: min(100% - 28px, 1180px); padding-top: 16px; } .account-header { align-items: flex-start; } .account-header nav { flex-wrap: wrap; justify-content: flex-end; } .account-hero { align-items: flex-start; flex-direction: column; padding-top: 28px; } .account-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .panel-head { align-items: flex-start; flex-direction: column; } .panel-head p { text-align: left; } }
+.usage-fee-note{display:block;max-width:290px;margin-top:4px;color:#63786e;font-size:11px;line-height:1.5;overflow-wrap:anywhere}

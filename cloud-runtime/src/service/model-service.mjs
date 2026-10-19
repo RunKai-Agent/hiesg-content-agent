@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createProvider } from "../adapter/provider-factory.mjs";
 import { API_MODEL_KEY_ENV, resolveApiSettingsBridge } from "../config/api-settings-bridge.mjs";
+import { profilePricing } from './usage-pricing.mjs';
 
 const SERVICE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const CONFIG_FILE = path.resolve(SERVICE_DIR, "../config/model-providers.json");
@@ -185,6 +186,7 @@ export function resolveDraftModelConfig(env = process.env) {
 export async function loadModelConfig({ env = process.env } = {}) {
   const strictTextModel = resolveTextModelConfig(env);
   const draftTextModel = resolveDraftModelConfig(env);
+  if (env.ESG_BILLING_PROFILE && !draftTextModel) throw new Error('当前计费方案要求配置 DeepSeek 专用正文路由 ESG_DRAFT_API_KEY');
   const textModelApiKey = firstValue(env, ["ESG_MODEL_API_KEY", "RESPONSES_API_KEY", "TEXT_API_KEY"]);
   const raw = await fs.readFile(CONFIG_FILE, "utf8");
   config = JSON.parse(raw.replace(/^\uFEFF/, ""));
@@ -214,7 +216,7 @@ export async function loadModelConfig({ env = process.env } = {}) {
     const bridgeSettings = apiSettingsBridge.settings || {};
     providers[p.id] = createProvider({
       ...p,
-      pricing: isText ? configuredPricing(env, "ESG_MODEL", p.pricing) : p.pricing,
+      pricing: isText ? (profilePricing(env, 'analysis', strictTextModel) || configuredPricing(env, "ESG_MODEL", p.pricing)) : p.pricing,
       protocol: isText ? strictTextModel.protocol : ((isImage && env.IMAGE_PROVIDER_PROTOCOL) || p.protocol),
       baseUrl: isText
         ? strictTextModel.apiUrl
@@ -230,7 +232,7 @@ export async function loadModelConfig({ env = process.env } = {}) {
         : ((useApiSettingsBridge ? env[API_MODEL_KEY_ENV] : env[envKey]) || p.apiKey || ""),
     });
     if (isText && draftTextModel) {
-      const pricing = configuredPricing(env, "ESG_DRAFT", draftTextModel.model === strictTextModel.model ? providers[p.id].pricing : null);
+      const pricing = profilePricing(env, 'draft', draftTextModel) || configuredPricing(env, "ESG_DRAFT", draftTextModel.model === strictTextModel.model ? providers[p.id].pricing : null);
       providers["draft-fast"] = createProvider({
         ...p,
         pricing,
@@ -275,6 +277,9 @@ export function getModelRuntimeStatus() {
       protocol: provider?.protocol || "",
       reasoningEffort: provider?.reasoningEffort || "",
       thinkingMode: provider?.thinkingMode || "",
+      billingProfile: provider?.pricing?.profile || '',
+      billingMode: provider?.pricing?.strategy || 'configured_estimate',
+      billingCurrency: provider?.pricing?.currency || '',
     }];
   }));
   const draft = tasks.draft || {};

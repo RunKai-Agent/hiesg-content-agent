@@ -32,3 +32,14 @@ test('valid prices and shared-model deployments pass without model requests', ()
   const shared = spawnSync(process.execPath, [], { input: check, env: { ...env, ESG_DRAFT_MODEL: 'analysis-model' }, encoding: 'utf8' });
   assert.equal(shared.status, 0, shared.stderr);
 });
+
+test('confirmed billing profile needs no guessed scalar rates and rejects mismatched routes', () => {
+  const profile = { ...env, ESG_MODEL_NAME: 'gpt-5.6-sol', ESG_MODEL_API_URL: 'https://relay.example/v1/responses', ESG_MODEL_PROTOCOL: 'responses', ESG_BILLING_PROFILE: 'relay-sol-deepseek-flash-v1', ESG_DRAFT_MODEL: 'deepseek-v4-flash', ESG_DRAFT_API_URL: 'https://api.deepseek.com/chat/completions' };
+  const result = spawnSync(process.execPath, [], { input: check, env: profile, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(result.stdout + result.stderr, /never-print-this-secret/);
+  const wrong = spawnSync(process.execPath, [], { input: check, env: { ...profile, ESG_DRAFT_API_URL: 'https://relay.example/chat/completions' }, encoding: 'utf8' });
+  assert.notEqual(wrong.status, 0);
+  assert.match(wrong.stderr, /official DeepSeek/);
+  assert.ok(source.indexOf('set_env_value ESG_BILLING_PROFILE') > source.indexOf('git_as_user merge --ff-only'));
+});

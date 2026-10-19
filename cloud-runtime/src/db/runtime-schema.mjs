@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import POOL from "./pool.mjs";
+import { ensureBillingCostPrecision } from './billing-schema.mjs';
 
 const TRAINING_SCHEMA_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), "training-schema.sql");
 
@@ -9,6 +10,7 @@ export async function ensureRuntimeSchema() {
   await POOL.query("ALTER TABLE filing_data ADD COLUMN IF NOT EXISTS revision INT NOT NULL DEFAULT 1");
   await POOL.query("ALTER TABLE draft_versions ADD COLUMN IF NOT EXISTS base_filing_revision INT NOT NULL DEFAULT 1");
   await POOL.query("ALTER TABLE usage_logs ADD COLUMN IF NOT EXISTS pricing_snapshot JSONB NOT NULL DEFAULT '{}'::jsonb");
+  await ensureBillingCostPrecision(POOL);
   // Keep long-lived cloud databases aligned with the generic multi-company
   // report model. These are additive migrations so existing reports remain
   // readable while new uploads can establish their own company identity.

@@ -6,6 +6,11 @@ runtime="$repo/cloud-runtime"
 env_file=/etc/hiesg-fast-v3/runtime.env
 current=/opt/hiesg-fast-v3/current
 expected="${1:?Missing expected Git commit}"
+billing_profile="${2:-${ESG_BILLING_PROFILE:-}}"
+if [[ -n "$billing_profile" ]]; then
+  test "$billing_profile" = relay-sol-deepseek-flash-v1
+  export ESG_BILLING_PROFILE="$billing_profile" ESG_BILLING_CURRENCY=USD ESG_MODEL_REASONING_EFFORT=low
+fi
 [[ "$EUID" == 0 && "$expected" =~ ^[0-9a-f]{40}$ ]] || { echo 'FAIL: root and a full Git commit are required'; exit 1; }
 export GIT_SSH_COMMAND='ssh -i /home/hiesg/.ssh/github_hiesg_deploy -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15'
 git_as_user() { runuser -u hiesg -- git -C "$repo" "$@"; }
@@ -29,6 +34,14 @@ function rates(prefix, required) {
   const keys = [prefix + '_INPUT_PRICE_PER_TOKEN', prefix + '_OUTPUT_PRICE_PER_TOKEN'];
   if (!required && keys.every(key => env[key] === undefined)) return;
   for (const key of keys) if (!String(env[key] || '').trim() || !Number.isFinite(Number(env[key])) || Number(env[key]) < 0) throw new Error('Missing/invalid configuration: ' + key + ' (per token, not per million)');
+}
+if (env.ESG_BILLING_PROFILE) {
+  if (env.ESG_BILLING_PROFILE !== 'relay-sol-deepseek-flash-v1' || env.ESG_MODEL_NAME !== 'gpt-5.6-sol') throw new Error('Billing profile requires gpt-5.6-sol analysis model');
+  if (new URL(env.ESG_MODEL_API_URL).hostname === 'api.deepseek.com') throw new Error('Analysis route must use the confirmed relay');
+  if (!env.ESG_DRAFT_API_KEY || new URL(env.ESG_DRAFT_API_URL || 'https://api.deepseek.com/chat/completions').hostname !== 'api.deepseek.com') throw new Error('Billing profile requires the official DeepSeek draft route');
+  if (!['deepseek-flash','deepseek-v4-flash','deepseek-v4-flash-vision-exp','deepseek-v4.1-flash','deepseek-v4.1-flash-1017'].includes(env.ESG_DRAFT_MODEL || 'deepseek-v4-flash')) throw new Error('Billing profile requires the official Flash model');
+  console.log('PASS: confirmed USD relay-estimate and DeepSeek cache/peak profile');
+  process.exit(0);
 }
 rates('ESG_MODEL', false);
 const dedicated = ['ESG_DRAFT_API_URL','ESG_DRAFT_API_KEY','ESG_DRAFT_MODEL','ESG_DRAFT_PROTOCOL'].some(key => String(env[key] || '').trim());
@@ -71,6 +84,15 @@ trap rollback ERR
 git_as_user merge --ff-only "$expected"
 cd "$runtime"
 runuser -u hiesg -- npm run preflight
+runuser -u hiesg -- node --input-type=module -e 'import {loadModelConfig,getPricing} from "./src/service/model-service.mjs";await loadModelConfig();getPricing("chat");getPricing("draft");console.log("PASS: deployed billing configuration")'
+set_env_value() {
+  if grep -q "^$1=" "$env_file"; then sed -i "s/^$1=.*/$1=$2/" "$env_file"; else printf '\n%s=%s\n' "$1" "$2" >> "$env_file"; fi
+}
+if [[ -n "$billing_profile" ]]; then
+  set_env_value ESG_BILLING_PROFILE "$billing_profile"
+  set_env_value ESG_BILLING_CURRENCY USD
+  set_env_value ESG_MODEL_REASONING_EFFORT low
+fi
 version="main-${expected:0:7}"
 if grep -q '^SERVICE_VERSION=' "$env_file"; then
   sed -i "s/^SERVICE_VERSION=.*/SERVICE_VERSION=$version/" "$env_file"

@@ -335,7 +335,7 @@ CREATE TABLE IF NOT EXISTS usage_logs (
   model VARCHAR(64) NOT NULL,
   input_tokens INT NOT NULL,
   output_tokens INT NOT NULL,
-  cost DECIMAL(10,6) NOT NULL,
+  cost NUMERIC(24,12) NOT NULL,
   pricing_snapshot JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMP DEFAULT NOW()
 );

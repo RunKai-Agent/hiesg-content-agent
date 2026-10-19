@@ -1,5 +1,6 @@
 import { ModelAdapter } from "../model-adapter.mjs";
 import { fetchJson, responsesEndpoint, imageGenerationsEndpoint, imageEditsEndpoint, reasoningEffort } from "../openai-compatible.mjs";
+import { normalizeUsage } from '../../service/usage-pricing.mjs';
 
 export class ResponsesProvider extends ModelAdapter {
   constructor(config) {
@@ -22,6 +23,7 @@ export class ResponsesProvider extends ModelAdapter {
       store: false,
     };
 
+    const requestStartedAt = new Date().toISOString();
     const response = await fetchJson(this.apiKey, endpoint, {
       method: "POST",
       body: JSON.stringify(body),
@@ -33,11 +35,7 @@ export class ResponsesProvider extends ModelAdapter {
     const usage = response.usage || {};
     return {
       text,
-      usage: {
-        inputTokens: usage.input_tokens || usage.prompt_tokens || 0,
-        outputTokens: usage.output_tokens || usage.completion_tokens || 0,
-        totalTokens: usage.total_tokens || (usage.input_tokens || usage.prompt_tokens || 0) + (usage.output_tokens || usage.completion_tokens || 0),
-      },
+      usage: normalizeUsage({ ...usage, requestStartedAt, receivedAt: new Date().toISOString(), responseCreatedAt: Number.isSafeInteger(response.created_at ?? response.created) && (response.created_at ?? response.created) > 0 ? new Date((response.created_at ?? response.created) * 1000).toISOString() : '' }),
     };
   }
 

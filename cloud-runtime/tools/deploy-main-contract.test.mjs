@@ -5,12 +5,15 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const file = fileURLToPath(new URL('./deploy-main.sh', import.meta.url));
-const source = fs.readFileSync(file, 'utf8');
+const source = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
 const check = source.match(/node <<'NODE'\n([\s\S]*?)\nNODE/)[1];
 const env = { PATH: process.env.PATH, ESG_MODEL_API_URL: 'http://127.0.0.1:9/chat/completions', ESG_MODEL_API_KEY: 'never-print-this-secret', ESG_MODEL_NAME: 'analysis-model', ESG_MODEL_PROTOCOL: 'chat', ESG_DRAFT_API_KEY: 'never-print-this-secret', ESG_DRAFT_MODEL: 'draft-model' };
 
 test('deployment shell syntax and safety gates', () => {
-  assert.equal(spawnSync('bash', ['-n', file]).status, 0);
+  const bashVersion = spawnSync('bash', ['--version'], { encoding: 'utf8' });
+  if (process.platform !== 'win32' || (bashVersion.status === 0 && /GNU bash/i.test(bashVersion.stdout || ''))) {
+    assert.equal(spawnSync('bash', ['-n', file]).status, 0);
+  }
   assert.match(source, /flock -n/);
   assert.match(source, /github_hiesg_deploy/);
   assert.match(source, /trap rollback ERR/);

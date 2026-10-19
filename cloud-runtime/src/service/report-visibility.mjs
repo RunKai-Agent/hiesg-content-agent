@@ -45,3 +45,16 @@ export function finalizeReportRow(row = {}) {
 }
 
 export const hasReportData = (row, table = row?.table_data, assets = row?.assets) => Boolean(finalizeReportRow({ ...row, table_data: table, assets }));
+
+// Context and table imports can exist before the editor has created a filing row.
+export function completeReportItems(rows = [], inputs = [], tables = [], templates = []) {
+  const byId = new Map(rows.map(row => [String(row.item_id), { ...row }]));
+  const templateById = new Map(templates.map(item => [String(item.id), item]));
+  for (const record of [...inputs, ...tables]) {
+    const id = String(record.item_id);
+    if (byId.has(id)) continue;
+    const item = templateById.get(id);
+    if (item) byId.set(id, { item_id: id, page_index: item.pageIndex, l1: item.l1, l2: item.l2, item_title: item.item, guidance: item.guidance, content: "", review_status: "draft" });
+  }
+  return [...byId.values()].sort((a, b) => (a.page_index - b.page_index) || (Number(a.item_id) - Number(b.item_id)));
+}

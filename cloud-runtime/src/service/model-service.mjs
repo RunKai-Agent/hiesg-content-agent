@@ -26,6 +26,12 @@ export const DRAFT_TEXT_MODEL_ENV = Object.freeze([
 ]);
 
 const VALID_PROTOCOLS = Object.freeze(["chat", "responses"]);
+export function configuredPricing(env, prefix, fallback) {
+  const input = env[`${prefix}_INPUT_PRICE_PER_TOKEN`], output = env[`${prefix}_OUTPUT_PRICE_PER_TOKEN`];
+  if (input === undefined && output === undefined) return fallback;
+  if (input === undefined || output === undefined || !String(input).trim() || !String(output).trim() || !Number.isFinite(Number(input)) || !Number.isFinite(Number(output)) || Number(input) < 0 || Number(output) < 0) throw new Error(`${prefix} 定价必须同时提供非负的每 Token 输入和输出单价`);
+  return { input: Number(input), output: Number(output), currency: env.ESG_BILLING_CURRENCY || "部署计价单位" };
+}
 const VALID_REASONING_EFFORTS = Object.freeze(["none", "low", "medium", "high", "xhigh"]);
 
 function firstValue(env, names) {
@@ -208,6 +214,7 @@ export async function loadModelConfig({ env = process.env } = {}) {
     const bridgeSettings = apiSettingsBridge.settings || {};
     providers[p.id] = createProvider({
       ...p,
+      pricing: isText ? configuredPricing(env, "ESG_MODEL", p.pricing) : p.pricing,
       protocol: isText ? strictTextModel.protocol : ((isImage && env.IMAGE_PROVIDER_PROTOCOL) || p.protocol),
       baseUrl: isText
         ? strictTextModel.apiUrl
@@ -222,16 +229,21 @@ export async function loadModelConfig({ env = process.env } = {}) {
         ? textModelApiKey
         : ((useApiSettingsBridge ? env[API_MODEL_KEY_ENV] : env[envKey]) || p.apiKey || ""),
     });
-    if (isText && draftTextModel) providers["draft-fast"] = createProvider({
-      ...p,
-      id: "draft-fast",
-      protocol: draftTextModel.protocol,
-      baseUrl: draftTextModel.apiUrl,
-      model: draftTextModel.model,
-      reasoningEffort: draftTextModel.reasoningEffort,
-      thinkingMode: draftTextModel.thinkingMode,
-      apiKey: draftTextModel.apiKey,
-    });
+    if (isText && draftTextModel) {
+      const pricing = configuredPricing(env, "ESG_DRAFT", draftTextModel.model === strictTextModel.model ? providers[p.id].pricing : null);
+      providers["draft-fast"] = createProvider({
+        ...p,
+        pricing,
+        id: "draft-fast",
+        protocol: draftTextModel.protocol,
+        baseUrl: draftTextModel.apiUrl,
+        model: draftTextModel.model,
+        reasoningEffort: draftTextModel.reasoningEffort,
+        thinkingMode: draftTextModel.thinkingMode,
+        apiKey: draftTextModel.apiKey,
+      });
+      providers["draft-fast"].pricing = pricing;
+    }
   }
   return config;
 }
@@ -276,6 +288,7 @@ export function getModelRuntimeStatus() {
 }
 
 export async function generate(taskType, messages, options = {}) {
+  getPricing(taskType);
   const { provider, model } = getProvider(taskType);
   const result = await provider.generate(messages, { model, ...options });
   return result;
@@ -300,5 +313,6 @@ export async function testProvider(taskType) {
 
 export function getPricing(taskType) {
   const { provider } = getProvider(taskType);
+  if (!provider.pricing) throw new Error("快速填报模型与主模型不同，请配置 ESG_DRAFT_INPUT_PRICE_PER_TOKEN 和 ESG_DRAFT_OUTPUT_PRICE_PER_TOKEN（与费用额度使用同一币种），不能沿用主模型费率。");
   return provider.pricing;
 }

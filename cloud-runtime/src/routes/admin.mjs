@@ -522,6 +522,7 @@ router.post("/quality-test/:itemId/retract", adminMiddleware, async (req, res) =
 router.get("/stats", adminMiddleware, async (req, res) => {
   try {
     const stats = await getSystemStats();
+    stats.costCurrency = process.env.ESG_BILLING_CURRENCY || "部署计价单位";
     res.json({ ok: true, data: stats });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });

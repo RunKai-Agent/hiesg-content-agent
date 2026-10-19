@@ -208,6 +208,8 @@ CREATE TABLE IF NOT EXISTS report_sources (
   file_type VARCHAR(24) NOT NULL,
   extracted_text TEXT NOT NULL,
   analysis TEXT NOT NULL,
+  analysis_status VARCHAR(24) NOT NULL DEFAULT 'extracted',
+  analysis_error TEXT NOT NULL DEFAULT '',
   extracted_chars INT NOT NULL DEFAULT 0,
   source_sha256 CHAR(64) NOT NULL DEFAULT '',
   source_role VARCHAR(32) NOT NULL DEFAULT 'reference',
@@ -231,6 +233,7 @@ CREATE TABLE IF NOT EXISTS filing_data (
   guidance TEXT NOT NULL DEFAULT '',
   content TEXT NOT NULL DEFAULT '',
   review_status VARCHAR(24) NOT NULL DEFAULT 'draft',
+  revision INT NOT NULL DEFAULT 1,
   updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
   UNIQUE(report_id, item_id)
 );
@@ -264,6 +267,7 @@ CREATE TABLE IF NOT EXISTS draft_versions (
   model VARCHAR(128) NOT NULL DEFAULT '',
   status VARCHAR(24) NOT NULL DEFAULT 'pending_review',
   rejection_reason TEXT NOT NULL DEFAULT '',
+  base_filing_revision INT NOT NULL DEFAULT 1,
   created_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
@@ -332,6 +336,7 @@ CREATE TABLE IF NOT EXISTS usage_logs (
   input_tokens INT NOT NULL,
   output_tokens INT NOT NULL,
   cost DECIMAL(10,6) NOT NULL,
+  pricing_snapshot JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMP DEFAULT NOW()
 );
 

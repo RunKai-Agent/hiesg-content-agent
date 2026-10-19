@@ -6,6 +6,9 @@ import POOL from "./pool.mjs";
 const TRAINING_SCHEMA_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), "training-schema.sql");
 
 export async function ensureRuntimeSchema() {
+  await POOL.query("ALTER TABLE filing_data ADD COLUMN IF NOT EXISTS revision INT NOT NULL DEFAULT 1");
+  await POOL.query("ALTER TABLE draft_versions ADD COLUMN IF NOT EXISTS base_filing_revision INT NOT NULL DEFAULT 1");
+  await POOL.query("ALTER TABLE usage_logs ADD COLUMN IF NOT EXISTS pricing_snapshot JSONB NOT NULL DEFAULT '{}'::jsonb");
   // Keep long-lived cloud databases aligned with the generic multi-company
   // report model. These are additive migrations so existing reports remain
   // readable while new uploads can establish their own company identity.
@@ -187,6 +190,8 @@ export async function ensureRuntimeSchema() {
     )
   `);
   await POOL.query("CREATE INDEX IF NOT EXISTS idx_report_sources_report ON report_sources(report_id, user_id, created_at DESC)");
+  await POOL.query("ALTER TABLE report_sources ADD COLUMN IF NOT EXISTS analysis_status VARCHAR(24) NOT NULL DEFAULT 'extracted'");
+  await POOL.query("ALTER TABLE report_sources ADD COLUMN IF NOT EXISTS analysis_error TEXT NOT NULL DEFAULT ''");
   await POOL.query("ALTER TABLE report_sources ADD COLUMN IF NOT EXISTS source_sha256 CHAR(64) NOT NULL DEFAULT ''");
   await POOL.query("ALTER TABLE report_sources ADD COLUMN IF NOT EXISTS source_role VARCHAR(32) NOT NULL DEFAULT 'reference'");
   await POOL.query("ALTER TABLE report_sources ADD COLUMN IF NOT EXISTS is_current BOOLEAN NOT NULL DEFAULT TRUE");

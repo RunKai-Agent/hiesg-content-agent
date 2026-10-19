@@ -29,7 +29,8 @@ export class ModelAdapter {
   }
 
   calculateCost(usage) {
-    const p = this.pricing || { input: 0, output: 0 };
+    if (!this.pricing) throw new Error("模型费率未配置，不能记为零费用");
+    const p = this.pricing;
     return (usage.inputTokens || 0) * p.input + (usage.outputTokens || 0) * p.output;
   }
 }

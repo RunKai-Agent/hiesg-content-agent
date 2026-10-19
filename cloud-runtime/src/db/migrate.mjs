@@ -61,6 +61,11 @@ async function migrateCurrentSchema() {
   await addColumnIfMissing("reports", "template_id", "VARCHAR(80) NOT NULL DEFAULT 'chengjian-esg-general'");
   await addColumnIfMissing("reports", "template_version", "VARCHAR(32) NOT NULL DEFAULT 'v0.1'");
   await addColumnIfMissing("filing_data", "citation_payload", "JSONB NOT NULL DEFAULT '{}'::jsonb");
+  await addColumnIfMissing("filing_data", "revision", "INT NOT NULL DEFAULT 1");
+  await addColumnIfMissing("draft_versions", "base_filing_revision", "INT NOT NULL DEFAULT 1");
+  await addColumnIfMissing("report_sources", "analysis_status", "VARCHAR(24) NOT NULL DEFAULT 'extracted'");
+  await addColumnIfMissing("report_sources", "analysis_error", "TEXT NOT NULL DEFAULT ''");
+  await addColumnIfMissing("usage_logs", "pricing_snapshot", "JSONB NOT NULL DEFAULT '{}'::jsonb");
   await addColumnIfMissing("draft_versions", "instruction", "TEXT NOT NULL DEFAULT ''");
   await addColumnIfMissing("draft_versions", "rejection_reason", "TEXT NOT NULL DEFAULT ''");
   await addColumnIfMissing("draft_versions", "source_type", "VARCHAR(32) NOT NULL DEFAULT 'ai'");

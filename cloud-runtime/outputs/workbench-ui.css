@@ -1,0 +1,22 @@
+.editor-recovery{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 16px;margin:12px 0;border:1px solid #bed9ce;border-radius:12px;background:#edf7f2;color:#205e51}
+.ops-header-actions{display:flex;gap:12px;align-items:center}.ops-header-actions a{text-decoration:none}
+.pc-kpi-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.team-action-notice{padding:10px 14px;border-radius:10px;background:#e8f4ee;color:#1f6652}
+.team-form .cji-select,.team-controls .cji-select,.team-legacy-row .cji-select{min-width:140px;max-width:220px}.team-member{overflow:visible!important}
+@media(max-width:600px){.pc-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ops-header{flex-wrap:wrap}.ops-header-actions{flex-wrap:wrap}}
+@media(max-width:900px){
+  body .top{display:flex!important;align-items:center;justify-content:flex-start;gap:6px!important;padding:8px!important;flex-wrap:nowrap!important;min-width:0}
+  body .top .brand{flex:0 0 40px!important;width:40px!important;min-width:0!important;margin:0!important}
+  body .top .brand-logo{flex:0 0 38px!important;min-width:0!important;max-width:38px!important;width:38px!important;height:38px!important;object-fit:contain}
+  body .top .brand>div,body .top .brand>span{display:none!important}
+  body .top #navToggle,body .top #aiToggle,body .top #mobileActionToggle{display:inline-flex!important;align-items:center;justify-content:center;width:42px!important;min-width:42px!important;height:40px!important;flex:0 0 42px!important;margin:0!important;padding:0 4px!important;white-space:nowrap;font-size:13px!important;border-radius:10px;border:1px solid #ccd9d5;background:#fff;color:#284b40}
+  body .top .staff-client-switch{flex:1 1 110px!important;min-width:0!important;width:auto!important;max-width:220px!important;margin:0!important}
+  body .top .staff-client-switch .cji-select,body .top .staff-client-switch .cji-select-trigger{min-width:0!important;width:100%!important;height:40px!important}
+  body .top .staff-client-switch label,body .top .top-actions,body .top #professionalOverview,body .top .report-control,body .top #fileAnalysisCard{display:none!important}
+  body .top .staff-client-switch .cji-select-value{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+  body .top #mobileActionMenu{right:8px;top:calc(100% + 4px);max-width:calc(100vw - 16px)}
+  body .top #fileAnalysisCard[open]{display:block!important;position:fixed!important;top:68px!important;left:12px!important;right:12px!important;width:auto!important;max-width:none!important;z-index:160}
+  body .top #fileAnalysisCard[open]>summary{display:none!important}
+  body .top #fileAnalysisCard[open] .top-file-analysis-panel{position:relative!important;left:auto!important;right:auto!important;top:auto!important;width:100%!important;max-width:100%!important;max-height:calc(100dvh - 90px);overflow:auto}
+  body .top .report-switch{display:none!important}
+  body .top .staff-client-switch>span{display:none!important}
+}

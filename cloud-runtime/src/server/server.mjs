@@ -55,6 +55,7 @@ app.use((req, res, next) => {
     || INTERNAL_ONLY_ASSETS.has(pathname.slice(1))) return res.sendStatus(404);
   next();
 });
+app.get("/esg-report-static-view.html", (_, res) => res.redirect(302, "/"));
 app.use(express.static(path.join(ROOT, "outputs"), {
   setHeaders(res) {
     res.setHeader("Cache-Control", "no-store, max-age=0");
@@ -80,13 +81,12 @@ app.get("/", async (_, res) => {
   try {
     const html = await readFile(path.join(ROOT, "outputs", "esg-report-static-view.html"), "utf8");
     const versionedHtml = html
-      .replace('src="/report-template-simple.js"', 'src="/report-template-simple.js?v=20260930-01"')
-      .replace('src="/report-template-professional.js"', 'src="/report-template-professional.js?v=20260930-01"')
-       .replace('src="/app.js"', 'src="/app.js?v=20260930-03"')
-       .replace('src="/ux-v4.js"', 'src="/ux-v4.js?v=20260930-03"')
-      .replace('src="/ai-modes.js"', 'src="/ai-modes.js?v=20260930-03"')
-       .replace('</head>', '<link rel="icon" type="image/png" href="/brand-logo.png"><link rel="stylesheet" href="/draft-overrides.css?v=20260830-04"><link rel="stylesheet" href="/professional-content.css?v=20260902-03"><link rel="stylesheet" href="/formal-filing-ui.css?v=20260929-01"></head>')
-       .replace('</body>', '<script src="/professional-content.js?v=20260930-03" defer></script></body>');
+      .replace(/<script src="\/report-template-(?:simple|professional)\.js" defer><\/script>/g, "")
+       .replace('src="/app.js"', 'src="/app.js?v=20261019-01"')
+       .replace('src="/ux-v4.js"', 'src="/ux-v4.js?v=20261019-01"')
+      .replace('src="/ai-modes.js"', 'src="/ai-modes.js?v=20261019-01"')
+       .replace('</head>', '<link rel="icon" type="image/png" href="/brand-logo.png"><link rel="stylesheet" href="/draft-overrides.css?v=20260830-04"><link rel="stylesheet" href="/professional-content.css?v=20260902-03"><link rel="stylesheet" href="/formal-filing-ui.css?v=20261019-01"><link rel="stylesheet" href="/workbench-ui.css?v=20261019-01"><link rel="stylesheet" href="/choice-select.css?v=20261019-01"><script src="/choice-select.js?v=20261019-01" defer></script></head>')
+       .replace('</body>', '<script src="/workbench-ui.js?v=20261019-01" defer></script><script src="/professional-content.js?v=20261019-01" defer></script></body>');
     res.setHeader("Cache-Control", "no-store, max-age=0");
     res.type("html").send(versionedHtml);
   } catch (e) {

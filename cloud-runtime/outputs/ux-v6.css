@@ -289,21 +289,6 @@ body.chat-window-open{overflow:hidden}
 
 /* Unified product-controlled select: the native select remains for form data and
    application events, while this accessible combobox controls the visible UI. */
-.cji-select{position:relative;display:inline-block;min-width:0;vertical-align:middle}
-.cji-select-native{position:absolute!important;inline-size:1px!important;block-size:1px!important;opacity:0!important;pointer-events:none!important;clip-path:inset(50%)!important}
-.app .cji-select-trigger{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:10px!important;width:100%!important;min-height:40px!important;padding:0 12px!important;border:1px solid #cbdad5!important;border-radius:12px!important;background:#fff!important;color:#273847!important;font:700 13px/1.2 "PingFang SC","Microsoft YaHei",sans-serif!important;text-align:left!important;box-shadow:0 1px 2px rgba(31,53,67,.025)!important;cursor:pointer!important;transition:border-color .16s ease,box-shadow .16s ease,background .16s ease!important}
-.app .cji-select-trigger>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.app .cji-select-trigger>i{width:9px;height:9px;flex:none;margin-right:2px;border-right:2px solid #315565;border-bottom:2px solid #315565;transform:rotate(45deg) translateY(-2px);transition:transform .16s ease;font-size:0}
-.app .cji-select.is-open .cji-select-trigger,.app .cji-select-trigger:focus-visible{border-color:#547484!important;box-shadow:0 0 0 3px rgba(70,111,131,.14)!important;outline:0}
-.app .cji-select.is-open .cji-select-trigger>i{transform:rotate(225deg) translate(-1px,-1px)}
-.app .cji-select-trigger:disabled{cursor:not-allowed!important;opacity:.56!important}
-.cji-select-menu{position:absolute;z-index:320;top:calc(100% + 6px);left:0;display:none;min-width:100%;max-width:min(360px,calc(100vw - 32px));max-height:264px;padding:6px;overflow:auto;border:1px solid #cbd9df;border-radius:12px;background:#fff;box-shadow:0 14px 32px rgba(31,53,67,.17)}
-.cji-select.is-open .cji-select-menu{display:grid;gap:2px}
-.cji-select-option{display:flex;align-items:center;width:100%;min-height:36px;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:#314755;font:650 12px/1.4 "PingFang SC","Microsoft YaHei",sans-serif;text-align:left;cursor:pointer}
-.cji-select-option>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cji-select-option[aria-selected="true"]{background:#d8e7ee;color:#1f4b60;font-weight:800}
-.cji-select-option:hover,.cji-select-option:focus-visible{background:#f0f5f7;outline:0}
-.cji-select-option:disabled{cursor:not-allowed;opacity:.45}
 .file-analysis-role .cji-select,.pc-venue-field .cji-select{display:block;width:100%}
 .file-analysis-role .cji-select-trigger{height:40px!important;border-color:#cfe2db!important;color:#20564c!important;font-size:12px!important}
 .report-switch>.cji-select{width:196px}

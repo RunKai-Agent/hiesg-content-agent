@@ -76,6 +76,8 @@ export async function recordUsage(userId, taskType, usage, { actorUserId = null,
   };
   const actualModel = String(model || imageModel || provider.model || "configured-model").trim();
   const cost = Number(provider.calculateCost(normalized)) || 0;
+  const pricingSnapshot = { model: actualModel, input_price_per_token: provider.pricing.input, output_price_per_token: provider.pricing.output, currency: provider.pricing.currency || process.env.ESG_BILLING_CURRENCY || "部署计价单位", estimated: true };
+  pricingSnapshot.rate_version = crypto.createHash("sha256").update(JSON.stringify(pricingSnapshot)).digest("hex").slice(0, 16);
 
   const client = await POOL.connect();
   try {
@@ -86,9 +88,9 @@ export async function recordUsage(userId, taskType, usage, { actorUserId = null,
       if (!reserved.rows[0]) throw new Error("模型用量预留记录不存在，不能完成记账");
     }
     await client.query(
-      `INSERT INTO usage_logs (user_id, actor_user_id, task_type, provider_id, model, input_tokens, output_tokens, cost)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [userId, actorUserId || userId, taskType, provider.id, actualModel, normalized.inputTokens, normalized.outputTokens, cost],
+      `INSERT INTO usage_logs (user_id, actor_user_id, task_type, provider_id, model, input_tokens, output_tokens, cost, pricing_snapshot)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)`,
+      [userId, actorUserId || userId, taskType, provider.id, actualModel, normalized.inputTokens, normalized.outputTokens, cost, JSON.stringify(pricingSnapshot)],
     );
     if (reservationId) await client.query("DELETE FROM usage_reservations WHERE id = $1 AND user_id = $2", [reservationId, userId]);
     await client.query("COMMIT");
@@ -130,7 +132,7 @@ export async function getAccountOverview(userId) {
     ),
     POOL.query("SELECT COUNT(*)::INT AS report_count FROM reports WHERE user_id = $1 AND status <> 'archived'", [userId]),
     POOL.query(
-      `SELECT task_type, provider_id, model, input_tokens, output_tokens, cost, created_at
+      `SELECT task_type, provider_id, model, input_tokens, output_tokens, cost, pricing_snapshot, created_at
          FROM usage_logs WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20`,
       [userId],
     ),

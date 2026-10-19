@@ -63,7 +63,7 @@ test("offline /generate harness connects template, industry reference, snapshot 
   // Confirm that the context's downstream presentation entry is the current
   // local HTML/PDF export asset, without starting Express or a browser.
   assert.match(server, /express\.static/);
-  assert.match(server, /report-template-professional\.js\?v=20260930-01/);
+  assert.match(server, /workbench-ui\.js\?v=20261019-01/);
   assert.match(template, /2026\.09\.30-final/);
   assert.match(template, /NotoSansSC-Regular\.otf/);
   assert.match(template, /class="page cover"/);

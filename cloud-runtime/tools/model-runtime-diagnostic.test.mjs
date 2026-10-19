@@ -70,6 +70,8 @@ test("DeepSeek Flash 正文路由发送非思考 JSON 请求且不影响资料�
       ESG_DRAFT_MODEL: "deepseek-v4-flash",
       ESG_DRAFT_PROTOCOL: "chat",
       ESG_DRAFT_THINKING_MODE: "disabled",
+      ESG_DRAFT_INPUT_PRICE_PER_TOKEN: "0.000001",
+      ESG_DRAFT_OUTPUT_PRICE_PER_TOKEN: "0.000002",
     } });
     const { generate } = await import("../src/service/model-service.mjs");
     await generate("draft", [{ role: "user", content: "返回JSON" }], { responseFormat: "json_object" });

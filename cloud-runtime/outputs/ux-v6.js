@@ -107,8 +107,32 @@
       const result = await request("/api/filing/reports/" + encodeURIComponent(id) + "/sources");
       if (reportId() !== id || !library.isConnected) return;
       const rows = Array.isArray(result.data) ? result.data : [];
-      library.innerHTML = '<div class="report-source-library-head"><b>报告共享资料</b><span>' + Number(result.count || rows.length) + ' 份 · 所有披露项可用</span></div>' + (rows.length ? '<div class="report-source-list">' + rows.slice(0, 6).map(row => '<div class="report-source-item"><span aria-hidden="true">✓</span><div><b>' + escape(row.fileName || "企业资料") + '</b><small>' + Number(row.extractedChars || 0).toLocaleString() + ' 字 · 已汇入当前报告</small></div></div>').join("") + '</div>' : '<p class="report-source-empty">尚未上传共享资料。上传后，所有披露项的快速填写、深度思考、流程图和配图生成均可引用。</p>');
+      clearTimeout(card._analysisTimer);
+      const pending = rows.some(row => row.analysisStatus === "pending");
+      card._analysisPolls = force ? Number(card._analysisPolls || 0) : 0;
+      if (pending && card._analysisPolls < 20) {
+        card._analysisPolls += 1;
+        card._analysisTimer = setTimeout(() => { if (card.isConnected && reportId() === id) refreshReportSourceLibrary(card, true); }, 3000);
+      }
+      library.innerHTML = '<div class="report-source-library-head"><b>报告共享资料</b><span>' + Number(result.count || rows.length) + ' 份 · 所有披露项可用</span></div>' + (rows.length ? '<div class="report-source-list">' + rows.slice(0, 6).map(row => '<div class="report-source-item"><span aria-hidden="true">✓</span><div><b>' + escape(row.fileName || "企业资料") + '</b><small>' + Number(row.extractedChars || 0).toLocaleString() + ' 字 · 已提取到当前报告</small></div></div>').join("") + '</div>' : '<p class="report-source-empty">尚未上传共享资料。上传后，所有披露项的快速填报可引用。</p>');
       card.dataset.sourceReport = id;
+      rows.slice(0, 6).forEach((row, index) => {
+        const node = library.querySelectorAll(".report-source-item")[index]; if (!node) return;
+        const status = document.createElement("small");
+        status.textContent = row.analysisStatus === "completed" ? "AI摘要已完成" : row.analysisStatus === "failed" ? "AI摘要失败，已提取资料仍可使用" : row.analysisStatus === "pending" ? "AI摘要处理中；可手动刷新状态" : "文字已提取";
+        node.querySelector("div").append(status);
+        const button = document.createElement("button"); button.type = "button"; button.className = "btn";
+        const retry = row.analysisStatus === "failed" || (row.analysisStatus === "pending" && card._analysisPolls >= 20);
+        button.textContent = retry ? "重试摘要" : "刷新状态";
+        button.onclick = async () => {
+          button.disabled = true;
+          try { if (retry) await request(`/api/filing/reports/${encodeURIComponent(id)}/sources/${encodeURIComponent(row.id)}/retry-analysis`, { method: "POST", body: "{}" }); card._analysisPolls = 0; await refreshReportSourceLibrary(card, true); }
+          catch (error) { toast(error.message, "error"); button.disabled = false; }
+        };
+        if (retry || row.analysisStatus === "pending") node.append(button);
+      });
+      const status = $("#fileAnalysisStatus", card);
+      if (status && !pending) status.querySelectorAll(".file-analysis-warning").forEach(node => { if (node.textContent.includes("后台整理")) node.textContent = rows.some(row => row.analysisStatus === "failed") ? "AI摘要未完成，已提取资料仍可使用；可在资料列表重试。" : "AI摘要已完成。"; });
     } catch (error) {
       if (reportId() === id && library.isConnected) library.innerHTML = '<div class="report-source-library-head"><b>报告共享资料</b><span class="is-error">读取失败</span></div>';
     } finally { if (card.dataset.sourceLoading === id) card.dataset.sourceLoading = ""; }
@@ -314,100 +338,19 @@
     cleanDeepCopy(); enhanceTemplatePanel();
   }
 
-  const choiceSelector = "#staffClientSelect, #reportSelect, #drawerReportSelect, #reportPeriod, #enterpriseFileRole, [data-pc-venue], .report-modal select[name=period]";
-  let openChoice = null;
-  const closeChoice = wrapper => {
-    const target = wrapper || openChoice;
-    if (!target) return;
-    target.classList.remove("is-open");
-    target.querySelector(".cji-select-trigger")?.setAttribute("aria-expanded", "false");
-    if (openChoice === target) openChoice = null;
-  };
-  const closeAllChoices = except => document.querySelectorAll(".cji-select.is-open").forEach(wrapper => { if (wrapper !== except) closeChoice(wrapper); });
-  const choiceSignature = select => [...select.options].map(option => `${option.value}\\u0000${option.text}\\u0000${option.disabled ? "1" : "0"}`).join("\\u0001");
-  function syncChoiceSelect(select) {
-    const wrapper = select.previousElementSibling;
-    if (!wrapper?.classList.contains("cji-select") || wrapper._nativeSelect !== select) return;
-    const trigger = $(".cji-select-trigger", wrapper), selected = select.selectedOptions?.[0] || select.options[0];
-    trigger.querySelector(".cji-select-value").textContent = selected?.textContent?.trim() || "请选择";
-    trigger.disabled = select.disabled;
-    trigger.setAttribute("aria-disabled", String(Boolean(select.disabled)));
-    const signature = choiceSignature(select);
-    if (wrapper.dataset.choiceSignature === signature) {
-      wrapper.querySelectorAll(".cji-select-option").forEach(option => option.setAttribute("aria-selected", String(option.dataset.value === select.value)));
-      return;
-    }
-    wrapper.dataset.choiceSignature = signature;
-    const menu = $(".cji-select-menu", wrapper);
-    menu.replaceChildren(...[...select.options].map((option, index) => {
-      const item = document.createElement("button");
-      item.type = "button"; item.className = "cji-select-option"; item.dataset.value = option.value; item.dataset.index = String(index);
-      item.setAttribute("role", "option"); item.setAttribute("aria-selected", String(option.value === select.value)); item.disabled = option.disabled;
-      item.innerHTML = `<span>${escape(option.textContent || "")}</span>`;
-      item.onclick = () => {
-        if (option.disabled) return;
-        select.value = option.value;
-        select.dispatchEvent(new Event("change", { bubbles: true }));
-        syncChoiceSelect(select); closeChoice(wrapper); trigger.focus();
-      };
-      item.onkeydown = event => {
-        const options = [...menu.querySelectorAll(".cji-select-option:not(:disabled)")];
-        const at = options.indexOf(item);
-        if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); options[(at + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length]?.focus(); }
-        else if (event.key === "Home") { event.preventDefault(); options[0]?.focus(); }
-        else if (event.key === "End") { event.preventDefault(); options.at(-1)?.focus(); }
-        else if (event.key === "Escape") { event.preventDefault(); closeChoice(wrapper); trigger.focus(); }
-        else if (event.key === "Tab") closeChoice(wrapper);
-      };
-      return item;
-    }));
-  }
-  function makeChoiceSelect(select) {
-    if (select.dataset.cjiChoice === "1") return syncChoiceSelect(select);
-    const wrapper = document.createElement("div");
-    wrapper.className = "cji-select";
-    if (select.matches("#enterpriseFileRole")) wrapper.classList.add("cji-select--file-role");
-    if (select.matches("[data-pc-venue]")) wrapper.classList.add("cji-select--venue");
-    const listId = `cji-choice-${Math.random().toString(36).slice(2, 10)}`;
-    wrapper.innerHTML = `<button type="button" class="cji-select-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="${listId}"><span class="cji-select-value"></span><i aria-hidden="true"></i></button><div class="cji-select-menu" id="${listId}" role="listbox"></div>`;
-    wrapper._nativeSelect = select;
-    select.before(wrapper);
-    select.dataset.cjiChoice = "1";
-    select.classList.add("cji-select-native");
-    select.tabIndex = -1;
-    select.setAttribute("aria-hidden", "true");
-    const trigger = $(".cji-select-trigger", wrapper), menu = $(".cji-select-menu", wrapper);
-    const open = focusSelected => {
-      if (select.disabled) return;
-      syncChoiceSelect(select); closeAllChoices(wrapper); wrapper.classList.add("is-open"); openChoice = wrapper;
-      trigger.setAttribute("aria-expanded", "true");
-      if (focusSelected) (menu.querySelector('[aria-selected="true"]') || menu.querySelector(".cji-select-option:not(:disabled)"))?.focus();
-    };
-    trigger.onclick = event => { event.stopPropagation(); wrapper.classList.contains("is-open") ? closeChoice(wrapper) : open(false); };
-    trigger.onkeydown = event => {
-      if (["ArrowDown", "ArrowUp", "Enter", " "].includes(event.key)) { event.preventDefault(); open(event.key !== " "); }
-      else if (event.key === "Escape") closeChoice(wrapper);
-    };
-    select.addEventListener("change", () => syncChoiceSelect(select));
-    syncChoiceSelect(select);
-  }
-  function ensureChoiceSelects() {
-    document.querySelectorAll(".cji-select").forEach(wrapper => { if (!wrapper._nativeSelect?.isConnected || wrapper.nextElementSibling !== wrapper._nativeSelect) { if (openChoice === wrapper) openChoice = null; wrapper.remove(); } });
-    document.querySelectorAll(choiceSelector).forEach(makeChoiceSelect);
-  }
+  const ensureChoiceSelects = () => window.chengjianInitChoices?.();
   document.addEventListener("click", event => {
-    if (!event.target.closest(".cji-select")) closeAllChoices();
     const fileCard = $("#fileAnalysisCard");
     if (fileCard?.open && !fileCard.contains(event.target)) fileCard.open = false;
   });
   document.addEventListener("keydown", event => {
     if (event.key !== "Escape") return;
-    closeAllChoices();
+    window.chengjianCloseChoices?.();
     const fileCard = $("#fileAnalysisCard");
     if (fileCard?.open) { fileCard.open = false; $("summary", fileCard)?.focus(); }
   });
 
-  function enhance() { ensureFileAnalysisCard(); ensureChatToolbar(); makeSubgroups(); tuneCopy(); ensureChoiceSelects(); }
+  function enhance() { ensureFileAnalysisCard(); ensureChatToolbar(); makeSubgroups(); tuneCopy(); ensureChoiceSelects(); window.chengjianEnsureMobileActions?.(); }
   function revealActivePath() {
     const active = $(".tree-item.active"); if (!active) return;
     const sub = active.closest(".tree-subgroup"), group = active.closest(".tree-group");
@@ -422,12 +365,19 @@
     if (card) card.open = true;
     setTimeout(() => input?.click(), 80);
   });
+  window.addEventListener("chengjian:open-upload", () => {
+    ensureFileAnalysisCard();
+    const card = $("#fileAnalysisCard"); if (card) card.open = true;
+    $("#enterpriseFileInput")?.click();
+  });
+  window.addEventListener("chengjian:filing-saved", scheduleTree);
   document.addEventListener("change", event => { if (event.target.matches("#reportSelect, #drawerReportSelect")) setTimeout(() => { enhance(); refreshTreeProgress(); }, 240); });
   document.addEventListener("click", event => { if (event.target.closest(".tree-item")) setTimeout(revealActivePath, 60); if (event.target.closest("#saveButton, #completeButton, #send, [data-adopt], [data-reject]")) scheduleTree(); });
   const observer = new MutationObserver(() => { clearTimeout(observer.timer); observer.timer = setTimeout(enhance, 180); }); observer.observe(document.body, { childList: true, subtree: true });
   window.addEventListener("load", () => setTimeout(() => { enhance(); refreshTreeProgress(); }, 280));
 })();
 if (!document.querySelector('link[data-ux-v7-responsive]')) { const style = document.createElement("link"); style.rel = "stylesheet"; style.href = "/ux-v7-responsive.css?v=20260830-02"; style.dataset.uxV7Responsive = "1"; document.head.append(style); }
+window.chengjianEnsureMobileActions = () => {
 if (!document.querySelector('#mobileActionToggle')) {
   const top = document.querySelector('.top');
   if (top) {
@@ -435,11 +385,15 @@ if (!document.querySelector('#mobileActionToggle')) {
     toggle.type = 'button'; toggle.id = 'mobileActionToggle'; toggle.className = 'mobile-action-toggle';
     toggle.setAttribute('aria-label', '打开更多报告操作'); toggle.setAttribute('aria-controls', 'mobileActionMenu'); toggle.setAttribute('aria-expanded', 'false'); toggle.textContent = '⋯';
     const menu = document.createElement('div'); menu.id = 'mobileActionMenu'; menu.className = 'mobile-action-menu'; menu.setAttribute('role', 'menu');
-    menu.innerHTML = '<button type="button" role="menuitem" data-mobile-action="preview">预览与打印</button><button type="button" role="menuitem" data-mobile-action="exportWord">导出 Word</button><button type="button" role="menuitem" data-mobile-action="logout">退出登录</button>';
+    menu.innerHTML = '<button type="button" role="menuitem" data-mobile-action="professionalOverview">报告总览</button><button type="button" role="menuitem" data-mobile-action="createReport">新建报告</button><button type="button" role="menuitem" data-mobile-action="upload">企业资料分析</button><button type="button" role="menuitem" data-mobile-action="preview">预览与打印</button><button type="button" role="menuitem" data-mobile-action="exportWord">导出 Word</button><button type="button" role="menuitem" data-mobile-action="accountCenter">账号中心</button><button type="button" role="menuitem" data-mobile-action="logout">退出登录</button>';
     top.append(toggle, menu);
     const close = () => { menu.classList.remove('open'); toggle.setAttribute('aria-expanded', 'false'); };
+    const escapeMenu = event => { if (event.key === 'Escape' && menu.classList.contains('open')) { event.preventDefault(); event.stopPropagation(); close(); toggle.focus(); } };
+    toggle.addEventListener('keydown', escapeMenu); menu.addEventListener('keydown', escapeMenu);
     toggle.addEventListener('click', event => { event.stopPropagation(); const open = !menu.classList.contains('open'); menu.classList.toggle('open', open); toggle.setAttribute('aria-expanded', String(open)); });
-    menu.addEventListener('click', event => { const action = event.target.closest('[data-mobile-action]')?.dataset.mobileAction; if (!action) return; close(); document.getElementById(action)?.click(); });
+    menu.addEventListener('click', event => { event.stopPropagation(); const action = event.target.closest('[data-mobile-action]')?.dataset.mobileAction; if (!action) return; close(); toggle.focus(); if (action === 'upload') { const card = document.getElementById('fileAnalysisCard'); if (card) card.open = true; } else document.getElementById(action)?.click(); });
     document.addEventListener('click', event => { if (!event.target.closest('#mobileActionToggle, #mobileActionMenu')) close(); });
   }
 }
+};
+window.chengjianEnsureMobileActions();

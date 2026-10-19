@@ -104,7 +104,10 @@
     const select = $("#reportSelect"); const option = select?.selectedOptions?.[0];
     const name = option?.textContent || $("#reportName")?.value || "当前报告";
     const year = $("#reportYear")?.value || ""; const period = $("#reportPeriod")?.value || "";
-    $(".ux-report-name", card).textContent = name; $(".ux-report-meta", card).textContent = [year, period].filter(Boolean).join(" · ") || "报告设置";
+    const meta = [year, period].filter(Boolean).join(" · ") || "报告设置";
+    const nameNode = $(".ux-report-name", card), metaNode = $(".ux-report-meta", card);
+    if (nameNode.textContent !== name) nameNode.textContent = name;
+    if (metaNode.textContent !== meta) metaNode.textContent = meta;
   }
   async function openArchiveDialog() {
     try {
@@ -159,7 +162,7 @@
   async function renderTreeState() {
     const reportId = $("#reportSelect")?.value; const tree = $("#tree"); if (!reportId || !tree || tree.dataset.loading === reportId) return; tree.dataset.loading = reportId;
     try {
-      const result = await request(`/api/filing/?reportId=${encodeURIComponent(reportId)}`); const rows = new Map((result.data || []).map(row => [String(row.item_id), row])); const topics = new Map(); let done = 0;
+      const result = (window.chengjianGetFilingRows ? { data: window.chengjianGetFilingRows() } : await request(`/api/filing/?reportId=${encodeURIComponent(reportId)}`)); const rows = new Map((result.data || []).map(row => [String(row.item_id), row])); const topics = new Map(); let done = 0;
       const catalog = visibleItems();
       tree.querySelectorAll(".tree-item").forEach(button => { const item = catalog.find(row => String(row.id) === button.dataset.id); const state = statusOf(rows.get(button.dataset.id) || {}); button.classList.remove("s-done", "s-review", "s-draft"); if (state === "done") button.classList.add("s-done"); const serial = item ? (catalog.filter(row => row.l1 === item.l1 && row.l2 === item.l2).findIndex(row => String(row.id) === String(item.id)) + 1) : ""; button.title = item ? `${item.item}（参考模板第 ${item.pageIndex} 页）` : ""; button.innerHTML = `<i class="dot"></i><span class="tree-index">${serial}</span><span class="tree-label">${escape(item?.item || button.textContent)}</span>`; const key = `${item?.l1}|${item?.l2}`; const value = topics.get(key) || { done: 0, total: 0 }; value.total += 1; value.done += state === "done" ? 1 : 0; topics.set(key, value); if (state === "done") done += 1; });
       tree.querySelectorAll(".tree-topic").forEach(node => { const item = node.nextElementSibling && catalog.find(row => String(row.id) === node.nextElementSibling.dataset.id); const value = topics.get(`${item?.l1}|${item?.l2}`); if (value) node.innerHTML = `<span>${escape(item.l2)}</span><span class="topic-count">${value.done}/${value.total}</span>`; });
@@ -175,12 +178,19 @@
     compactReportCard(); collapseContextCard(); addTemplatePanel(); simplifyAssistantHeader(); stabilizeAssistantPanel(); removeDuplicateAssistantIntro(); compactChat(); renderTreeState();
   }
   const refreshTree = () => { const tree = $("#tree"); if (tree) tree.dataset.loading = ""; setTimeout(renderTreeState, 180); };
+  window.addEventListener("chengjian:filing-saved", refreshTree);
   window.addEventListener("chengjian:ready", () => setTimeout(() => { enhance(); refreshTree(); }, 40));
   document.addEventListener("change", event => { if (event.target.matches("#reportSelect, #drawerReportSelect")) refreshTree(); });
   document.addEventListener("click", event => { if (event.target.closest("#saveButton, #completeButton, #send, [data-adopt], [data-reject]")) refreshTree(); });
   document.addEventListener("click", event => { const image = event.target.closest(".asset-candidate img, .asset-gallery img"); if (image) openAssetPreview(image); });
-  const observer = new MutationObserver(() => requestAnimationFrame(enhance)); observer.observe(document.body, { childList: true, subtree: true }); window.addEventListener("load", () => setTimeout(enhance, 80));
+  let enhancementFrame = 0;
+  const observer = new MutationObserver(() => {
+    if (enhancementFrame) return;
+    enhancementFrame = requestAnimationFrame(() => { enhancementFrame = 0; enhance(); });
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  window.addEventListener("load", () => setTimeout(enhance, 80));
   if (!document.querySelector('link[data-ux-v5]')) { const style = document.createElement("link"); style.rel = "stylesheet"; style.href = "/ux-v5.css?v=20260909-01"; style.dataset.uxV5 = "1"; document.head.append(style); }
   if (!document.querySelector('link[data-ux-v5-overrides]')) { const style = document.createElement("link"); style.rel = "stylesheet"; style.href = "/ux-v5-overrides.css?v=20260914-03"; style.dataset.uxV5Overrides = "1"; document.head.append(style); }
-  if (!document.querySelector('script[data-ux-v5]')) { const script = document.createElement("script"); script.src = "/ux-v5.js?v=20260930-03"; script.defer = true; script.dataset.uxV5 = "1"; document.head.append(script); }
+  if (!document.querySelector('script[data-ux-v5]')) { const script = document.createElement("script"); script.src = "/ux-v5.js?v=20261019-01"; script.defer = true; script.dataset.uxV5 = "1"; document.head.append(script); }
 })();

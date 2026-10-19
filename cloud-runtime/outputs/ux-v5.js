@@ -357,7 +357,7 @@
   }
   function updateQuickSummary(mask, existing = new Map()) {
     const selected = selectionFrom(mask), filled = selected.filter(item => existing.get(String(item.id))?.content?.trim()).length;
-    const node = $("#qfSummary", mask); if (node) node.innerHTML = `<b>已选 ${selected.length} 项</b><span>${filled} 项已有正文 · ${selected.length - filled} 项待快速填写</span>`;
+    const node = $("#qfSummary", mask); if (node) node.innerHTML = `<b>已选 ${selected.length} 项</b><span>${filled} 项已有正文 · ${selected.length - filled} 项待生成正文</span>`;
   }
 
   async function revealQuickContent(text, runId) {
@@ -615,7 +615,7 @@
       const rowsHaveData = rows.some(row => Object.entries(row || {}).some(([key, cell]) => !["metric", "indicator", "name"].includes(key) && String(cell || "").trim()));
       if (rowsHaveData) { counts.tables += 1; reminders.push(`${item.item}数据表已自动创建并填写`); }
       else if (templateRows.length) {
-        await request(`/api/filing/reports/${encodeURIComponent(report)}/items/${encodeURIComponent(item.id)}/context`, { method: "PUT", body: JSON.stringify({ inputs: context.inputs || [], table: { columns: [{ key: "metric", label: "指标 / 披露项" }, { key: "value", label: "报告期数值 / 描述" }, { key: "unit", label: "单位" }, { key: "series", label: "统计期间 / 系列" }, { key: "note", label: "数据口径 / 备注" }], rows: templateRows } }) });
+        await request(`/api/filing/reports/${encodeURIComponent(report)}/items/${encodeURIComponent(item.id)}/context`, { method: "PUT", body: JSON.stringify({ table: { columns: [{ key: "metric", label: "指标 / 披露项" }, { key: "value", label: "报告期数值 / 描述" }, { key: "unit", label: "单位" }, { key: "series", label: "统计期间 / 系列" }, { key: "note", label: "数据口径 / 备注" }], rows: templateRows } }) });
         counts.tables += 1; reminders.push(`${item.item}已生成表格结构，数值需核实`);
       } else if (rows.length) reminders.push(`${item.item}已有空表结构，已保留现有结构`);
       else reminders.push(`${item.item}暂无可用数据表结构，请手动补充表格`);
@@ -779,5 +779,5 @@
   observer.observe(document.body, { childList: true, subtree: true });
   window.addEventListener("load", () => setTimeout(enhance, 240));
 })();
-if (!document.querySelector('link[data-ux-v6]')) { const style = document.createElement("link"); style.rel = "stylesheet"; style.href = "/ux-v6.css?v=20260928-01"; style.dataset.uxV6 = "1"; document.head.append(style); }
-if (!document.querySelector('script[data-ux-v6]')) { const script = document.createElement("script"); script.src = "/ux-v6.js?v=20260930-03"; script.defer = true; script.dataset.uxV6 = "1"; document.head.append(script); }
+if (!document.querySelector('link[data-ux-v6]')) { const style = document.createElement("link"); style.rel = "stylesheet"; style.href = "/ux-v6.css?v=20261019-01"; style.dataset.uxV6 = "1"; document.head.append(style); }
+if (!document.querySelector('script[data-ux-v6]')) { const script = document.createElement("script"); script.src = "/ux-v6.js?v=20261019-01"; script.defer = true; script.dataset.uxV6 = "1"; document.head.append(script); }

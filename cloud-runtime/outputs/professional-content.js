@@ -5,7 +5,6 @@
   const text = value => String(value ?? "").replace(/\s+/gu, " ").trim();
   const reportId = () => $("#reportSelect")?.value || "";
   const token = () => sessionStorage.getItem("chengjian_token") || "";
-  const venueKey = id => `chengjian_listing_venue_${id}`;
   const venues = ["未确认", "上交所", "深交所", "北交所", "非上市企业"];
   const compilationGroups = [
     { label: "主体与范围", keys: ["report-overview", "report-scope", "report-period", "report-basis", "data-note"] },
@@ -226,8 +225,8 @@
     };
   }
 
-  function currentVenue(id, compilationText) {
-    const saved = localStorage.getItem(venueKey(id));
+  function currentVenue(id, compilationText, stored) {
+    const saved = stored;
     if (saved && venues.includes(saved)) return saved;
     return venues.find(venue => venue !== "未确认" && compilationText.includes(venue)) || "未确认";
   }
@@ -246,35 +245,22 @@
     return `<div class="pc-progress"><i style="width:${Math.min(100, Math.max(0, ratio))}%"></i></div><small>${ratio}%</small>`;
   }
 
-  function render(summary) {
+function render(summary) {
     const report = summary.report || {};
-    const id = report.id || reportId();
-    const venue = currentVenue(id, summary.compilationText);
-    const company = report.company_name || report.companyName || "待填写企业";
-    const year = report.report_year || report.reportYear || "—";
-    const period = report.report_period || report.reportPeriod || "年度";
-    const formalRisk = summary.review + summary.notStarted + summary.placeholderCount;
-    const chapters = summary.chapters.map(chapter => `<div class="pc-chapter-row"><div class="pc-chapter-name"><b>${escape(chapter.name)}</b><span>${chapter.confirmed}/${chapter.total} 已确认 · ${chapter.data} 项有数据表</span></div><div class="pc-chapter-meter">${progressBar(chapter.confirmed, chapter.total)}</div></div>`).join("");
+    const venue = currentVenue(report.id || reportId(), summary.compilationText, report.listing_place);
+    const chapters = summary.chapters.map(chapter => `<div class="pc-chapter-row"><div class="pc-chapter-name"><b>${escape(chapter.name)}</b><span>${chapter.filled}/${chapter.total} 已填写 · ${chapter.data} 项有数据表</span></div><div class="pc-chapter-meter">${progressBar(chapter.filled, chapter.total)}</div></div>`).join("");
     const standards = standardCatalog.map(entry => {
       const state = frameworkStatus(entry, summary, venue);
       const mapped = Number(summary.standardCounts?.[entry.key] || 0);
-      const ready = state === "已登记" || state.startsWith("已登记") || (entry.key === "exchange" && venue !== "未确认");
-      return `<article class="pc-standard-card"><div><b>${escape(entry.label)}</b><small>${escape(entry.note)}</small><small class="pc-standard-count">${mapped ? `${mapped} 个披露项有具体映射` : "当前报告尚无具体条款映射"}</small><button type="button" class="pc-standard-link" data-pc-standard-filter="standard-${escape(entry.key)}" aria-label="查看${escape(entry.label)}的映射项">查看映射</button></div><span class="pc-standard-status ${ready ? "ready" : "pending"}">${escape(state)}</span></article>`;
+      return `<article class="pc-standard-card"><div><b>${escape(entry.label)}</b><small>${escape(entry.note)}</small><small class="pc-standard-count">${mapped ? `${mapped} 个披露项有具体映射` : "当前报告尚无具体条款映射"}</small></div><span class="pc-standard-status">${escape(state)}</span></article>`;
     }).join("");
-    const standardFilterOptions = standardCatalog.map(entry => `<option value="standard-${escape(entry.key)}">${escape(entry.label)}</option>`).join("");
-    const risks = summary.riskItems.length
-      ? summary.riskItems.map(entry => `<button type="button" class="pc-risk-row" data-pc-item="${escape(entry.item.id)}"><span class="pc-risk-dot ${entry.filled ? "warning" : "empty"}"></span><span><b>${escape(entry.item.item)}</b><small>${entry.filled ? (entry.isConfirmed ? "含占位内容或证据待补" : "已生成，等待企业复核") : "尚未开始"}</small></span><i>查看</i></button>`).join("")
-      : `<div class="pc-empty"><b>当前没有待处理风险</b><span>当报告存在未填、待复核或待核实内容时，会在这里集中显示。</span></div>`;
-    const auditRows = summary.auditItems.length
-      ? summary.auditItems.map(entry => {
-        const statusText = entry.needs.length ? entry.needs.slice(0, 2).join(" · ") : "标准、指标与证据初步齐备";
-        const tagText = [...entry.tags, ...entry.standardKeys.map(key => `standard-${key}`)].join(" ");
-        const referenceText = entry.standardRefs.length ? entry.standardRefs.join(" · ") : "尚无具体条款记录";
-        return `<button type="button" class="pc-audit-row" data-pc-item="${escape(entry.item.id)}" data-audit-tags="${escape(tagText)}"><span class="pc-audit-state ${entry.tags.includes("ready") ? "ready" : entry.tags.includes("missing-data") ? "empty" : "warning"}">${entry.tags.includes("ready") ? "可核查" : entry.tags.includes("missing-data") ? "待填" : "待补"}</span><span class="pc-audit-main"><b>${escape(entry.item.item)}</b><small>${escape(statusText)}</small><em>${entry.parts.standards.length} 标准 · ${entry.parts.metrics.length} 指标 · ${entry.parts.evidence.length} 证据</em><small class="pc-audit-reference" title="${escape(referenceText)}">${escape(referenceText)}</small></span><i>进入</i></button>`;
-      }).join("")
-      : `<div class="pc-empty"><b>暂无审计记录</b><span>完成填报或建立标准映射后，这里会显示下一步。</span></div>`;
-    const venueOptions = venues.map(option => `<option value="${escape(option)}" ${option === venue ? "selected" : ""}>${escape(option)}</option>`).join("");
-    return `<div class="pc-overview-overlay" id="pcOverviewOverlay"><section class="pc-overview-dialog" role="dialog" aria-modal="true" aria-labelledby="pcOverviewTitle"><header class="pc-overview-header"><div><span class="pc-eyebrow">REPORT CONTROL ROOM</span><h2 id="pcOverviewTitle">报告总览</h2><p>${escape(company)} · ${escape(year)} ${escape(period)} · 先看全局，再进入具体披露项</p></div><div class="pc-overview-actions"><button type="button" class="btn" data-pc-refresh>刷新</button><button type="button" class="btn" data-pc-close aria-label="关闭报告总览">关闭</button></div></header><div class="pc-overview-body"><section class="pc-overview-hero"><div><span class="pc-eyebrow">PROFESSIONAL CONTENT CHECK</span><h3>把标准、数据和证据放在同一张工作台上</h3><p>总览只统计当前报告已落地的信息；“规则库已纳入”不等同于企业已采用，上市地和编制依据请在正式披露前确认。</p></div><label class="pc-venue-field"><span>上市地 / 适用场景</span><select data-pc-venue aria-label="选择上市地或适用场景">${venueOptions}</select><small>用于提示适用的交易所可持续发展报告规则，不会自动替代人工判断。</small></label><div class="pc-profile-progress"><div><b>编制档案</b><strong>${summary.compilationCount}/${compilationTotal()}</strong><small>${summary.compilationCount === compilationTotal() ? "报告级口径已完整" : `还有 ${Math.max(compilationTotal() - summary.compilationCount, 0)} 项待补充`}</small></div><button type="button" class="btn" data-pc-open-profile>完善档案</button></div></section><section class="pc-kpi-grid"><article class="pc-kpi"><span>披露目录</span><b>${summary.total}</b><small>项模板事项</small></article><article class="pc-kpi ready"><span>已确认</span><b>${summary.confirmed}</b><small>项已完成复核</small></article><article class="pc-kpi warning"><span>待复核</span><b>${summary.review}</b><small>项已有内容待确认</small></article><article class="pc-kpi data"><span>数据准备</span><b>${summary.dataItems}</b><small>项已有结构化数据表 · ${summary.valueDataItems} 项已有值</small></article><article class="pc-kpi"><span>证据回链</span><b>${summary.evidenceItems}</b><small>项有标准/证据映射</small></article><article class="pc-kpi risk"><span>发布风险</span><b>${formalRisk}</b><small>待开始 ${summary.notStarted} · 占位/待确认 ${summary.placeholderCount}</small></article></section><div class="pc-overview-grid"><section class="pc-panel pc-chapters"><div class="pc-panel-head"><div><span class="pc-eyebrow">01 · COVERAGE</span><h3>章节完成度</h3></div><span class="pc-panel-note">已确认 / 总项数</span></div>${chapters || `<div class="pc-empty"><b>尚未读取模板目录</b><span>登录后会显示章节级完成度。</span></div>`}</section><section class="pc-panel pc-standards"><div class="pc-panel-head"><div><span class="pc-eyebrow">02 · FRAMEWORK REGISTER</span><h3>标准登记</h3></div><span class="pc-panel-note">适用性待确认</span></div><div class="pc-standard-list">${standards}</div></section><section class="pc-panel pc-data-panel"><div class="pc-panel-head"><div><span class="pc-eyebrow">03 · DATA & EVIDENCE</span><h3>数据与证据</h3></div><span class="pc-panel-note">用于内部审核</span></div><div class="pc-data-facts"><div><b>${summary.valueDataItems}</b><span>已有值的数据项</span></div><div><b>${summary.numericValues}</b><span>已识别数值</span></div><div><b>${summary.sourceCount}</b><span>报告资料</span></div><div><b>${summary.compilationCount}</b><span>编制依据记录</span></div></div><p class="pc-data-note">数据项应同时具备数值或描述、单位、统计期间、组织边界、计算方法和来源/复核责任；当前未填数值不会由系统补写。</p></section><section class="pc-panel pc-audit-panel"><div class="pc-panel-head"><div><span class="pc-eyebrow">04 · COVERAGE AUDIT</span><h3>标准 / 指标 / 证据清单</h3></div><span class="pc-panel-note" data-pc-audit-count>${summary.auditItems.length} 项待查看</span></div><div class="pc-audit-toolbar"><label>筛选<select data-pc-audit-filter aria-label="筛选标准指标证据清单"><option value="all">全部</option><option value="missing-data">待填数据</option><option value="missing-standard">待补标准</option><option value="missing-metric">待补指标</option><option value="missing-evidence">待补证据</option><option value="pending-review">待复核</option><option value="ready">可核查</option><optgroup label="按标准">${standardFilterOptions}</optgroup></select></label><span>点击条目进入原披露项</span></div><div class="pc-audit-list">${auditRows}</div><div class="pc-empty pc-audit-empty" data-pc-audit-empty hidden><b>当前筛选没有具体映射</b><span>可切换“全部”，或先在原披露项中补充标准映射。</span></div></section><section class="pc-panel pc-risks"><div class="pc-panel-head"><div><span class="pc-eyebrow">05 · REVIEW QUEUE</span><h3>优先处理</h3></div><span class="pc-panel-note">最多显示 7 项</span></div><div class="pc-risk-list">${risks}</div></section></div></div><footer class="pc-overview-footer"><span>专业化看板 · 仅作内部填报与复核辅助，不替代法规判断、董事会审议或外部鉴证。</span><button type="button" class="btn primary" data-pc-close>返回填报</button></footer></section></div>`;
+    const options = venues.map(option => `<option value="${escape(option)}" ${option === venue ? "selected" : ""}>${escape(option)}</option>`).join("");
+    return `<div class="pc-overview-overlay" id="pcOverviewOverlay"><section class="pc-overview-dialog" role="dialog" aria-modal="true" aria-labelledby="pcOverviewTitle">
+      <header class="pc-overview-header"><div><span class="pc-eyebrow">REPORT CONTROL ROOM</span><h2 id="pcOverviewTitle">报告总览</h2><p>${escape(report.company_name || "待填写企业")} · ${escape(report.report_year || "")} ${escape(report.report_period || "年度")}</p></div><div class="pc-overview-actions"><button type="button" class="btn" data-pc-refresh>刷新</button><button type="button" class="btn" data-pc-close>关闭</button></div></header>
+      <div class="pc-overview-body"><section class="pc-overview-hero"><div><span class="pc-eyebrow">REPORT WORKSPACE</span><h3>标准、数据与报告内容</h3><p>总览仅统计当前报告已填写的信息；标准登记不等于企业已采纳相应编制依据。</p></div><label class="pc-venue-field"><span>上市地 / 适用场景</span><select data-pc-venue aria-label="选择上市地或适用场景">${options}</select><small>选择保存至当前报告，用于适用规则提示。</small></label><div class="pc-profile-progress"><div><b>编制档案</b><strong>${summary.compilationCount}/${compilationTotal()}</strong></div><button type="button" class="btn" data-pc-open-profile>完善档案</button></div></section>
+      <section class="pc-kpi-grid"><article class="pc-kpi"><span>披露目录</span><b>${summary.total}</b><small>项模板事项</small></article><article class="pc-kpi ready"><span>已填写</span><b>${summary.filled}</b><small>项进入报告正文</small></article><article class="pc-kpi data"><span>已有数据</span><b>${summary.valueDataItems}</b><small>项有有效数据值</small></article><article class="pc-kpi"><span>报告资料</span><b>${summary.sourceCount}</b><small>份共享资料</small></article></section>
+      <div class="pc-overview-grid"><section class="pc-panel pc-chapters"><div class="pc-panel-head"><h3>章节完成度</h3><span class="pc-panel-note">已填写 / 总项数</span></div>${chapters}</section><section class="pc-panel pc-standards"><div class="pc-panel-head"><h3>标准登记</h3><span class="pc-panel-note">标准登记信息</span></div><div class="pc-standard-list">${standards}</div></section><section class="pc-panel pc-data-panel"><div class="pc-panel-head"><h3>数据与证据</h3><span class="pc-panel-note">数据概览</span></div><div class="pc-data-facts"><div><b>${summary.valueDataItems}</b><span>已有值的数据项</span></div><div><b>${summary.numericValues}</b><span>已识别数值</span></div><div><b>${summary.sourceCount}</b><span>报告资料</span></div><div><b>${summary.compilationCount}</b><span>编制依据记录</span></div></div><p class="pc-data-note">数据项应同时具备数值或描述、单位、统计期间、组织边界、计算方法和来源；当前未填数值不会由系统补写。</p></section></div></div>
+      <footer class="pc-overview-footer"><span>报告预览直接使用已填写的披露项；未填写项目不会出现在最终报告中。</span><button type="button" class="btn primary" data-pc-close>返回填报</button></footer></section></div>`;
   }
 
   const compilationLabels = {
@@ -418,7 +404,6 @@
       if (!overlay) return;
       overlay.outerHTML = render(summary);
       const current = $("#pcOverviewOverlay");
-      current.querySelectorAll(".pc-audit-panel,.pc-risks,.pc-kpi.warning,.pc-kpi.risk").forEach(node => node.remove());
       const filledKpi = current.querySelector(".pc-kpi.ready");
       if (filledKpi) filledKpi.innerHTML = `<span>已填写</span><b>${summary.filled}</b><small>项进入报告正文</small>`;
       current.querySelector(".pc-panel-note")?.replaceChildren(document.createTextNode("已填写 / 总项数"));
@@ -446,34 +431,11 @@
         const itemButton = event.target.closest("[data-pc-item]");
         if (itemButton && typeof window.chengjianNavigateToItem === "function") { close(); window.chengjianNavigateToItem(itemButton.dataset.pcItem); }
       });
-      current.querySelector("[data-pc-venue]")?.addEventListener("change", event => {
-        localStorage.setItem(venueKey(id), event.target.value);
-        notify("上市地选择已保存，仅用于标准登记提示", "success");
+      current.querySelector("[data-pc-venue]")?.addEventListener("change", async event => {
+        try { await request(`/api/filing/reports/${encodeURIComponent(id)}/listing-place`, { method: "PATCH", body: JSON.stringify({ listingPlace: event.target.value }) }); }
+        catch (error) { notify(error.message, "error"); close(); openOverview(); return; }
+        notify("上市地已保存到当前报告", "success");
       });
-      const auditFilter = current.querySelector("[data-pc-audit-filter]");
-      const auditCount = current.querySelector("[data-pc-audit-count]");
-      const applyAuditFilter = value => {
-        let visible = 0;
-        const auditRows = current.querySelectorAll(".pc-audit-row");
-        auditRows.forEach(row => {
-          const show = value === "all" || row.dataset.auditTags.split(" ").includes(value);
-          row.hidden = !show;
-          if (show) visible += 1;
-        });
-        if (auditCount) auditCount.textContent = `${visible} 项显示中`;
-        const empty = current.querySelector("[data-pc-audit-empty]");
-        if (empty) empty.hidden = auditRows.length === 0 || visible > 0;
-      };
-      auditFilter?.addEventListener("change", event => applyAuditFilter(event.target.value));
-      applyAuditFilter(auditFilter?.value || "all");
-      current.querySelectorAll("[data-pc-standard-filter]").forEach(button => button.addEventListener("click", event => {
-        const filter = event.currentTarget.dataset.pcStandardFilter;
-        if (auditFilter && filter) {
-          auditFilter.value = filter;
-          applyAuditFilter(filter);
-          current.querySelector(".pc-audit-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
-      }));
       current.querySelector("[data-pc-close]")?.focus();
     } catch (error) {
       const overlay = $("#pcOverviewOverlay");
@@ -493,7 +455,7 @@
       button.className = "btn ghost professional-overview-button";
       button.id = "professionalOverview";
       button.textContent = "报告总览";
-      button.title = "查看标准、数据、证据与复核状态";
+      button.title = "查看标准、数据、证据与填写进度";
       button.onclick = openOverview;
       actions.insertBefore(button, actions.firstElementChild);
     }

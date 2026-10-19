@@ -17,6 +17,7 @@ router.get("/overview", async (req, res) => {
     }
     const data = await getAccountOverview(req.userId);
     if (!data) return res.status(404).json({ ok: false, error: "账号不存在" });
+    data.costCurrency = process.env.ESG_BILLING_CURRENCY || "部署计价单位";
     res.json({ ok: true, data });
   } catch (error) {
     res.status(500).json({ ok: false, error: "账号用量暂时无法读取" });

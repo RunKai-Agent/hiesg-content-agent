@@ -87,15 +87,32 @@
   position: fixed;
   z-index: 10000;
   inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  background: rgba(25, 39, 48, .42);
+  --cj-guide-accent: #3d6075;
+  --cj-guide-line: #c4d2db;
+}
+.cj-onboarding-spotlight {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  color: #fff;
+}
+.cj-onboarding-shade { fill: rgba(25, 39, 48, .48); }
+.cj-onboarding-focus { fill: none; stroke: #b9d5e5; stroke-width: 2; }
+.cj-onboarding-arrow { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
+.cj-onboarding-mask:not([data-positioned]) .cj-onboarding-dialog {
+  visibility: hidden;
 }
 .cj-onboarding-dialog {
-  width: min(520px, 100%);
-  padding: 26px 28px 22px;
-  border: 1px solid #d3dee4;
+  position: absolute;
+  box-sizing: border-box;
+  width: min(380px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 20px;
+  border: 1px solid var(--cj-guide-line);
   border-radius: 5px;
   background: #fff;
   color: #233c49;
@@ -112,16 +129,17 @@
 }
 .cj-onboarding-kicker span { color: #71838d; font-weight: 500; letter-spacing: 0; }
 .cj-onboarding-dialog h2 { margin: 13px 0 9px; color: #203b49; font-size: 23px; line-height: 1.4; }
-.cj-onboarding-dialog p { min-height: 68px; margin: 0; color: #526771; font-size: 14px; line-height: 1.85; }
+.cj-onboarding-dialog p { margin: 0; color: #526771; font-size: 14px; line-height: 1.85; }
 .cj-onboarding-progress { height: 4px; margin: 20px 0 18px; overflow: hidden; background: #edf1f3; }
 .cj-onboarding-progress i { display: block; height: 100%; background: #607f91; transition: width .2s ease; }
 .cj-onboarding-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .cj-onboarding-actions > span { display: flex; gap: 8px; }
 .cj-onboarding-actions .btn:disabled { opacity: .48; cursor: not-allowed; }
-.cj-onboarding-target { outline: 3px solid #6f91a3 !important; outline-offset: 4px !important; }
+.cj-onboarding-actions .btn { min-height: 40px; border-radius: 4px; font-size: 13px; }
+.cj-onboarding-actions .btn.primary { background: var(--cj-guide-accent); border-color: var(--cj-guide-accent); color: #fff; }
+.cj-onboarding-actions .btn:focus-visible { outline: 2px solid var(--cj-guide-accent); outline-offset: 3px; }
 @media (max-width: 560px) {
-  .cj-onboarding-mask { align-items: end; padding: 12px; }
-  .cj-onboarding-dialog { padding: 21px 19px 17px; }
+  .cj-onboarding-dialog { padding: 16px; }
   .cj-onboarding-dialog h2 { font-size: 20px; }
   .cj-onboarding-dialog p { min-height: 0; }
   .cj-onboarding-actions { align-items: flex-start; }

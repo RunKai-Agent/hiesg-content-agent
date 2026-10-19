@@ -93,16 +93,33 @@
   ];
   let onboardingStep = 0;
   let onboardingReturnFocus = null;
+  let onboardingStopFollowing = null;
+  let onboardingPanels = null;
+  const onboardingCompact = window.matchMedia("(max-width: 900px)");
+  const onboardingAssistantDrawer = window.matchMedia("(max-width: 1250px)");
   function finishOnboarding() {
+    onboardingStopFollowing?.();
+    onboardingStopFollowing = null;
     document.querySelector(".cj-onboarding-target")?.classList.remove("cj-onboarding-target");
     document.querySelector(".cj-onboarding-mask")?.remove();
     document.removeEventListener("keydown", handleOnboardingKeydown, true);
+    onboardingCompact.removeEventListener("change", renderOnboardingStep);
+    onboardingAssistantDrawer.removeEventListener("change", renderOnboardingStep);
+    if (onboardingPanels) {
+      const reportCard = $(".report-card");
+      if (reportCard?.tagName === "DETAILS") reportCard.open = onboardingPanels.reportOpen;
+      if (onboardingPanels.quickCollapsed && $("#assistantQuickPanel")?.dataset.qfCollapsed !== "1") $("#assistantQuickPanel [data-qf-collapse]")?.click();
+      $(".side")?.classList.toggle("open", onboardingPanels.side);
+      $(".copilot")?.classList.toggle("open", onboardingPanels.copilot);
+      $("#panelMask")?.classList.toggle("visible", (onboardingCompact.matches && onboardingPanels.side) || (onboardingAssistantDrawer.matches && onboardingPanels.copilot));
+      onboardingPanels = null;
+    }
     if (state.onboardingPending) {
       localStorage.setItem(onboardingPendingKey(state.onboardingUserId), "done");
       sessionStorage.removeItem("chengjian_tutorial_pending");
       state.onboardingPending = false;
     }
-    if (onboardingReturnFocus?.isConnected) onboardingReturnFocus.focus();
+    if (onboardingReturnFocus?.isConnected) onboardingReturnFocus.focus({ preventScroll: true });
   }
   function handleOnboardingKeydown(event) {
     const mask = document.querySelector(".cj-onboarding-mask");
@@ -112,6 +129,7 @@
       const controls = [...mask.querySelectorAll("button:not(:disabled)")];
       if (!controls.length) return;
       const first = controls[0], last = controls.at(-1);
+      if (!mask.contains(document.activeElement)) { event.preventDefault(); first.focus(); return; }
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     }
@@ -120,14 +138,25 @@
     const mask = document.querySelector(".cj-onboarding-mask");
     const step = onboardingSteps[onboardingStep];
     if (!mask || !step) return;
+    onboardingStopFollowing?.();
+    mask.removeAttribute("data-positioned");
     document.querySelector(".cj-onboarding-target")?.classList.remove("cj-onboarding-target");
-    const compact = window.matchMedia("(max-width: 900px)").matches;
-    if (compact && onboardingStep === 1 && !$(".side")?.classList.contains("open")) $("#navToggle")?.click();
-    if (compact && onboardingStep === 3 && !$(".copilot")?.classList.contains("open")) $("#aiToggle")?.click();
-    const compactTargets = ["#navToggle", ".report-card", "#mobileActionToggle", "#assistantQuickPanel", "#mobileActionToggle"];
-    const target = document.querySelector(compact ? compactTargets[onboardingStep] : step.target) || document.querySelector(".report-switch") || document.querySelector("#main");
+    const compact = onboardingCompact.matches;
+    const reportCard = $(".report-card");
+    if (onboardingStep === 1 && reportCard?.tagName === "DETAILS") reportCard.open = true;
+    if (onboardingStep === 3 && $("#assistantQuickPanel")?.dataset.qfCollapsed === "1") $("#quickFillReopen")?.click();
+    const sideOpen = compact && onboardingStep === 1;
+    const assistantOpen = onboardingAssistantDrawer.matches && onboardingStep === 3;
+    $(".side")?.classList.toggle("open", sideOpen || (!compact && onboardingPanels?.side));
+    $(".copilot")?.classList.toggle("open", assistantOpen || (!onboardingAssistantDrawer.matches && onboardingPanels?.copilot));
+    $("#panelMask")?.classList.toggle("visible", sideOpen || assistantOpen);
+    const desktopTargets = [".report-switch", ".report-card", "#fileAnalysisCard > summary", "#assistantQuickPanel [data-qf-one-click]", "#exportWord"];
+    const compactTargets = ["#navToggle", "#companyName", "#mobileActionToggle", "#assistantQuickPanel [data-qf-one-click]", "#mobileActionToggle"];
+    const selector = (compact ? compactTargets : desktopTargets)[onboardingStep];
+    const resolveTarget = () => [selector, onboardingStep === 3 ? "#assistantQuickPanel .assistant-quick-header" : null, compact ? "#navToggle" : step.target, "#onboardingLaunch"].filter(Boolean).map(value => document.querySelector(value)).find(node => node?.getClientRects().length && node.getBoundingClientRect().width > 0);
+    const target = resolveTarget();
     target?.classList.add("cj-onboarding-target");
-    target?.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+    target?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "nearest", inline: "nearest" });
     const body = compact && onboardingStep === 0
       ? "点左上角“目录”可切换报告；没有报告时，点右上角“⋯”并选择“新建报告”，按实际企业主体创建。不同公司的资料请分别放入各自的报告。"
       : compact && onboardingStep === 2
@@ -137,21 +166,27 @@
           : step.body;
     mask.innerHTML = `<section class="cj-onboarding-dialog" role="dialog" aria-modal="true" aria-labelledby="cjOnboardingTitle" aria-describedby="cjOnboardingBody"><div class="cj-onboarding-kicker">新手操作教程 <span>第 ${onboardingStep + 1} / ${onboardingSteps.length} 步</span></div><h2 id="cjOnboardingTitle">${step.title}</h2><p id="cjOnboardingBody">${body}</p><div class="cj-onboarding-progress" aria-hidden="true"><i style="width:${((onboardingStep + 1) / onboardingSteps.length) * 100}%"></i></div><div class="cj-onboarding-actions"><button class="btn ghost" type="button" data-tutorial-skip>跳过教程</button><span><button class="btn" type="button" data-tutorial-prev ${onboardingStep === 0 ? "disabled" : ""}>上一步</button><button class="btn primary" type="button" data-tutorial-next>${onboardingStep === onboardingSteps.length - 1 ? "完成" : "下一步"}</button></span></div></section>`;
     mask.querySelector("[data-tutorial-skip]").onclick = finishOnboarding;
-    mask.querySelector("[data-tutorial-prev]").onclick = () => { if (onboardingStep > 0) { onboardingStep -= 1; renderOnboardingStep(); mask.querySelector("[data-tutorial-next]").focus(); } };
-    mask.querySelector("[data-tutorial-next]").onclick = () => { if (onboardingStep < onboardingSteps.length - 1) { onboardingStep += 1; renderOnboardingStep(); mask.querySelector("[data-tutorial-next]").focus(); } else finishOnboarding(); };
+    mask.querySelector("[data-tutorial-prev]").onclick = () => { if (onboardingStep > 0) { onboardingStep -= 1; renderOnboardingStep(); } };
+    mask.querySelector("[data-tutorial-next]").onclick = () => { if (onboardingStep < onboardingSteps.length - 1) { onboardingStep += 1; renderOnboardingStep(); } else finishOnboarding(); };
+    onboardingStopFollowing = window.CJOnboarding?.follow(mask, resolveTarget, ["bottom", "right", "bottom", "left", "bottom"][onboardingStep]);
+    mask.querySelector("[data-tutorial-next]")?.focus({ preventScroll: true });
   }
   function openOnboarding({ automatic = false } = {}) {
     if (automatic && !state.onboardingPending) return;
+    if (!document.querySelector(".app")) return;
+    if (!window.CJOnboarding?.follow) { if (!automatic) toast("教程加载未完成，请刷新后重试"); return; }
     if (document.querySelector(".cj-onboarding-mask")) return;
     onboardingReturnFocus = document.activeElement;
+    onboardingPanels = { side: $(".side")?.classList.contains("open") || false, copilot: $(".copilot")?.classList.contains("open") || false, reportOpen: $(".report-card")?.open || false, quickCollapsed: $("#assistantQuickPanel")?.dataset.qfCollapsed === "1" };
     onboardingStep = 0;
     const mask = document.createElement("div");
     mask.className = "cj-onboarding-mask";
     mask.setAttribute("role", "presentation");
     document.body.append(mask);
     document.addEventListener("keydown", handleOnboardingKeydown, true);
+    onboardingCompact.addEventListener("change", renderOnboardingStep);
+    onboardingAssistantDrawer.addEventListener("change", renderOnboardingStep);
     renderOnboardingStep();
-    mask.querySelector("[data-tutorial-next]")?.focus();
   }
   function scheduleFirstLoginTutorial() { if (state.onboardingPending) setTimeout(() => openOnboarding({ automatic: true }), 650); }
   const cleanReaderDraftContent = value => {

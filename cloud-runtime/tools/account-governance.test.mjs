@@ -68,7 +68,7 @@ test("主页与管理页面统一使用金言玉策品牌资产", () => {
   assert.match(ops, /金言玉策 ESG/);
   assert.match(opsHtml, /account-management\.css\?v=20260930-01/);
   assert.match(css, /brand-logo/);
-  assert.match(server, /app\.js\?v=20261019-02/);
+  assert.match(server, /app\.js\?v=20261019-03/);
   assert.match(homeHtml, /<title>金言玉策 ESG · 智能填报工作台<\/title>/);
 });
 

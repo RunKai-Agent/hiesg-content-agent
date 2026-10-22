@@ -81,7 +81,7 @@ async function verifyGuide(page, label) {
 }
 
 try {
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ headless: true, ...(process.env.ESG_TEST_BROWSER_CHANNEL ? { channel: process.env.ESG_TEST_BROWSER_CHANNEL } : {}) });
   for (const width of [1440, 1024, 768, 320]) {
     const context = await browser.newContext({ viewport: { width, height: 900 } });
     const page = await context.newPage();

@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
 import POOL from "./pool.mjs";
 import { ensureBillingCostPrecision } from './billing-schema.mjs';
+import { ensureOnboardingSchema } from './onboarding-schema.mjs';
 
 const SCHEMA_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), "schema.sql");
 const TRAINING_SCHEMA_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), "training-schema.sql");
@@ -42,6 +43,7 @@ async function migrateCurrentSchema() {
   await addColumnIfMissing("users", "billing_limit", "DECIMAL(12,4) NOT NULL DEFAULT 100.0000");
   await addColumnIfMissing("users", "order_label", "VARCHAR(160) NOT NULL DEFAULT ''");
   await addColumnIfMissing("users", "last_login_at", "TIMESTAMP");
+  await ensureOnboardingSchema(POOL);
   await addColumnIfMissing("reports", "report_year", "VARCHAR(12) NOT NULL DEFAULT '2026'");
   await addColumnIfMissing("reports", "report_period", "VARCHAR(100) NOT NULL DEFAULT ''");
   await addColumnIfMissing("reports", "company_key", "VARCHAR(160) NOT NULL DEFAULT ''");

@@ -6,6 +6,22 @@ import { issueClientWorkspaceToken } from "../service/auth-service.mjs";
 const router = Router();
 router.use(authMiddleware, staffMiddleware);
 
+// Uses the employee's own login token, never a delegated client token or body ID.
+router.get("/onboarding", async (req, res) => {
+  try {
+    const result = await POOL.query("SELECT onboarding_completed_at FROM users WHERE id = $1 AND role = 'staff'", [req.userId]);
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ ok: true, data: { completed: Boolean(result.rows[0].onboarding_completed_at) } });
+  } catch { res.status(503).json({ ok: false, error: "新手指引状态暂时无法读取，请稍后重试" }); }
+});
+
+router.post("/onboarding/complete", async (req, res) => {
+  try {
+    await POOL.query("UPDATE users SET onboarding_completed_at = COALESCE(onboarding_completed_at, NOW()) WHERE id = $1 AND role = 'staff'", [req.userId]);
+    res.json({ ok: true, data: { completed: true } });
+  } catch { res.status(503).json({ ok: false, error: "新手指引状态未保存，请重试" }); }
+});
+
 router.get("/clients", async (req, res) => {
   try {
     const result = await POOL.query(

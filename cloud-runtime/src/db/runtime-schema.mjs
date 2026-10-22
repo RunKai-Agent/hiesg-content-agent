@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import POOL from "./pool.mjs";
 import { ensureBillingCostPrecision } from './billing-schema.mjs';
+import { ensureOnboardingSchema } from './onboarding-schema.mjs';
 
 const TRAINING_SCHEMA_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), "training-schema.sql");
 
@@ -22,6 +23,7 @@ export async function ensureRuntimeSchema() {
   await POOL.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS billing_enabled BOOLEAN NOT NULL DEFAULT TRUE");
   await POOL.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS billing_limit DECIMAL(12,4) NOT NULL DEFAULT 100.0000");
   await POOL.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS order_label VARCHAR(160) NOT NULL DEFAULT ''");
+  await ensureOnboardingSchema(POOL);
   await POOL.query("UPDATE users SET role = 'owner' WHERE username = 'wang'");
   await POOL.query("UPDATE users SET role = 'employee' WHERE username <> 'wang' AND role IS NULL");
   await POOL.query("CREATE INDEX IF NOT EXISTS idx_users_manager ON users(manager_user_id) WHERE manager_user_id IS NOT NULL");

@@ -77,6 +77,13 @@
     const userId = String(user?.id || "");
     if (!userId) return;
     const key = onboardingPendingKey(userId);
+    if (user.role === "staff") {
+      state.onboardingUserId = userId;
+      state.onboardingPending = false;
+      sessionStorage.setItem("chengjian_tutorial_user_id", userId);
+      sessionStorage.removeItem("chengjian_tutorial_pending");
+      return; // Employee state comes exclusively from the server after workspace load.
+    }
     if (user.first_login && localStorage.getItem(key) !== "done") localStorage.setItem(key, "1");
     state.onboardingUserId = userId;
     state.onboardingPending = localStorage.getItem(key) === "1";
@@ -97,7 +104,17 @@
   let onboardingPanels = null;
   const onboardingCompact = window.matchMedia("(max-width: 900px)");
   const onboardingAssistantDrawer = window.matchMedia("(max-width: 1250px)");
-  function finishOnboarding() {
+  let onboardingSaving = false;
+  async function finishOnboarding() {
+    if (onboardingSaving) return;
+    if (state.staffToken && state.onboardingPending) {
+      onboardingSaving = true;
+      const mask = document.querySelector(".cj-onboarding-mask");
+      mask?.setAttribute("aria-busy", "true");
+      try { await staffApi("/api/staff/onboarding/complete", { method: "POST" }); }
+      catch (error) { toast(error.message || "新手指引状态未保存，请重试", "error"); return; }
+      finally { onboardingSaving = false; mask?.removeAttribute("aria-busy"); }
+    }
     onboardingStopFollowing?.();
     onboardingStopFollowing = null;
     document.querySelector(".cj-onboarding-target")?.classList.remove("cj-onboarding-target");
@@ -115,7 +132,7 @@
       onboardingPanels = null;
     }
     if (state.onboardingPending) {
-      localStorage.setItem(onboardingPendingKey(state.onboardingUserId), "done");
+      if (!state.staffToken) localStorage.setItem(onboardingPendingKey(state.onboardingUserId), "done");
       sessionStorage.removeItem("chengjian_tutorial_pending");
       state.onboardingPending = false;
     }
@@ -188,7 +205,20 @@
     onboardingAssistantDrawer.addEventListener("change", renderOnboardingStep);
     renderOnboardingStep();
   }
-  function scheduleFirstLoginTutorial() { if (state.onboardingPending) setTimeout(() => openOnboarding({ automatic: true }), 650); }
+  async function scheduleFirstLoginTutorial() {
+    const staffToken = state.staffToken;
+    if (staffToken) {
+      state.onboardingPending = false;
+      try {
+        const data = await staffApi("/api/staff/onboarding");
+        if (state.staffToken !== staffToken) return;
+        state.onboardingPending = !data.completed;
+      } catch (error) { toast(error.message, "error"); return; }
+    }
+    if (state.onboardingPending) setTimeout(() => {
+      if (state.staffToken === staffToken) openOnboarding({ automatic: true });
+    }, 650);
+  }
   const cleanReaderDraftContent = value => {
     const draftHeaderPattern = /^\s*【.*(?:快速参考底稿|参考稿).*】\s*$/u;
     const reportYearLinePattern = /^(?:报告年度|填报年度|披露年度|报告年份)\s*[：:]\s*(?:19|20)\d{2}(?:\s*(?:年度|年))?(?:\s*(?:报告期间|期间)\s*[：:]\s*[^。；;]*)?$/u;

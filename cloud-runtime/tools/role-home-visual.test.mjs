@@ -31,7 +31,9 @@ test('首页头像菜单、时令换图及移动端布局', { timeout: 45000 }, 
       assert.match(await page.locator('.home-welcome').evaluate(el=>el.style.backgroundImage),/shuangjiang\.jpg/);
       const loaded=await page.evaluate(()=>performance.getEntriesByType('resource').filter(entry=>entry.name.includes('/assets/solar-terms/')).length);
       assert.ok(loaded<=1, '首页初次加载不能请求全部节气图片');
-      assert.match(await page.locator('.home-welcome').evaluate(el=>getComputedStyle(el).backgroundSize),/contain/, '横幅图片应完整显示');
+      assert.match(await page.locator('.home-welcome').evaluate(el=>getComputedStyle(el).backgroundSize),/100% 100%/, '横幅图片应覆盖完整区域');
+      assert.equal(await page.locator('.home-season-label span').textContent(),'霜染层林色，枫红映远山');
+      assert.equal(await page.locator('.home-season-label').evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
       await page.locator('.home-profile summary').click(); assert.equal(await page.locator('.home-profile[open]').count(),1);assert.equal(await page.getByText('登录账号').count(),1);
       await page.locator('.home-profile summary').click();
       const before=await page.locator('.home-welcome').evaluate(el=>el.style.backgroundImage);await page.locator('#seasonChange').click();const after=await page.locator('.home-welcome').evaluate(el=>el.style.backgroundImage);assert.notEqual(before,after);

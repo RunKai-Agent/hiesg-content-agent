@@ -11,7 +11,7 @@ router.get("/overview", async (req, res) => {
     if (req.isDelegated) return res.status(403).json({ ok: false, error: "员工工作区不能查看客户额度" });
     if (req.role === "staff") {
       const result = await POOL.query(
-        "SELECT id, username, order_label, account_status FROM users WHERE role = 'client' AND manager_user_id = $1 ORDER BY username", [req.userId],
+        "SELECT id, username, order_label, account_status FROM users WHERE role = 'client' ORDER BY username",
       );
       return res.json({ ok: true, data: { account: { username: req.username, role: "staff", account_status: req.account.account_status }, clients: result.rows } });
     }

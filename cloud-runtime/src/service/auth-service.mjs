@@ -53,24 +53,22 @@ export async function createStaffUser({ username, password }) {
   return result.rows[0];
 }
 
-export async function createClientAccount({ username, managerUserId, tokenBudget = 500000, billingLimit = 100, orderLabel = "" }) {
+export async function createClientAccount({ username, password, managerUserId, tokenBudget = 500000, billingLimit = 100, orderLabel = "" }) {
   if (!JWT_SECRET) throw new Error("服务端未配置 JWT_SECRET");
   const name = String(username || "").trim();
   if (name.length < 2 || name.length > 50 || name.toLowerCase() === "wang") throw new Error("客户账号名称需为 2–50 字且不能占用管理员名称");
-  const managerId = Number(managerUserId);
-  if (!Number.isInteger(managerId) || managerId < 1) throw new Error("请选择负责员工");
-  const manager = await POOL.query("SELECT id FROM users WHERE id = $1 AND role = 'staff' AND account_status = 'active'", [managerId]);
-  if (!manager.rows[0]) throw new Error("负责员工不存在或已停用");
+  const managerId = Number(managerUserId) || null;
+  if (password && String(password).length < 8) throw new Error("客户密码至少8位");
   const budget = Number(tokenBudget);
   const limit = Number(billingLimit);
   if (!Number.isSafeInteger(budget) || budget < 1 || budget > 1000000000) throw new Error("令牌额度须为 1–10 亿的整数");
   if (!Number.isFinite(limit) || limit < 0 || limit > 100000000) throw new Error("计费上限无效");
-  const hash = await bcrypt.hash(crypto.randomBytes(48).toString("hex"), SALT_ROUNDS);
+  const hash = await bcrypt.hash(password || crypto.randomBytes(48).toString("hex"), SALT_ROUNDS);
   const result = await POOL.query(
     `INSERT INTO users (username, password_hash, role, account_status, manager_user_id, login_enabled, token_budget, billing_limit, order_label)
-     VALUES ($1, $2, 'client', 'active', $3, FALSE, $4, $5, $6)
+     VALUES ($1, $2, 'client', 'active', $3, $7, $4, $5, $6)
      RETURNING id, username, role, account_status, manager_user_id, token_budget, billing_limit, order_label`,
-    [name, hash, managerId, budget, limit, String(orderLabel || "").trim().slice(0, 160)],
+    [name, hash, managerId, budget, limit, String(orderLabel || "").trim().slice(0, 160), Boolean(password)],
   );
   return result.rows[0];
 }
@@ -78,10 +76,7 @@ export async function createClientAccount({ username, managerUserId, tokenBudget
 export async function updateClientAccount(userId, { managerUserId, accountStatus, tokenBudget, billingLimit, orderLabel } = {}) {
   const id = Number(userId);
   if (!Number.isInteger(id) || id < 1) throw new Error("客户账号编号无效");
-  const managerId = Number(managerUserId);
-  if (!Number.isInteger(managerId) || managerId < 1) throw new Error("请选择负责员工");
-  const manager = await POOL.query("SELECT id FROM users WHERE id = $1 AND role = 'staff' AND account_status = 'active'", [managerId]);
-  if (!manager.rows[0]) throw new Error("负责员工不存在或已停用");
+  const managerId = Number(managerUserId) || null;
   const budget = Number(tokenBudget);
   const limit = Number(billingLimit);
   if (!Number.isSafeInteger(budget) || budget < 1 || budget > 1000000000) throw new Error("令牌额度须为 1–10 亿的整数");
@@ -89,7 +84,7 @@ export async function updateClientAccount(userId, { managerUserId, accountStatus
   if (!["active", "revoked"].includes(accountStatus)) throw new Error("账号状态无效");
   const result = await POOL.query(
     `UPDATE users SET manager_user_id = $2, account_status = $3, token_budget = $4, billing_limit = $5,
-       order_label = $6, login_enabled = FALSE WHERE id = $1 AND role = 'client'
+       order_label = $6 WHERE id = $1 AND role = 'client'
      RETURNING id, username, role, account_status, manager_user_id, token_budget, billing_limit, order_label`,
     [id, managerId, accountStatus, budget, limit, String(orderLabel || "").trim().slice(0, 160)],
   );

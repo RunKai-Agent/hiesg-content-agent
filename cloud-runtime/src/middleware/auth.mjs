@@ -16,7 +16,7 @@ export async function authMiddleware(req, res, next) {
     if (!user || user.account_status !== "active") return res.status(403).json({ error: "账号已停用，请联系工作人员" });
     if (decoded.purpose === "client-workspace") {
       const actor = await getUserById(decoded.actorUserId);
-      if (user.role !== "client" || actor?.role !== "staff" || actor.account_status !== "active" || !actor.login_enabled || Number(user.manager_user_id) !== Number(actor.id)) {
+      if (user.role !== "client" || !["staff", "owner"].includes(actor?.role) || actor.account_status !== "active" || !actor.login_enabled) {
         return res.status(403).json({ error: "员工与客户的授权关系已失效，请重新选择客户" });
       }
       req.userId = user.id;
@@ -40,13 +40,13 @@ export async function authMiddleware(req, res, next) {
 }
 
 export function staffMiddleware(req, res, next) {
-  if (req.isDelegated || req.role !== "staff") return res.status(403).json({ error: "仅员工账号可访问" });
+  if (req.isDelegated || !["staff", "owner"].includes(req.role)) return res.status(403).json({ error: "仅员工或管理员可访问" });
   next();
 }
 
 export function adminMiddleware(req, res, next) {
   const ownerUsername = String(process.env.OWNER_USERNAME || "wang").trim();
-  if (req.username !== ownerUsername || req.role !== "owner" || !process.env.ADMIN_SECRET || req.headers["x-admin-secret"] !== process.env.ADMIN_SECRET) {
+  if (req.isDelegated || req.username !== ownerUsername || req.role !== "owner") {
     return res.status(403).json({ error: "无管理员权限" });
   }
   next();

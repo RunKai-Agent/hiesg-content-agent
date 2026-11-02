@@ -3,6 +3,16 @@ import { getUserById, login } from "../service/auth-service.mjs";
 
 const router = Router();
 
+// Reserved contracts only. Never accept or issue codes until delivery,
+// persistence, abuse prevention and account workflows are implemented.
+router.post("/verification/send", (_req, res) => {
+  res.status(503).json({ ok: false, code: "VERIFICATION_NOT_AVAILABLE", error: "手机和邮箱验证码功能暂未开通" });
+});
+
+router.post("/verification/login", (_req, res) => {
+  res.status(503).json({ ok: false, code: "VERIFICATION_NOT_AVAILABLE", error: "手机和邮箱验证码功能暂未开通" });
+});
+
 router.post("/register", async (req, res) => {
   res.status(403).json({ ok: false, code: "SELF_REGISTRATION_DISABLED", error: "自助注册已关闭，请联系工作人员创建订单账号" });
 });

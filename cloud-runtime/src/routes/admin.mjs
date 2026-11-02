@@ -5,6 +5,7 @@ import { DISCLOSURE_ITEM_COUNT } from "../service/enterprise-report-variants.mjs
 import { buildStandardApplicabilitySuggestions } from "../service/standard-applicability.mjs";
 import { getClauseCrosswalk, getTemplateItems } from "../templates/chengjian-template.mjs";
 import POOL from "../db/pool.mjs";
+import bcrypt from "bcryptjs";
 import { loadQualityTestArchive, qualityTestItem, qualityTestSnapshot } from "../service/quality-test-review.mjs";
 import { createManagedUser, deleteManagedUser, updateManagedUser, createStaffUser, createClientAccount, updateClientAccount, convertLegacyClient } from "../service/auth-service.mjs";
 
@@ -677,10 +678,6 @@ router.patch("/team/staff/:staffId", adminMiddleware, async (req, res) => {
   const status = String(req.body?.accountStatus || "");
   if (!Number.isInteger(staffId) || staffId < 1 || !["active", "revoked"].includes(status)) return res.status(400).json({ ok: false, error: "员工编号或状态无效" });
   try {
-    if (status === "revoked") {
-      const assigned = await POOL.query("SELECT COUNT(*)::INT AS count FROM users WHERE role = 'client' AND manager_user_id = $1 AND account_status = 'active'", [staffId]);
-      if (assigned.rows[0].count > 0) return res.status(409).json({ ok: false, error: "请先转移该员工负责的客户，再停用员工账号" });
-    }
     const result = await POOL.query("UPDATE users SET account_status = $2 WHERE id = $1 AND role = 'staff' RETURNING id, username, role, account_status", [staffId, status]);
     if (!result.rows[0]) return res.status(404).json({ ok: false, error: "员工账号不存在" });
     res.json({ ok: true, data: result.rows[0] });
@@ -692,6 +689,17 @@ router.post("/team/clients", adminMiddleware, async (req, res) => {
     const client = await createClientAccount(req.body || {});
     res.status(201).json({ ok: true, data: client });
   } catch (error) { res.status(400).json({ ok: false, error: error.message }); }
+});
+
+router.post("/team/clients/:clientId/login", adminMiddleware, async (req, res) => {
+  const id = Number(req.params.clientId), password = String(req.body?.password || '');
+  if (!Number.isSafeInteger(id) || id < 1 || password.length < 8 || password.length > 200) return res.status(400).json({ ok: false, error: '客户编号无效或密码少于8位' });
+  try {
+    const hash = await bcrypt.hash(password, 10);
+    const result = await POOL.query("UPDATE users SET password_hash=$2, login_enabled=TRUE WHERE id=$1 AND role='client' RETURNING id", [id, hash]);
+    if (!result.rows.length) return res.status(404).json({ ok: false, error: '客户不存在' });
+    res.json({ ok: true, data: { id, login_enabled: true } });
+  } catch { res.status(500).json({ ok: false, error: '客户登录设置失败' }); }
 });
 
 router.patch("/team/clients/:clientId", adminMiddleware, async (req, res) => {

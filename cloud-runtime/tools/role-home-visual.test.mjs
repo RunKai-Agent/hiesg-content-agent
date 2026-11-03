@@ -26,7 +26,7 @@ test('首页头像菜单、时令换图及移动端布局', { timeout: 45000 }, 
       await page.clock.install({time:new Date('2026-11-02T04:00:00Z')});
       page.on('pageerror',e=>errors.push(e.message));
       await page.route('**/*',route=>route.request().url().startsWith(origin)?route.continue():route.abort());
-      await page.goto(origin); await page.locator('[name=username]').fill('测试用户');await page.locator('[name=password]').fill('test-password');await page.locator('#authButton').click();await page.locator('.role-home').waitFor();
+      await page.goto(origin); await page.locator('[data-open-login]').first().click(); await page.locator('[name=username]').fill('测试用户');await page.locator('[name=password]').fill('test-password');await page.locator('#authButton').click();await page.locator('.role-home').waitFor();
       assert.equal(await page.locator('.home-season-label strong').textContent(),'霜降');
       assert.match(await page.locator('.home-welcome').evaluate(el=>el.style.backgroundImage),/shuangjiang\.jpg/);
       const loaded=await page.evaluate(()=>performance.getEntriesByType('resource').filter(entry=>entry.name.includes('/assets/solar-terms/')).length);

@@ -6,16 +6,23 @@ import { createTrajectoryLogger } from "./middleware/trajectory-logger.mjs";
 
 export const HARNESS_VERSION = "harness-v1";
 
+const REPAIR_ACTION_HINTS = Object.freeze({
+  conservative_void_language: "请彻底删去并改写所有包含“暂未、尚未、未开展、待补充、待核实、正在完善、拟于”等保守缺省句式的表述，改为客观描述企业已执行的管理机制与控制流程。",
+  content_too_short: "请扩充纯正文内容至 350 字以上（注意：Markdown 统计表不计入正文字数）。",
+  quantitative_content_missing: "请把已检索到的企业带单位具体数值写入正文或统计表，严禁编造。",
+});
+
 function buildRepairFeedbackMessage(verdict = {}) {
   const issues = Array.isArray(verdict.issues) ? verdict.issues : [];
   const lines = issues.map((issue, idx) => {
     const code = issue.code || issue.checkCode || "quality_issue";
     const field = issue.fieldPath ? ` [${issue.fieldPath}]` : "";
-    const hint = issue.suggestedTool ? `（建议调用工具：${issue.suggestedTool}）` : "";
-    return `${idx + 1}. (${code}${field}) ${issue.message}${hint}`;
+    const actionHint = REPAIR_ACTION_HINTS[code] ? ` ${REPAIR_ACTION_HINTS[code]}` : "";
+    const toolHint = issue.suggestedTool ? `（如缺少证据可调用工具：${issue.suggestedTool}）` : "";
+    return `${idx + 1}. (${code}${field}) ${issue.message}${actionHint}${toolHint}`;
   });
   return [
-    "确定性校验未通过，请仅针对以下问题补查必要证据或定点修订候选正文；不要解释修改过程，不要编造未核实数字：",
+    "确定性校验未通过，请仅针对以下问题定点修订候选正文；直接输出修订后的完整中文正文，不要解释修改过程，不要编造未核实数字：",
     ...lines,
   ].join("\n");
 }

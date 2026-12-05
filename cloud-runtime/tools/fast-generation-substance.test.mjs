@@ -78,15 +78,17 @@ test("只有空表结构时仍判定缺少企业数据", () => {
 });
 
 test("单项和批量入口都能识别缺数据跳过结果", async () => {
-  const [route, app, quickFill] = await Promise.all([
+  const [route, harnessSvc, verifierSrc, app, quickFill] = await Promise.all([
     readFile(new URL("../src/routes/filing.mjs", import.meta.url), "utf8"),
+    readFile(new URL("../src/harness/filing-harness-service.mjs", import.meta.url), "utf8"),
+    readFile(new URL("../src/harness/tools/verifier-tools.mjs", import.meta.url), "utf8"),
     readFile(new URL("../outputs/app.js", import.meta.url), "utf8"),
     readFile(new URL("../outputs/ux-v5.js", import.meta.url), "utf8"),
   ]);
-  assert.match(route, /code:\s*"enterprise_data_required"/u);
-  assert.match(route, /GENERATION_REQUIRED_DATA_NOT_RENDERED/u);
-  assert.match(route, /\[GENERATION_TOKEN_WALL\]/u);
-  assert.match(route, /single_item_output_token_wall/u);
+  const backend = `${route}\n${harnessSvc}\n${verifierSrc}`;
+  assert.match(backend, /code:\s*"enterprise_data_required"/u);
+  assert.match(backend, /\[GENERATION_TOKEN_WALL\]/u);
+  assert.match(backend, /single_item_output_token_wall/u);
   assert.match(app, /result\.skipped/u);
   assert.doesNotMatch(app, /令牌预算|outputTokenBudget/iu);
   assert.match(quickFill, /generated\.skipped/u);

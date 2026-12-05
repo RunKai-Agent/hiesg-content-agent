@@ -299,6 +299,18 @@ export async function generate(taskType, messages, options = {}) {
   return result;
 }
 
+export async function generateWithTools(taskType, messages, tools = [], options = {}) {
+  getPricing(taskType);
+  const { provider, model } = getProvider(taskType);
+  const result = await provider.generateWithTools(messages, tools, { model, ...options });
+  return result;
+}
+
+export function getProviderCapabilities(taskType) {
+  const { provider } = getProvider(taskType);
+  return provider.getCapabilities();
+}
+
 export async function generateImage(taskType, prompt, options = {}) {
   const { provider, imageModel } = getProvider(taskType);
   const result = await provider.generateImage(prompt, { model: imageModel, ...options });

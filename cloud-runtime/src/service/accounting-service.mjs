@@ -68,7 +68,7 @@ export async function releaseUsageReservation(userId, reservationId) {
   await POOL.query("DELETE FROM usage_reservations WHERE id = $1 AND user_id = $2", [reservationId, userId]);
 }
 
-export async function recordUsage(userId, taskType, usage, { actorUserId = null, reservationId = null } = {}) {
+export async function recordUsage(userId, taskType, usage, { actorUserId = null, reservationId = null, ledgerTxId = null, agentRunId = null } = {}) {
   const { provider, model, imageModel } = getProvider(taskType);
   const normalized = normalizeUsage(usage);
   if (!normalized.usageComplete && normalized.reportedTotalTokens === null) throw new Error('模型用量不完整，保留额度预留，不记录为零费用');
@@ -78,6 +78,7 @@ export async function recordUsage(userId, taskType, usage, { actorUserId = null,
   const rateIdentity = { model: actualModel, currency: pricingSnapshot.currency, mode: pricingSnapshot.calculation_mode, tariff: pricingSnapshot.tariff_version, period: pricingSnapshot.period, input: pricingSnapshot.input_price_per_token, cached: pricingSnapshot.cached_input_price_per_token, output: pricingSnapshot.output_price_per_token };
   pricingSnapshot.rate_version = crypto.createHash("sha256").update(JSON.stringify(rateIdentity)).digest("hex").slice(0, 16);
 
+  let duplicate = false;
   const client = await POOL.connect();
   try {
     await client.query("BEGIN");
@@ -86,11 +87,22 @@ export async function recordUsage(userId, taskType, usage, { actorUserId = null,
       const reserved = await client.query("SELECT id FROM usage_reservations WHERE id = $1 AND user_id = $2 FOR UPDATE", [reservationId, userId]);
       if (!reserved.rows[0]) throw new Error("模型用量预留记录不存在，不能完成记账");
     }
-    await client.query(
-      `INSERT INTO usage_logs (user_id, actor_user_id, task_type, provider_id, model, input_tokens, output_tokens, cost, pricing_snapshot)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)`,
-      [userId, actorUserId || userId, taskType, provider.id, actualModel, normalized.inputTokens, normalized.outputTokens, cost, JSON.stringify(pricingSnapshot)],
-    );
+    if (ledgerTxId) {
+      const inserted = await client.query(
+        `INSERT INTO usage_logs (user_id, actor_user_id, task_type, provider_id, model, input_tokens, output_tokens, cost, pricing_snapshot, ledger_tx_id, agent_run_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11)
+         ON CONFLICT (ledger_tx_id) WHERE ledger_tx_id IS NOT NULL DO NOTHING
+         RETURNING id`,
+        [userId, actorUserId || userId, taskType, provider.id, actualModel, normalized.inputTokens, normalized.outputTokens, cost, JSON.stringify(pricingSnapshot), ledgerTxId, agentRunId || null],
+      );
+      duplicate = inserted.rows.length === 0;
+    } else {
+      await client.query(
+        `INSERT INTO usage_logs (user_id, actor_user_id, task_type, provider_id, model, input_tokens, output_tokens, cost, pricing_snapshot)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)`,
+        [userId, actorUserId || userId, taskType, provider.id, actualModel, normalized.inputTokens, normalized.outputTokens, cost, JSON.stringify(pricingSnapshot)],
+      );
+    }
     if (reservationId) await client.query("DELETE FROM usage_reservations WHERE id = $1 AND user_id = $2", [reservationId, userId]);
     await client.query("COMMIT");
   } catch (error) {
@@ -98,7 +110,7 @@ export async function recordUsage(userId, taskType, usage, { actorUserId = null,
     throw error;
   } finally { client.release(); }
 
-  return { cost, model: actualModel, ...normalized };
+  return { cost, model: actualModel, duplicate, ...normalized };
 }
 
 export async function getUserStats(userId) {

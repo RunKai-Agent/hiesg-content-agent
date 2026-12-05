@@ -1,4 +1,5 @@
 import process from "node:process";
+import { classifyHttpModelError, createModelError } from "./model-adapter.mjs";
 
 function isLocalHost(hostname) {
   return ["localhost", "127.0.0.1", "::1"].includes(String(hostname || "").toLowerCase());
@@ -93,20 +94,27 @@ export async function fetchJson(apiKey, endpoint, options = {}) {
     ...(requestOptions.headers || {}),
   };
   const requestOnce = async () => {
+    if (externalSignal?.aborted) {
+      throw createModelError("模型请求已被取消。", { code: "MODEL_REQUEST_ABORTED", retryable: false, category: "aborted" });
+    }
     const controller = new AbortController();
     let abortHandler;
     if (externalSignal) {
-      if (externalSignal.aborted) controller.abort(externalSignal.reason);
-      else {
-        abortHandler = () => controller.abort(externalSignal.reason);
-        externalSignal.addEventListener("abort", abortHandler, { once: true });
-      }
+      abortHandler = () => controller.abort(externalSignal.reason);
+      externalSignal.addEventListener("abort", abortHandler, { once: true });
     }
     const timer = setTimeout(() => controller.abort(new Error(`请求超过 ${Math.ceil(timeoutMs / 1000)} 秒未返回`)), timeoutMs);
     try {
-      return await fetch(endpoint, { ...requestOptions, signal: controller.signal, headers });
+      const res = await fetch(endpoint, { ...requestOptions, signal: controller.signal, headers });
+      const body = await res.text();
+      return { ok: res.ok, status: res.status, body };
     } catch (error) {
-      if (controller.signal.aborted && !externalSignal?.aborted) throw new Error(`模型请求超过 ${Math.ceil(timeoutMs / 1000)} 秒未返回，请检查接口地址或稍后重试。`);
+      if (externalSignal?.aborted) {
+        throw createModelError("模型请求已被取消。", { code: "MODEL_REQUEST_ABORTED", retryable: false, category: "aborted", cause: error });
+      }
+      if (controller.signal.aborted) {
+        throw createModelError(`模型请求超过 ${Math.ceil(timeoutMs / 1000)} 秒未返回，请检查接口地址或稍后重试。`, { code: "MODEL_REQUEST_TIMEOUT", retryable: true, category: "transient", cause: error });
+      }
       throw error;
     } finally {
       clearTimeout(timer);
@@ -124,12 +132,13 @@ export async function fetchJson(apiKey, endpoint, options = {}) {
       } else response = await requestOnce();
       break;
     } catch (error) {
+      if (error?.category === "aborted" || externalSignal?.aborted) throw error;
       lastError = error;
       if (attempt < maxAttempts) await delay(attempt * 750);
     }
   }
   if (!response) throw new Error(`模型请求失败（尝试 ${maxAttempts} 次）：${transportMessage(lastError)}。`);
-  const body = await response.text();
+  const body = response.body;
   const apiLabel = new URL(endpoint).pathname.includes("/images/") ? "Images API" : "Responses API";
   if (!response.ok) {
     let message = body.slice(0, 1200);
@@ -139,7 +148,13 @@ export async function fetchJson(apiKey, endpoint, options = {}) {
     } catch {
       // Keep the shortened raw response.
     }
-    throw new Error(`${apiLabel} 返回 HTTP ${response.status}：${message}`);
+    const classified = classifyHttpModelError(response.status, message);
+    throw createModelError(`${apiLabel} 返回 HTTP ${response.status}：${message}`, {
+      code: classified.code,
+      status: response.status,
+      retryable: classified.retryable,
+      category: classified.category,
+    });
   }
   try {
     return JSON.parse(body);

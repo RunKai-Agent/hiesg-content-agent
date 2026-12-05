@@ -30,4 +30,20 @@ export function emit(userId, event, data) {
   return true;
 }
 
+export function emitAgentEvent(userId, event = {}) {
+  const type = String(event?.type || "agent.event");
+  const payload = {
+    runId: String(event?.runId || ""),
+    traceId: String(event?.traceId || ""),
+    reportId: String(event?.reportId || ""),
+    companyKey: String(event?.companyKey || ""),
+    itemId: String(event?.itemId || ""),
+    clientRequestId: String(event?.clientRequestId || ""),
+    batchId: String(event?.batchId || ""),
+    timestamp: event?.timestamp || new Date().toISOString(),
+    ...event,
+  };
+  return emit(userId, type, payload);
+}
+
 export function hasClient(userId) { return Boolean(clients.get(String(userId))?.size); }

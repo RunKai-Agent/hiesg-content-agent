@@ -20,3 +20,9 @@
   body .top .report-switch{display:none!important}
   body .top .staff-client-switch>span{display:none!important}
 }
+
+/* Harness 实时轨迹条 */
+.harness-trace-bar { margin: 8px 0 10px; padding: 8px 10px; border-radius: 8px; background: rgba(15, 76, 92, 0.06); border: 1px solid rgba(15, 76, 92, 0.16); font-size: 12px; color: #1f3b44; }
+.harness-trace-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 500; }
+.harness-trace-details { margin-top: 6px; }
+.harness-trace-details ul { margin: 4px 0 0; padding-left: 16px; max-height: 120px; overflow-y: auto; }

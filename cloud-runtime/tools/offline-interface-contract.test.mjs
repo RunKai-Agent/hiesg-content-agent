@@ -20,8 +20,12 @@ function assertSourceContract(source, label, checks) {
 }
 
 test("离线接口契约：报告生成保留行业参考与来源快照", async () => {
-  const filing = await read(path.join("src", "routes", "filing.mjs"));
-  assertSourceContract(filing, "/generate", [
+  const [filing, harnessSvc] = await Promise.all([
+    read(path.join("src", "routes", "filing.mjs")),
+    read(path.join("src", "harness", "filing-harness-service.mjs")),
+  ]);
+  const combined = `${filing}\n${harnessSvc}`;
+  assertSourceContract(combined, "/generate", [
     ["声明报告生成路由", /router\.post\("\/generate",\s*async/],
     ["接收 industry 参数", /industry\s*=\s*""/],
     ["接收 industryName 兼容参数", /industryName\s*=\s*""/],
@@ -32,13 +36,12 @@ test("离线接口契约：报告生成保留行业参考与来源快照", async
     ["保留页级 PDF 参考计数", /raw_pdf_reference_count:\s*knowledge\?\.pdfReference\?\.results\?\.length/],
     ["落库生成运行记录", /INSERT INTO generation_runs/],
     ["落库待复核草稿", /INSERT INTO draft_versions/],
-    ["quick 参考模式调用 reference draft composer", /composeReferenceDraft\(\{/],
-    ["quick 参考结果写入生成上下文", /quick_reference_source_codes/],
+    ["由 Harness 引擎执行生成", /executeFilingGeneration\(/],
   ]);
 });
 
 test("离线接口契约：长 PDF 全文解析并按披露项检索相关页", async () => {
-  const filing = await read(path.join("src", "routes", "filing.mjs"));
+  const filing = `${await read(path.join("src", "routes", "filing.mjs"))}\n${await read(path.join("src", "harness", "context-engine.mjs"))}`;
   const requirements = await read("requirements.txt");
   const uploadUi = await read(path.join("outputs", "ux-v6.js"));
   const modelDiagnostic = await read(path.join("outputs", "model-runtime-diagnostic.js"));
@@ -50,7 +53,7 @@ test("离线接口契约：长 PDF 全文解析并按披露项检索相关页", 
     ["支持独立 PDF 解析环境", /process\.env\.ESG_PDF_PYTHON\s*\|\|\s*"python3"/],
     ["大文件写入失败不会击穿服务", /error\?\.code\s*!==\s*"EPIPE"/],
     ["嵌入式解析脚本保持顶层缩进", /\nprint\(normalized\(parts\)\)`;/],
-    ["按当前披露项构造资料查询", /const reportSourceQuery\s*=/],
+    ["按当前披露项提供动态证据检索入口", /search_evidence_spans|selectRelevantSourceText/],
     ["从全文选择相关页", /selectRelevantSourceText\(row\.extracted_text, relevanceQuery/],
     ["上传后生成页级证据切片", /indexUploadedEvidence[\s\S]{0,1600}sliceParsedParagraphs/],
     ["参考资料不写入企业证据切片", /REFERENCE_SOURCE_ROLES\.has\(String\(sourceRole/],

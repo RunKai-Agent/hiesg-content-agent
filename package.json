@@ -19,7 +19,9 @@
     "case-plan": "node case-reference-generator.mjs",
     "batch-artifacts": "node api-batch-artifact-generator.mjs",
     "plan": "node hiesg-content-agent.mjs run",
-    "apply": "node hiesg-content-agent.mjs run --apply --save"
+    "apply": "node hiesg-content-agent.mjs run --apply --save",
+    "mcp:actuator": "node mcp-hiesg-actuator.mjs",
+    "test:mcp": "node --test test-mcp-actuator.mjs"
   },
   "dependencies": {
     "playwright": "^1.55.0"

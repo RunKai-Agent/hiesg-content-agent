@@ -53,7 +53,11 @@ test("TCFD仅保存中文框架摘要，不伪装成现行监管条款", async (
 });
 
 test("运行时按已选标准检索，最多向模型提供4条条款并记录日志", async () => {
-  const source = await fs.readFile(path.resolve(root, "src/routes/filing.mjs"), "utf8");
+  const [routeSrc, harnessSrc] = await Promise.all([
+    fs.readFile(path.resolve(root, "src/routes/filing.mjs"), "utf8"),
+    fs.readFile(path.resolve(root, "src/harness/filing-harness-service.mjs"), "utf8"),
+  ]);
+  const source = `${routeSrc}\n${harnessSrc}`;
   assert.match(source, /sc\.standard_id = ANY\(\$2::text\[\]\)/u);
   assert.match(source, /rankStandardClauses\(clausesResult\.rows, terms, standardReferences, 4\)/u);
   assert.match(source, /\[STANDARD_RETRIEVAL\]/u);

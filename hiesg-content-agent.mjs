@@ -100,7 +100,7 @@ async function loadConfig(args) {
     browserChannel: args.browser || source.browserChannel || "msedge",
     profileDir: path.resolve(ROOT, args.profile || source.profileDir || ".hiesg-profile"),
     planFile: path.resolve(ROOT, args.plan || source.planFile || "hiesg-plan.json"),
-    pagesFile: path.resolve(ROOT, source.pagesFile || "hiesg-pages.json"),
+    pagesFile: path.resolve(ROOT, args.pages || source.pagesFile || "hiesg-pages.json"),
     checkpointFile: path.resolve(ROOT, source.checkpointFile || "hiesg-content-checkpoint.json"),
     navigationDelayMs: Number(args.delay || source.navigationDelayMs || 1200),
     actionTimeoutMs: Number(args.actionTimeout || source.actionTimeoutMs || 45000),
@@ -1465,23 +1465,34 @@ async function runPlan(page, config, plan, apply) {
     if (!(await save.count())) throw new Error(`第 ${snapshot.pageIndex} 页找不到“保存”按钮。`);
     console.log(`├─ 正在保存第 ${snapshot.pageIndex} 页 ……`);
     await save.click();
-    // HiESG 在保存请求落地瞬间弹出 Element-UI 提示条；提示条只是视觉残留
-    // （屏幕上停留约3秒），回读校验只依赖请求完成，因此不再等待其消失，
-    // 消除保存后最长约1.2秒的无动作空窗。
     const toast = page.locator(".el-message").first();
-    const toasted = await toast.waitFor({ state: "visible", timeout: 2200 }).then(() => true).catch(() => false);
-    if (!toasted) await waitOnPage(page, 600, "保存回读");
-    console.log(`├─ 保存完成，正在回读校验 ${total} 项……`);
+    const toasted = await toast.waitFor({ state: "visible", timeout: 4000 }).then(() => true).catch(() => false);
+    if (toasted) {
+      const toastClass = String(await toast.getAttribute("class").catch(() => "") || "");
+      const toastText = clean(await toast.textContent().catch(() => ""));
+      if (toastClass.includes("el-message--error") || /失败|错误|异常|无权限/u.test(toastText)) {
+        throw new Error(`第 ${snapshot.pageIndex} 页服务端保存失败：${toastText || "接口返回错误"}`);
+      }
+    } else {
+      await waitOnPage(page, 1200, "保存确认");
+    }
+    await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+    // 保存后强制重载页面并重新定位到目标页，确保回读的是服务端已持久化数据而非本地文本框残留
+    console.log(`├─ 保存已确认，正在重载第 ${snapshot.pageIndex} 页并从服务端回读校验 ${total} 项……`);
+    await page.reload({ waitUntil: "domcontentloaded", timeout: config.actionTimeoutMs });
+    await settle(page, config);
+    await navigateToPage(page, config, snapshot.pageIndex);
+    await settle(page, config);
     let verifyIndex = 0;
     for (const { operation, item } of resolved) {
       verifyIndex += 1;
-      if (!await verifyOperation(page, operation, item)) throw new Error(`${operation.id}: 保存后回读校验失败。`);
-      checkpoint.completed[operation.id] = { pageIndex: snapshot.pageIndex, section: snapshot.section, savedAt: new Date().toISOString() };
+      if (!await verifyOperation(page, operation, item)) throw new Error(`${operation.id}: 重载后服务端回读校验失败，未标记断点完成。`);
+      checkpoint.completed[operation.id] = { pageIndex: snapshot.pageIndex, section: snapshot.section, savedAt: new Date().toISOString(), verifiedAfterReload: true };
       results.push({ id: operation.id, pageIndex: snapshot.pageIndex, result: "saved", item });
-      console.log(`│  [${verifyIndex}/${total}] 回读校验通过 ✓`);
+      console.log(`│  [${verifyIndex}/${total}] 重载回读校验通过 ✓`);
     }
     await writeJsonAtomic(config.checkpointFile, checkpoint);
-    console.log(`└─ 第 ${snapshot.pageIndex} 页保存完成，${total} 项全部写入并通过校验。`);
+    console.log(`└─ 第 ${snapshot.pageIndex} 页保存完成，${total} 项全部经重载回读确认。`);
   }, targetPages);
 
   const unmatched = [...targetIds].filter((id) => !results.some((result) => result.id === id));

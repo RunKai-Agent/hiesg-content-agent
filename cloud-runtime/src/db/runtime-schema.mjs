@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import POOL from "./pool.mjs";
 import { ensureBillingCostPrecision } from './billing-schema.mjs';
 import { ensureOnboardingSchema } from './onboarding-schema.mjs';
+import { ensureHarnessSchema } from './harness-schema.mjs';
 
 const TRAINING_SCHEMA_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), "training-schema.sql");
 
@@ -273,4 +274,5 @@ export async function ensureRuntimeSchema() {
   await POOL.query("ALTER TABLE generation_runs ADD COLUMN IF NOT EXISTS override_reason TEXT NOT NULL DEFAULT ''");
   await POOL.query("ALTER TABLE generation_runs ADD COLUMN IF NOT EXISTS overridden_by INT REFERENCES users(id) ON DELETE SET NULL");
   await POOL.query("ALTER TABLE generation_runs ADD COLUMN IF NOT EXISTS overridden_at TIMESTAMPTZ");
+  await ensureHarnessSchema(POOL);
 }

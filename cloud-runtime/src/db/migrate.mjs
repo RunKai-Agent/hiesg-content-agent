@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 import POOL from "./pool.mjs";
 import { ensureBillingCostPrecision } from './billing-schema.mjs';
 import { ensureOnboardingSchema } from './onboarding-schema.mjs';
+import { ensureHarnessSchema } from './harness-schema.mjs';
 
 const SCHEMA_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), "schema.sql");
 const TRAINING_SCHEMA_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), "training-schema.sql");
@@ -99,6 +100,7 @@ async function run() {
     await migrateLegacyFilingData();
     await migrateCurrentSchema();
     await migrateTrainingSchema();
+    await ensureHarnessSchema(POOL);
     console.log("[MIGRATE] 数据库表结构已初始化");
 
     const result = await POOL.query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'");

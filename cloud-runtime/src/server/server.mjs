@@ -86,7 +86,7 @@ app.get("/", async (_, res) => {
        .replace('src="/ux-v4.js"', 'src="/ux-v4.js?v=20261019-02"')
       .replace('src="/ai-modes.js"', 'src="/ai-modes.js?v=20261019-01"')
        .replace('</head>', '<link rel="icon" type="image/png" href="/brand-logo.png"><link rel="stylesheet" href="/role-home.css?v=20261103-02"><link rel="stylesheet" href="/draft-overrides.css?v=20260830-04"><link rel="stylesheet" href="/professional-content.css?v=20260902-03"><link rel="stylesheet" href="/formal-filing-ui.css?v=20261019-03"><link rel="stylesheet" href="/workbench-ui.css?v=20261019-01"><link rel="stylesheet" href="/choice-select.css?v=20261019-01"><script src="/choice-select.js?v=20261019-01" defer></script></head>')
-       .replace('</body>', '<script src="/workbench-ui.js?v=20261019-01" defer></script><script src="/professional-content.js?v=20261019-01" defer></script></body>');
+       .replace('</body>', '<script src="/harness-trace.js?v=20261204-01" defer></script><script src="/workbench-ui.js?v=20261019-01" defer></script><script src="/professional-content.js?v=20261019-01" defer></script></body>');
     res.setHeader("Cache-Control", "no-store, max-age=0");
     res.type("html").send(versionedHtml);
   } catch (e) {

@@ -16,5 +16,5 @@ test("filing page exposes the governed CSV metric import flow", async () => {
   assert.match(app, /facts\/import/);
   assert.match(app, /已写入 \$\{imported\} 条企业事实/);
   assert.doesNotMatch(app, /均保持待审核状态/);
-  assert.match(server, /app\.js\?v=20261102-03/);
+  assert.match(server, /app\.js\?v=20261103-02/);
 });

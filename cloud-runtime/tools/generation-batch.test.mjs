@@ -105,24 +105,27 @@ test("开始时聚焦进度区，停止时中断请求和逐字显示队列", as
 });
 
 test("快速生成默认走逐项模型链路，不静默回退旧模板", async () => {
-  const routes = await readFile(new URL("../src/routes/filing.mjs", import.meta.url), "utf8");
-  const app = await readFile(new URL("../outputs/app.js", import.meta.url), "utf8");
+  const [routes, harnessSvc, app] = await Promise.all([
+    readFile(new URL("../src/routes/filing.mjs", import.meta.url), "utf8"),
+    readFile(new URL("../src/harness/filing-harness-service.mjs", import.meta.url), "utf8"),
+    readFile(new URL("../outputs/app.js", import.meta.url), "utf8"),
+  ]);
+  const backend = `${routes}\n${harnessSvc}`;
 
-  assert.match(routes, /ESG_FAST_GENERATION_PIPELINE\s*!==\s*"0"/);
-  assert.match(routes, /UNIFIED_TEXT_MODEL_GENERATION\s*!==\s*"0"/);
+  assert.match(backend, /executeFilingGeneration/);
   assert.doesNotMatch(app, /editor-foot|id="saveButton"|id="completeButton"/);
   assert.match(app, /setTimeout\(\(\) => persistCurrent\(true\), 900\)/);
   assert.doesNotMatch(app, /快速填写按模板直接写入/);
-  assert.match(routes, /report\.industry_name\s*\|\|\s*report\.industry_code/);
-  assert.match(routes, /companyProfile 不作为企业事实或主体依据/);
-  assert.match(routes, /splitGeneratedDraftStructure\(renderedGeneratedContent/);
-  assert.match(routes, /generated_table_data/);
-  assert.match(routes, /INSERT INTO report_tables/);
-  assert.match(routes, /generation_profile:\s*generationProfile/);
-  assert.match(routes, /apply_mode:\s*applyMode/);
-  assert.match(routes, /const applyMode/);
-  assert.match(routes, /正式填报采用候选稿时只支持覆盖写入/);
-  assert.match(routes, /revision = revision \+ 1, content = \$1/);
-  assert.match(routes, /const saveAsDraft = true/);
-  assert.match(routes, /batchMode \? "ready" : "adopted"/);
+  assert.match(backend, /report\.industry_name\s*\|\|\s*report\.industry_code/);
+  assert.match(backend, /companyProfile 不作为企业事实或主体依据/);
+  assert.match(backend, /splitGeneratedDraftStructure\(renderedGeneratedContent/);
+  assert.match(backend, /generated_table_data/);
+  assert.match(backend, /INSERT INTO report_tables/);
+  assert.match(backend, /generation_profile:\s*generationProfile/);
+  assert.match(backend, /apply_mode:\s*applyMode/);
+  assert.match(backend, /const applyMode/);
+  assert.match(backend, /正式填报采用候选稿时只支持覆盖写入/);
+  assert.match(backend, /revision = revision \+ 1, content = \$1/);
+  assert.match(backend, /const saveAsDraft = true/);
+  assert.match(backend, /batchMode \? "ready" : "adopted"/);
 });

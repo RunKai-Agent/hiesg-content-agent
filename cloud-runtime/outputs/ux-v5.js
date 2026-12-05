@@ -30,6 +30,7 @@
   let quickFillAbortController = null;
   let quickFillStopRequested = false;
   let quickFillRunId = 0;
+  let quickFillBatchId = "";
   const quickFillActive = runId => !quickFillStopRequested && runId === quickFillRunId;
   const requireQuickFillActive = runId => { if (!quickFillActive(runId)) throw new DOMException("快速填报已停止", "AbortError"); };
   const GENERATION_BATCH_SIZE = 10;
@@ -550,6 +551,9 @@
     quickFillStopRequested = true;
     quickFillRunId += 1;
     mask.dataset.qfStopped = "1";
+    if (quickFillBatchId) {
+      window.ChengjianHarnessTrace?.cancelServerRun({ reportId: reportId(), batchId: quickFillBatchId });
+    }
     quickFillAbortController?.abort();
     const button = $("#qfStopButton", mask);
     if (button) { button.disabled = true; button.textContent = "已停止"; }
@@ -637,6 +641,8 @@
     const sharedInstruction = `逐项生成完整的正式填报正文，不要写模板化套话，也不要把披露项改写成资料缺失说明。当前报告的企业主体、行业、业务活动和组织边界只能以已确认的企业资料为准。${profile ? `用户补充要求（只作写作提示，不得覆盖企业资料）：${profile}。` : ""}每一项都要结合本企业业务场景写出责任角色、执行流程、控制动作、记录与复核、管理用途；事件类项目写识别、分级、上报、处置、整改和复盘。必须依赖定量数据的披露项只有在企业资料、填报输入或数据表已经提供数值和单位时才生成，并将这些企业数据写入正文或紧凑统计表；没有企业数据时由系统直接跳过，不生成替代性管理话术，也不写入最终报告。不得虚构数字，不得使用“暂未、尚未、待补充、待核实、正在完善”替代作答，不得出现同行企业名称、标准名称、来源码、训练过程或生成说明。正文不设硬字数上限，但应避免重复；正文段落之间不留空行，每段首行缩进两个汉字。`;
     quickFillStopRequested = false;
     const runId = ++quickFillRunId;
+    const batchId = window.ChengjianHarnessTrace?.nextBatchId("qf") || `qf-${Date.now()}-${runId}`;
+    quickFillBatchId = batchId;
     quickFillAbortController = new AbortController();
     mask.dataset.qfRunning = "1";
     mask.dataset.qfStopped = "";
@@ -667,15 +673,29 @@
         const batch = batches[batchIndex];
         updateProgress(mask, settledCount, selected.length, `第 ${batchIndex + 1} / ${batches.length} 组生成中…`, `本组 ${batch.length} 项同时生成，完成后自动保存到当前报告。`);
         await runGenerationWorkers(batch, async item => {
-           const generated = await post("/api/filing/generate", { reportId: report, itemId: item.id, pageIndex: item.pageIndex, l1: item.l1, l2: item.l2, itemTitle: item.item, guidance: item.guidance, templates: item.templates, instruction: sharedInstruction, referenceMode: "reference", mode: "quick", generationProfile: "formal_quick_fill", applyMode: "overwrite", batchMode: true });
+           const clientRequestId = window.ChengjianHarnessTrace?.nextClientRequestId("qf-item") || `qf-item-${item.id}-${Date.now()}`;
+           const generated = await post("/api/filing/generate", { reportId: report, itemId: item.id, pageIndex: item.pageIndex, l1: item.l1, l2: item.l2, itemTitle: item.item, guidance: item.guidance, templates: item.templates, instruction: sharedInstruction, referenceMode: "reference", mode: "quick", generationProfile: "formal_quick_fill", applyMode: "overwrite", batchMode: true, clientRequestId, batchId });
            requireQuickFillActive(runId);
            if (generated.skipped) return { item, skipped: true, skipReason: generated.skip?.message || "缺少必须的企业数据" };
+           if (window.ChengjianHarnessTrace?.isStopped({ batchId, clientRequestId })) {
+             const aborted = new Error("快速填写已停止，忽略迟到响应");
+             aborted.name = "AbortError";
+             throw aborted;
+           }
+           if (generated.outcome === "conflict_preserved" || generated.autoAdoptAllowed === false) {
+             return { item, conflictPreserved: true, conflictReason: generated.unresolvedReason?.summary || "存在未解决的数据冲突或确定性校验未通过，已保留原正文。" };
+           }
            const generatedText = generated.draft?.content || "";
-          if (generated.timing?.fallbackApplied || ["fast-local-fallback", "chengjian-template", "local"].includes(String(generated.draft?.providerId || ""))) {
+          if (!generated.timing?.demoMock && (generated.timing?.fallbackApplied || ["fast-local-fallback", "chengjian-template", "local"].includes(String(generated.draft?.providerId || "")))) {
             throw new Error("正式快速填报未获得外部模型结果，已停止写入，避免把本地回退稿写入报告");
           }
           const validationStatus = String(generated.draft?.validationStatus || "").toLowerCase();
           if (["failed", "pending"].includes(validationStatus)) throw new Error("生成内容无法使用，请重新生成此项");
+          if (window.ChengjianHarnessTrace && !window.ChengjianHarnessTrace.canAutoAdoptGeneratedResult(generated, { batchId, clientRequestId })) {
+            const aborted = new Error("快速填写已停止或禁止自动采纳");
+            aborted.name = "AbortError";
+            throw aborted;
+          }
           const qualityWarning = false;
           const needsReview = false;
           const adopted = await post(`/api/filing/${encodeURIComponent(item.id)}/drafts/${encodeURIComponent(generated.draft.id)}/adopt`, { reportId: report, applyMode: "overwrite", writeMode: "overwrite" });
@@ -683,12 +703,16 @@
           return { item, content: adopted.content || generatedText, needsReview, qualityWarning };
         }, row => {
           if (!quickFillActive(runId)) {
-            if (row.status === "fulfilled" && !row.value.skipped) { counts.written += 1; settledCount += 1; }
+            if (row.status === "fulfilled" && !row.value.skipped && !row.value.conflictPreserved) { counts.written += 1; settledCount += 1; }
             return;
           }
           if (row.status === "fulfilled" && row.value.skipped) {
             counts.skipped += 1; settledCount += 1;
             updateProgress(mask, settledCount, selected.length, `已处理 ${settledCount} / ${selected.length}`, `跳过：P${row.value.item.pageIndex} ${row.value.item.item}（未提供本项必须的企业数据）`, "warning", row.value.item);
+          } else if (row.status === "fulfilled" && row.value.conflictPreserved) {
+            counts.reminders += 1; settledCount += 1;
+            reminders.push(`${row.value.item.item}：${row.value.conflictReason}`);
+            updateProgress(mask, settledCount, selected.length, `已处理 ${settledCount} / ${selected.length}`, `保留原正文：P${row.value.item.pageIndex} ${row.value.item.item}（${row.value.conflictReason}）`, "warning", row.value.item);
           } else if (row.status === "fulfilled") {
             quickRevealTasks.push(queueQuickReveal(row.value.item, row.value.content, runId).catch(error => {
               if (quickFillActive(runId)) updateProgress(mask, settledCount, selected.length, `已处理 ${settledCount} / ${selected.length}`, `已写入但无法自动打开：${error.message}`, "error", row.value.item);

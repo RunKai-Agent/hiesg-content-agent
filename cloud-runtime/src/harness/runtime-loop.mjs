@@ -197,6 +197,8 @@ export async function runAgentLoop({
 
   let bestCandidate = { content: "", score: -1, verdict: null, issues: [] };
   let isRepairTurn = restoredUsage.repairRounds > 0;
+  let toolRoundsUsed = 0;
+  const maxToolRounds = Math.max(0, Number(budgetConfig.maxToolRounds || 0));
 
   const finalizeOutcome = async ({ status, outcome, autoAdoptAllowed, content = "", verdict = null, skip = null, unresolvedReason = null, errorCode = "", errorMessage = "" }) => {
     const usageSummary = budgetGuard.snapshot().usage;
@@ -290,6 +292,7 @@ export async function runAgentLoop({
     const stepStartedAt = now();
     const remainingTimeMs = budgetGuard.remainingWallTimeMs();
     const stepTimeoutMs = Math.max(1000, Math.min(budgetConfig.perStepTimeoutMs || budgetGuard.config.maxWallTimeMs, remainingTimeMs || 1000));
+    const forceFinalProse = maxToolRounds > 0 && toolRoundsUsed >= maxToolRounds;
     let response;
     try {
       response = await modelClient.generateWithTools(workingMessages, toolDefinitions, {
@@ -297,6 +300,7 @@ export async function runAgentLoop({
         providerRequestId,
         timeoutMs: stepTimeoutMs,
         maxTokens: Math.min(budgetGuard.remainingOutputTokens() || 400, budgetConfig.perStepMaxTokens || 1600),
+        ...(forceFinalProse ? { toolChoice: "none" } : {}),
       });
     } catch (error) {
       const latencyMs = Math.max(0, now() - stepStartedAt);
@@ -476,6 +480,13 @@ export async function runAgentLoop({
             },
           });
         }
+      }
+      toolRoundsUsed += 1;
+      if (maxToolRounds > 0 && toolRoundsUsed >= maxToolRounds) {
+        workingMessages = [
+          ...workingMessages,
+          { role: "user", content: "资料检索已完成，请立即基于已获得的证据与企业事实直接输出完整、严谨的最终中文 ESG 披露正文（如需统计表可附紧凑 Markdown 表格），不再调用工具。" },
+        ];
       }
       isRepairTurn = false;
       continue;

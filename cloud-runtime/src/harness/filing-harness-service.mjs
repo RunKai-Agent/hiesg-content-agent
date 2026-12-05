@@ -489,6 +489,8 @@ export async function executeFilingGeneration({
     modelId: providerMeta.model,
     budgetConfig: {
       maxSteps: 6,
+      maxToolRounds: generationMode === "deep" ? 3 : 2,
+      maxTotalTokens: 60000,
       maxOutputTokens: Math.max(fastPlan.outputTokenBudget * 2, 3200),
       maxWallTimeMs: generationMode === "deep" ? 90000 : 60000,
       maxRepairRounds: 2,

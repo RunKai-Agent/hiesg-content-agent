@@ -224,6 +224,32 @@ export async function persistEvalRun(pool, {
   return id;
 }
 
+function serializeTableDataToMarkdown(tableData) {
+  if (!tableData || typeof tableData !== "object") return "";
+  const tables = Array.isArray(tableData.tables)
+    ? tableData.tables
+    : (Array.isArray(tableData.headers) || Array.isArray(tableData.rows) ? [tableData] : []);
+  const blocks = [];
+  for (const tbl of tables) {
+    const headers = Array.isArray(tbl?.headers) ? tbl.headers.map(h => String(h ?? "").trim()) : [];
+    const rows = Array.isArray(tbl?.rows) ? tbl.rows : [];
+    if (!headers.length && !rows.length) continue;
+    const cols = headers.length || (Array.isArray(rows[0]) ? rows[0].length : 0);
+    if (!cols) continue;
+    const lines = [];
+    if (tbl?.title) lines.push(`**${String(tbl.title).trim()}**`);
+    const headRow = headers.length ? headers : Array.from({ length: cols }, (_, i) => `列${i + 1}`);
+    lines.push(`| ${headRow.join(" | ")} |`);
+    lines.push(`| ${headRow.map(() => "---").join(" | ")} |`);
+    for (const row of rows) {
+      const cells = Array.isArray(row) ? row : Object.values(row || {});
+      lines.push(`| ${cells.map(c => String(c ?? "").trim()).join(" | ")} |`);
+    }
+    blocks.push(lines.join("\n"));
+  }
+  return blocks.join("\n\n");
+}
+
 export async function runLiveEvalSuite({
   baselinePath,
   annotationsPath = "",
@@ -285,8 +311,10 @@ export async function runLiveEvalSuite({
     const payload = await res.json().catch(() => ({}));
     const actualOutcome = payload.skipped ? "skipped" : (payload.outcome || (payload.autoAdoptAllowed ? "auto_adopted" : "conflict_preserved"));
     const content = String(payload.content || payload.draft?.content || "");
+    const separatedTablesMd = serializeTableDataToMarkdown(payload.draft?.tableData || payload.tableData);
+    const fullVerifyContent = separatedTablesMd ? `${content}\n\n${separatedTablesMd}` : content;
 
-    // 使用人工标注的 Ground Truth 独立复核真实接口返回的正文数值、口径与跳过规则
+    // 使用人工标注的 Ground Truth 独立复核真实接口返回的正文与分离统计表数值、口径及跳过规则
     let independentVerifyIssues = [];
     let independentVerifyFailed = false;
     if (actualOutcome === "auto_adopted") {
@@ -298,7 +326,7 @@ export async function runLiveEvalSuite({
         evidenceSpans: ann.evidenceSpans || [],
         reportSources: ann.reportSources || [],
       });
-      const gtVerdict = await gtVerifier({ content });
+      const gtVerdict = await gtVerifier({ content: fullVerifyContent });
       independentVerifyIssues = gtVerdict.issues || [];
       independentVerifyFailed = !gtVerdict.passed;
     }

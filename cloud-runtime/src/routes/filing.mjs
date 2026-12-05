@@ -39,6 +39,7 @@ import { companyIdForIdentity, extractCompanyIdentity, isUnconfirmedCompanyName,
 import { PREPARED_DISCLOSURE_DRAFT_VERSION, buildPreparedDisclosureDraft, buildPreparedDisclosureReviewPayload, preparedDisclosureSourceNotes } from "../service/prepared-disclosure-draft.mjs";
 import { REPORT_COMPILATION_FIELDS, TEMPLATE_ID, TEMPLATE_VERSION, findFlowTemplate, findTemplateItem, getClauseCrosswalk, getMetricDictionary, getQuickTemplateContent, getTemplateItems } from "../templates/chengjian-template.mjs";
 import { cancelUserRuns, executeFilingGeneration, getRunDetails, listActiveRunsForUser } from "../harness/filing-harness-service.mjs";
+import { checkClientExportAccess, consumeClientTrialGenerate } from "../service/commercial-service.mjs";
 
 const router = Router();
 router.use(authMiddleware);
@@ -3741,6 +3742,8 @@ router.post("/reports/:reportId/restore", async (req, res) => {
 
 router.get("/reports/:reportId/export", async (req, res) => {
   try {
+    const access = await checkClientExportAccess(req, "export");
+    if (!access.allowed) return res.status(403).json({ ok: false, code: access.code, reason: access.reason, error: access.error });
     const report = await ownedReport(req.params.reportId, req.userId);
     const [filing, tables, assets, compilation, inputs, templateItems] = await Promise.all([
       POOL.query("SELECT item_id, l1, l2, item_title, content, citation_payload, review_status FROM filing_data WHERE report_id = $1 ORDER BY page_index, id", [report.id]),
@@ -3861,6 +3864,8 @@ async function retrieveCoverageRows(reportId, userId) {
 
 router.get("/reports/:reportId/preview", async (req, res) => {
   try {
+    const access = await checkClientExportAccess(req, "print");
+    if (!access.allowed) return res.status(403).json({ ok: false, code: access.code, reason: access.reason, error: access.error });
     const report = await ownedReport(req.params.reportId, req.userId);
     const [filing, tables, assets, compilation, inputs, templateItems, coverage, reportSources] = await Promise.all([
       POOL.query(
@@ -4560,6 +4565,10 @@ router.post("/generate", async (req, res) => {
     if (!cleanText(itemId, 64) || !cleanText(itemTitle, 1000)) throw Object.assign(new Error("缺少 itemId 或 itemTitle"), { statusCode: 400 });
     const report = await ownedReport(reportId, req.userId);
     await assertReportIdentityReady(report);
+    const trialCheck = await consumeClientTrialGenerate(req, req.body?.batchId || req.body?.batch_id || req.body?.clientRequestId || req.body?.client_request_id || "");
+    if (!trialCheck.allowed) {
+      return res.status(403).json({ ok: false, code: trialCheck.code, reason: trialCheck.reason, error: trialCheck.error });
+    }
     const item = await ensureFilingItem(report, req.userId, { itemId, itemTitle, guidance, pageIndex, l1, l2 });
     const variantProfile = await reportTrainingProfile(report, req.userId);
     const effectiveIndustry = cleanText(report.industry_name || report.industry_code || industry || industryName, 160);

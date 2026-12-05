@@ -230,13 +230,169 @@
     while (lines.length && !lines[0].trim()) lines.shift();
     return lines.join("\n").replace(/[ \t]+\n/gu, "\n").replace(/\n{3,}/gu, "\n\n").trim();
   };
-  const api = async (url, options = {}) => { let response; try { response = await fetch(url, { ...options, headers: { "Content-Type": "application/json", ...(state.token ? { Authorization: `Bearer ${state.token}` } : {}), ...(options.headers || {}) } }); } catch { throw new Error("报告服务暂不可用，请检查服务是否启动或网络连接。"); } if (response.status === 401) { window.dispatchEvent(new CustomEvent("chengjian-auth-expired")); throw new Error("登录状态已过期，请重新登录"); } const body = await response.json().catch(() => ({ ok: false, error: "服务返回无效数据" })); if (!response.ok || !body.ok) { const error = new Error(body.error || "请求失败"); error.status = response.status; error.data = body.data; throw error; } return body; };
+  const api = async (url, options = {}) => { let response; try { response = await fetch(url, { ...options, headers: { "Content-Type": "application/json", ...(state.token ? { Authorization: `Bearer ${state.token}` } : {}), ...(options.headers || {}) } }); } catch { throw new Error("报告服务暂不可用，请检查服务是否启动或网络连接。"); } if (response.status === 401) { window.dispatchEvent(new CustomEvent("chengjian-auth-expired")); throw new Error("登录状态已过期，请重新登录"); } const body = await response.json().catch(() => ({ ok: false, error: "服务返回无效数据" })); if (!response.ok || !body.ok) { const error = new Error(body.error || "请求失败"); error.status = response.status; error.code = body.code; error.reason = body.reason; error.data = body.data; throw error; } return body; };
   const staffApi = async (url, options = {}) => {
     const response = await fetch(url, { ...options, headers: { "Content-Type": "application/json", Authorization: `Bearer ${state.staffToken}`, ...(options.headers || {}) } });
     const body = await response.json().catch(() => ({}));
     if (!response.ok || !body.ok) throw new Error(body.error || "客户工作区暂时不可用");
     return body.data;
   };
+  const getHomeUser = () => { try { return JSON.parse(sessionStorage.getItem("cj_home_user") || "null"); } catch { return null; } };
+  const setHomeUser = patch => {
+    const next = { ...(getHomeUser() || {}), ...(patch || {}) };
+    sessionStorage.setItem("cj_home_user", JSON.stringify(next));
+    window.dispatchEvent(new CustomEvent("chengjian:profile-updated", { detail: next }));
+    return next;
+  };
+  const accountApi = async (url, options = {}) => {
+    const authToken = state.staffToken || state.token;
+    const response = await fetch(url, { ...options, headers: { "Content-Type": "application/json", ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}), ...(options.headers || {}) } });
+    const body = await response.json().catch(() => ({ ok: false }));
+    if (!response.ok || !body.ok) throw new Error(body.error || "请求失败");
+    return body.data;
+  };
+  const isPureClient = () => !state.staffToken && getHomeUser()?.role === "client";
+  const isLockedClient = () => isPureClient() && getHomeUser()?.export_unlocked === false;
+  const hasUsedTrialGenerate = () => Number(getHomeUser()?.trial_generate_used || 0) >= 1;
+  async function refreshHomeUserProfile() {
+    if (!(state.staffToken || state.token)) return getHomeUser();
+    try {
+      const profile = await accountApi("/api/account/profile");
+      if (profile) return setHomeUser(profile);
+    } catch { /* ignore transient profile fetch errors */ }
+    return getHomeUser();
+  }
+  async function showServiceQrModal(reason = "export") {
+    document.querySelector(".cj-qr-mask")?.remove();
+    const copyMap = {
+      export: { title: "导出 Word 需要解锁正式版", desc: "您的企业账号当前为试用体验状态，扫码联系专属客服确认解锁后，即可不限次导出规范 Word 报告。" },
+      print: { title: "预览与打印需要解锁正式版", desc: "您的企业账号当前为试用体验状态，扫码联系专属客服确认解锁后，即可使用完整报告预览与打印 / PDF 保存功能。" },
+      generate_limit: { title: "免费试用生成次数已用完", desc: "新客户账号默认享有 1 次免费 AI 生成试用机会。扫码联系专属客服确认解锁后，即可不限次生成并导出完整报告。" },
+    };
+    const copy = copyMap[reason] || copyMap.export;
+    let qr = { qrUrl: "/assets/service-qr-default.svg", note: "请使用微信扫描上方二维码联系专属客服，告知您的账号名称即可快速解锁。" };
+    try { qr = await accountApi("/api/account/service-qr"); } catch { /* fallback default */ }
+    const mask = document.createElement("div");
+    mask.className = "cj-modal-mask cj-qr-mask";
+    mask.innerHTML = `<section class="cj-modal-card cj-qr-card" role="dialog" aria-modal="true" aria-labelledby="cjQrTitle"><button type="button" class="cj-modal-close" aria-label="关闭">×</button><span class="cj-modal-kicker">专属客服解锁</span><h2 id="cjQrTitle">${escape(copy.title)}</h2><p class="cj-modal-desc">${escape(copy.desc)}</p><div class="cj-qr-box"><img src="${escape(qr.qrUrl || "/assets/service-qr-default.svg")}" alt="联系客服二维码"></div><p class="cj-qr-note">${escape(qr.note || "")}</p><div class="cj-modal-actions"><button type="button" class="btn primary" data-qr-close>我知道了</button></div></section>`;
+    document.body.append(mask);
+    const close = () => mask.remove();
+    mask.querySelector(".cj-modal-close").onclick = close;
+    mask.querySelector("[data-qr-close]").onclick = close;
+    mask.onclick = event => { if (event.target === mask) close(); };
+  }
+  function confirmSingleTrialVsBatch() {
+    if (!isLockedClient() || hasUsedTrialGenerate()) return Promise.resolve(true);
+    return new Promise(resolve => {
+      document.querySelector(".cj-trial-tip-mask")?.remove();
+      const mask = document.createElement("div");
+      mask.className = "cj-modal-mask cj-trial-tip-mask";
+      mask.innerHTML = `<section class="cj-modal-card" role="dialog" aria-modal="true" aria-labelledby="cjTrialTipTitle"><button type="button" class="cj-modal-close" aria-label="关闭">×</button><span class="cj-modal-kicker">免费试用提示 · 剩余 1 / 1 次</span><h2 id="cjTrialTipTitle">推荐先用「批量一键生成」体验整份报告</h2><p class="cj-modal-desc">您当前账号享有 <b>1 次</b>免费生成机会。单条「生成正文」仅撰写当前 1 项，使用后将消耗本次机会；推荐使用右侧 <b>「开始生成（批量）」</b>，一次自动撰写整份 ESG 报告 192 项内容！</p><div class="cj-modal-actions"><button type="button" class="btn primary" data-go-batch>去使用批量一键生成（推荐）</button><button type="button" class="btn ghost" data-continue-single>仍只生成当前这一项</button></div></section>`;
+      document.body.append(mask);
+      const finish = val => { mask.remove(); resolve(val); };
+      mask.querySelector(".cj-modal-close").onclick = () => finish(false);
+      mask.onclick = event => { if (event.target === mask) finish(false); };
+      mask.querySelector("[data-go-batch]").onclick = () => {
+        finish(false);
+        if ($("#assistantQuickPanel")?.dataset.qfCollapsed === "1") $("#quickFillReopen")?.click();
+        const batchBtn = document.querySelector("#assistantQuickPanel [data-qf-one-click], #qfStartButton");
+        batchBtn?.scrollIntoView({ behavior: "smooth", block: "center" });
+        batchBtn?.classList.add("cj-pulse-highlight");
+        setTimeout(() => batchBtn?.classList.remove("cj-pulse-highlight"), 2200);
+      };
+      mask.querySelector("[data-continue-single]").onclick = () => finish(true);
+    });
+  }
+  window.ChengjianClientGate = {
+    isPureClient,
+    isLockedClient,
+    hasUsedTrialGenerate,
+    refreshProfile: refreshHomeUserProfile,
+    showServiceQrModal,
+    confirmSingleTrialVsBatch,
+    markTrialUsedLocal: () => setHomeUser({ trial_generate_used: Math.max(1, Number(getHomeUser()?.trial_generate_used || 0)) }),
+  };
+  function compressAvatarFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("无法读取图片文件"));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("图片格式无法解析"));
+        img.onload = () => {
+          const size = 256;
+          const canvas = document.createElement("canvas");
+          canvas.width = size; canvas.height = size;
+          const ctx = canvas.getContext("2d");
+          const minSide = Math.min(img.width, img.height);
+          const sx = Math.max(0, (img.width - minSide) / 2);
+          const sy = Math.max(0, (img.height - minSide) / 2);
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+          resolve(canvas.toDataURL("image/jpeg", 0.85));
+        };
+        img.src = String(reader.result || "");
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+  function openProfileModal(user, onSaved) {
+    document.querySelector(".cj-profile-mask")?.remove();
+    let pendingAvatar = user.avatar_data || "";
+    const mask = document.createElement("div");
+    mask.className = "cj-modal-mask cj-profile-mask";
+    mask.innerHTML = `<section class="cj-modal-card cj-profile-card" role="dialog" aria-modal="true" aria-labelledby="cjProfileTitle"><button type="button" class="cj-modal-close" aria-label="关闭">×</button><span class="cj-modal-kicker">个人资料</span><h2 id="cjProfileTitle">编辑个人资料与头像</h2><form id="cjProfileForm" class="cj-modal-form"><div class="cj-avatar-uploader"><div class="cj-avatar-preview" id="cjAvatarPreview">${pendingAvatar ? `<img src="${escape(pendingAvatar)}" alt="头像">` : `<span>${escape((user.display_name || user.username || "U").slice(0, 1).toUpperCase())}</span>`}</div><div class="cj-avatar-controls"><label class="btn">更换头像<input type="file" id="cjAvatarInput" accept="image/png,image/jpeg,image/webp" hidden></label>${pendingAvatar ? '<button type="button" class="btn ghost" id="cjAvatarClear">清除头像</button>' : ""}<small>支持 JPG / PNG / WebP，自动居中裁剪</small></div></div><label>显示昵称<input name="displayName" maxlength="80" value="${escape(user.display_name || "")}" placeholder="${escape(user.username)}"></label><label>所属单位<input name="companyName" maxlength="160" value="${escape(user.company_name || "")}" placeholder="请输入企业或部门名称"></label><label>联系电话<input name="phone" maxlength="40" value="${escape(user.phone || "")}" placeholder="选填，便于协作联系"></label><div class="cj-modal-actions"><button type="button" class="btn ghost" data-profile-close>取消</button><button type="submit" class="btn primary">保存资料</button></div></form></section>`;
+    document.body.append(mask);
+    const close = () => mask.remove();
+    mask.querySelector(".cj-modal-close").onclick = close;
+    mask.querySelector("[data-profile-close]").onclick = close;
+    mask.onclick = event => { if (event.target === mask) close(); };
+    mask.querySelector("#cjAvatarInput").onchange = async event => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        pendingAvatar = await compressAvatarFile(file);
+        mask.querySelector("#cjAvatarPreview").innerHTML = `<img src="${escape(pendingAvatar)}" alt="头像">`;
+      } catch (error) { toast(error.message, "error"); }
+    };
+    const clearBtn = mask.querySelector("#cjAvatarClear");
+    if (clearBtn) clearBtn.onclick = () => { pendingAvatar = ""; mask.querySelector("#cjAvatarPreview").innerHTML = `<span>${escape((user.display_name || user.username || "U").slice(0, 1).toUpperCase())}</span>`; };
+    mask.querySelector("#cjProfileForm").onsubmit = async event => {
+      event.preventDefault();
+      const fd = new FormData(event.currentTarget);
+      const submitBtn = event.currentTarget.querySelector("button[type=submit]");
+      submitBtn.disabled = true;
+      try {
+        const updated = await accountApi("/api/account/profile", { method: "PATCH", body: JSON.stringify({ displayName: fd.get("displayName"), companyName: fd.get("companyName"), phone: fd.get("phone"), avatarData: pendingAvatar }) });
+        setHomeUser(updated);
+        toast("个人资料已保存", "success");
+        close();
+        if (onSaved) onSaved(updated);
+      } catch (error) { toast(error.message || "保存失败", "error"); submitBtn.disabled = false; }
+    };
+  }
+  function openCreateClientModal(onCreated) {
+    document.querySelector(".cj-create-client-mask")?.remove();
+    const mask = document.createElement("div");
+    mask.className = "cj-modal-mask cj-create-client-mask";
+    mask.innerHTML = `<section class="cj-modal-card" role="dialog" aria-modal="true" aria-labelledby="cjCreateClientTitle"><button type="button" class="cj-modal-close" aria-label="关闭">×</button><span class="cj-modal-kicker">客户工作区管理</span><h2 id="cjCreateClientTitle">新建客户账号</h2><p class="cj-modal-desc">新创建的客户账号默认处于未解锁试用状态（可体验 1 次 AI 生成；导出 Word、打印及不限次生成需在客户列表点击「解锁」开通）。</p><form id="cjCreateClientForm" class="cj-modal-form"><label>客户名称（用于登录与展示）<input name="username" required minlength="2" maxlength="50" placeholder="请输入客户企业或账号名称"></label><label>初始登录密码（至少 8 位）<input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="请设置至少 8 位登录密码"></label><label>项目备注（选填）<input name="orderLabel" maxlength="160" placeholder="例如：2026 年度 ESG 报告项目"></label><div class="cj-modal-actions"><button type="button" class="btn ghost" data-cc-close>取消</button><button type="submit" class="btn primary">确认创建客户</button></div></form></section>`;
+    document.body.append(mask);
+    const close = () => mask.remove();
+    mask.querySelector(".cj-modal-close").onclick = close;
+    mask.querySelector("[data-cc-close]").onclick = close;
+    mask.onclick = event => { if (event.target === mask) close(); };
+    mask.querySelector("#cjCreateClientForm").onsubmit = async event => {
+      event.preventDefault();
+      const fd = new FormData(event.currentTarget);
+      const submitBtn = event.currentTarget.querySelector("button[type=submit]");
+      submitBtn.disabled = true;
+      try {
+        const created = await staffApi("/api/staff/clients", { method: "POST", body: JSON.stringify({ username: fd.get("username"), password: fd.get("password"), orderLabel: fd.get("orderLabel") }) });
+        toast(`客户「${created.username}」已创建（默认未解锁，可在列表一键解锁）`, "success");
+        close();
+        if (onCreated) await onCreated(created);
+      } catch (error) { toast(error.message || "创建客户失败", "error"); submitBtn.disabled = false; }
+    };
+  }
   async function enterClient(clientId) {
     if (state.switchingClient) return;
     state.switchingClient = true;
@@ -257,23 +413,87 @@
     $("#app").innerHTML = `<div class="staff-empty"><h1>客户工作区</h1><p>当前负责 ${state.staffClients.length} 个客户，暂无可进入的客户工作区。</p><a href="/account">查看客户列表</a><button id="staffLogout">退出</button></div>`;
     $("#staffLogout").onclick = logout;
   }
-  async function showRoleHome(user) {
+  async function showRoleHome(inputUser) {
+    const user = (await refreshHomeUserProfile()) || inputUser;
     const role = user.role, hour = Number(new Intl.DateTimeFormat('zh-CN', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Shanghai' }).format(new Date()));
     const greeting = hour < 6 ? '夜深了' : hour < 9 ? '早上好' : hour < 12 ? '上午好' : hour < 18 ? '下午好' : '晚上好';
     let clients = [];
-    if (role === 'staff' || role === 'owner') clients = await staffApi('/api/staff/shared-overview');
+    let announcements = [];
+    let notifyData = { items: [], unreadCount: 0 };
+    const tasks = [accountApi('/api/account/notifications').then(d => { notifyData = d || notifyData; }).catch(() => {})];
+    if (role === 'staff' || role === 'owner') tasks.push(staffApi('/api/staff/shared-overview').then(d => { clients = d || []; }));
+    if (role === 'client' || role === 'employee') tasks.push(accountApi('/api/account/announcements').then(d => { announcements = d || []; }).catch(() => {}));
+    await Promise.all(tasks);
     state.staffClients = clients;
-    const rows = clients.flatMap(client => client.reports.length ? client.reports.map(report => `<tr><td>${escape(report.company_name || client.username)}</td><td>${escape(report.name)}</td><td>${escape(report.report_year || '—')}</td><td>${report.progress.filled} / ${report.progress.total}（${report.progress.percent}%）</td><td>${client.ai_call_count}</td><td><button class="btn" data-client="${client.id}">进入填报</button></td></tr>`) : [`<tr><td>${escape(client.username)}</td><td colspan="3">暂无报告</td><td>${client.ai_call_count}</td><td><button class="btn" data-client="${client.id}">进入填报</button></td></tr>`]).join('');
+    const renderUnlockCell = client => {
+      const unlocked = client.export_unlocked !== false;
+      if (unlocked) return `<span class="home-unlock-badge is-unlocked">已解锁</span>`;
+      const used = Number(client.trial_generate_used || 0);
+      return `<div class="home-unlock-cell"><span class="home-unlock-badge is-locked">未解锁${used > 0 ? " · 已试用" : ""}</span><button class="btn primary home-unlock-btn" type="button" data-client-unlock="${escape(client.id)}" data-client-name="${escape(client.username)}">解锁</button></div>`;
+    };
+    const rows = clients.flatMap(client => {
+      const unlockHtml = renderUnlockCell(client);
+      return client.reports.length
+        ? client.reports.map((report, idx) => `<tr><td>${escape(report.company_name || client.username)}</td><td>${escape(report.name)}</td><td>${escape(report.report_year || '—')}</td><td>${report.progress.filled} / ${report.progress.total}（${report.progress.percent}%）</td><td>${client.ai_call_count}</td><td>${idx === 0 ? unlockHtml : '<span class="home-unlock-same">同客户权限</span>'}</td><td><button class="btn" data-client="${client.id}">进入填报</button></td></tr>`)
+        : [`<tr><td>${escape(client.username)}</td><td colspan="3">暂无报告</td><td>${client.ai_call_count}</td><td>${unlockHtml}</td><td><button class="btn" data-client="${client.id}">进入填报</button></td></tr>`];
+    }).join('');
     const icon = paths => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
     const homeIcon = icon('<path d="M3 11.2 12 4l9 7.2"/><path d="M5.5 10v9h13v-9M9.5 19v-6h5v6"/>');
     const reportIcon = icon('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/>');
     const bellIcon = icon('<path d="M18 8a6 6 0 0 0-12 0c0 7-2 7-2 9h16c0-2-2-2-2-9ZM10 20h4"/>');
-    const headsetIcon = icon('<path d="M4 13v-2a8 8 0 0 1 16 0v5M4 12h3v6H4zM17 12h3v6h-3zM20 18c0 2-2 3-5 3"/>');
     const profileIcon = icon('<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/>');
-    const avatar = `<span class="home-avatar" aria-hidden="true">${profileIcon}</span>`;
-    $('#app').innerHTML = `<div class="role-home"><header class="role-header"><div class="home-brand"><img src="/brand-logo.png" alt="金言玉策 ESG"><span>金言玉策 <small>ESG</small></span></div><div class="home-header-actions"><button class="home-icon-button" type="button" title="通知暂未开通" aria-label="通知暂未开通">${bellIcon}</button><button class="home-icon-button" type="button" title="客服暂未开通" aria-label="客服暂未开通">${headsetIcon}</button><details class="home-profile"><summary aria-label="打开个人菜单">${avatar}</summary><div class="home-profile-menu"><div class="home-profile-head">${avatar}<strong>${escape(user.username)}</strong></div><dl><div><dt>所属单位</dt><dd>${escape(user.company_name || '未填写')}</dd></div><div><dt>登录账号</dt><dd>${escape(user.username)}</dd></div></dl><a href="/account">${profileIcon}<span>个人中心</span><b>›</b></a><button id="profileHome" type="button">${homeIcon}<span>回到首页</span><b>›</b></button><button id="homeLogout" class="profile-logout" type="button"><span>安全退出</span></button></div></details></div></header><aside><button id="homeTab" class="home-nav-active">${homeIcon}<span>首页</span></button><button id="homeFiling">${reportIcon}<span>ESG 报告填写</span></button>${role === 'owner' ? `<a href="/ops">${reportIcon}<span>管理页面</span></a>` : ''}</aside><main><section class="home-welcome"><div class="home-welcome-copy"><h1>${greeting}，${escape(user.username)}</h1><p>${escape(user.company_name || '金言玉策 ESG 工作台')}</p></div><div class="home-season-label"><strong>时令风景</strong><span>四时有序，万物生长</span></div><button id="seasonChange" class="season-change" type="button" aria-label="切换时令背景" title="切换时令背景">${icon('<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 8A7 7 0 0 1 18 6l2 1M18.5 16A7 7 0 0 1 6 18l-2-1"/>')}</button></section>${role === 'client' || role === 'employee' ? '<section class="home-card home-empty"><h2>欢迎使用金言玉策 ESG</h2><p>从左侧进入 ESG 报告填写工作台。</p></section>' : `<section class="home-card"><div class="home-card-title"><div><h2>${role === 'owner' ? '客户与管理' : '客户填报状态'}</h2><p>查看客户的报告进度与 AI 使用情况</p></div><input id="clientSearch" placeholder="搜索客户或报告" aria-label="搜索客户或报告"></div><p class="home-table-note">AI 调用次数为客户账号累计次数，不区分报告。</p><div class="home-table"><table><thead><tr><th>企业</th><th>报告</th><th>年度</th><th>填报进度</th><th>AI 调用</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="6" class="home-no-data">暂无客户或报告</td></tr>'}</tbody></table></div>${role === 'owner' ? '<p><a href="/ops">进入账号与额度管理 →</a></p>' : ''}</section>`}</main></div>`;
+    const displayName = user.display_name || user.username;
+    const avatarInner = user.avatar_data ? `<img src="${escape(user.avatar_data)}" alt="${escape(displayName)}">` : profileIcon;
+    const avatar = `<span class="home-avatar" aria-hidden="true">${avatarInner}</span>`;
+    const kindLabels = { promo: '推荐推广', notice: '通知公告', article: 'ESG 资讯' };
+    const pinnedItem = announcements.find(a => a.pinned) || announcements[0] || null;
+    const feedItems = announcements.filter(a => !pinnedItem || a.id !== pinnedItem.id);
+    const clientFeedHtml = `<section class="home-card home-feed" id="clientFeedSection"><div class="home-feed-head"><div><h2>公告与精选资讯</h2><p>政策动态、ESG 填报指南与平台服务推荐</p></div><div class="home-feed-tabs" role="tablist"><button type="button" class="is-active" data-feed-filter="all">全部</button><button type="button" data-feed-filter="promo">推荐</button><button type="button" data-feed-filter="notice">通知</button><button type="button" data-feed-filter="article">文章</button></div></div>${pinnedItem ? `<article class="home-feed-hero" data-ann-id="${escape(pinnedItem.id)}" data-ann-kind="${escape(pinnedItem.kind)}"><div class="home-feed-meta"><span class="home-feed-badge is-${escape(pinnedItem.kind)}">${escape(pinnedItem.badge || kindLabels[pinnedItem.kind] || '推荐')}</span><small>${pinnedItem.created_at ? new Date(pinnedItem.created_at).toLocaleDateString('zh-CN') : ''}</small></div><h3>${escape(pinnedItem.title)}</h3><p>${escape(pinnedItem.summary || pinnedItem.content || '')}</p><span class="home-feed-more">查看详情 →</span></article>` : ''}<div class="home-feed-grid">${feedItems.map(item => `<article class="home-feed-item" data-ann-id="${escape(item.id)}" data-ann-kind="${escape(item.kind)}"><div class="home-feed-meta"><span class="home-feed-badge is-${escape(item.kind)}">${escape(item.badge || kindLabels[item.kind] || '资讯')}</span><small>${item.created_at ? new Date(item.created_at).toLocaleDateString('zh-CN') : ''}</small></div><h3>${escape(item.title)}</h3><p>${escape(item.summary || item.content || '')}</p></article>`).join('') || (!pinnedItem ? '<p class="home-no-data">暂无公告或文章，敬请期待。</p>' : '')}</div></section>`;
+    const renderNotifyList = () => {
+      const itemsHtml = (notifyData.items || []).map(item => `<button type="button" class="home-notify-item ${item.is_read ? '' : 'is-unread'}" data-notify-id="${escape(item.id)}"><div class="home-notify-item-head"><b>${escape(item.title)}</b><small>${item.created_at ? new Date(item.created_at).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}</small></div>${item.body ? `<p>${escape(item.body)}</p>` : ''}</button>`).join('');
+      return itemsHtml || '<div class="home-notify-empty">暂无新通知</div>';
+    };
+    const staffOrOwnerCard = `<section class="home-card"><div class="home-card-title"><div><h2>${role === 'owner' ? '客户与管理' : '客户填报状态'}</h2><p>${role === 'owner' ? '查看客户的报告进度、解锁状态与 AI 使用情况' : '查看负责客户进度、新建客户账号并管理解锁权限'}</p></div><div class="home-card-tools"><input id="clientSearch" placeholder="搜索客户或报告" aria-label="搜索客户或报告">${role === 'staff' ? '<button id="staffCreateClientBtn" class="btn primary home-create-client-btn" type="button">+ 新建客户</button>' : ''}</div></div><p class="home-table-note">AI 调用次数为客户账号累计次数，不区分报告。新创建的客户需点击「解锁」后方可导出 Word、打印及不限次生成。</p><div class="home-table"><table><thead><tr><th>企业</th><th>报告</th><th>年度</th><th>填报进度</th><th>AI 调用</th><th>权限状态</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="home-no-data">暂无客户或报告</td></tr>'}</tbody></table></div>${role === 'owner' ? '<p style="margin-top:14px"><a href="/ops">进入账号与额度管理 →</a></p>' : ''}</section>`;
+    $('#app').innerHTML = `<div class="role-home"><header class="role-header"><div class="home-brand"><img src="/brand-logo.png" alt="金言玉策 ESG"><span>金言玉策 <small>ESG</small></span></div><div class="home-header-actions"><div class="home-notify-wrap"><button id="homeNotifyBtn" class="home-icon-button" type="button" title="站内通知" aria-label="站内通知">${bellIcon}<span id="homeNotifyBadge" class="home-notify-badge" ${notifyData.unreadCount > 0 ? '' : 'hidden'}>${notifyData.unreadCount > 99 ? '99+' : notifyData.unreadCount}</span></button><div id="homeNotifyPopover" class="home-notify-popover" hidden><div class="home-notify-head"><strong>站内通知</strong><button id="homeNotifyReadAll" type="button">全部已读</button></div><div id="homeNotifyList" class="home-notify-list">${renderNotifyList()}</div></div></div><details class="home-profile"><summary aria-label="打开个人菜单">${avatar}</summary><div class="home-profile-menu"><div class="home-profile-head">${avatar}<div><strong>${escape(displayName)}</strong><small>${role === 'owner' ? '总管理员' : role === 'staff' ? '企业顾问 / 员工' : (user.export_unlocked === false ? '客户账号 · 试用版' : '客户账号 · 正式版')}</small></div></div><dl><div><dt>所属单位</dt><dd>${escape(user.company_name || '未填写')}</dd></div><div><dt>登录账号</dt><dd>${escape(user.username)}</dd></div>${user.phone ? `<div><dt>联系电话</dt><dd>${escape(user.phone)}</dd></div>` : ''}</dl><button id="profileEditBtn" type="button">${profileIcon}<span>编辑个人资料与头像</span><b>›</b></button>${role !== 'client' ? `<a href="/account">${reportIcon}<span>${role === 'staff' ? '我的客户' : '账号与用量'}</span><b>›</b></a>` : ''}<button id="profileHome" type="button">${homeIcon}<span>回到首页</span><b>›</b></button><button id="homeLogout" class="profile-logout" type="button"><span>安全退出</span></button></div></details></div></header><aside><button id="homeTab" class="home-nav-active">${homeIcon}<span>首页</span></button><button id="homeFiling">${reportIcon}<span>ESG 报告填写</span></button>${role === 'owner' ? `<a href="/ops">${reportIcon}<span>管理页面</span></a>` : ''}</aside><main><section class="home-welcome"><div class="home-welcome-copy"><h1>${greeting}，${escape(displayName)}</h1><p>${escape(user.company_name || '金言玉策 ESG 工作台')}</p></div><div class="home-season-label"><strong>时令风景</strong><span>四时有序，万物生长</span></div><button id="seasonChange" class="season-change" type="button" aria-label="切换时令背景" title="切换时令背景">${icon('<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 8A7 7 0 0 1 18 6l2 1M18.5 16A7 7 0 0 1 6 18l-2-1"/>')}</button></section>${role === 'client' || role === 'employee' ? clientFeedHtml : staffOrOwnerCard}</main></div>`;
     $('#profileHome').onclick = () => { document.querySelector('.home-profile').open = false; };
-    document.addEventListener('pointerdown', event => { const profile = document.querySelector('.home-profile'); if (profile?.open && !profile.contains(event.target)) profile.open = false; }, { signal: (() => { window.cjHomeProfileController?.abort(); window.cjHomeProfileController = new AbortController(); return window.cjHomeProfileController.signal; })() });
+    $('#profileEditBtn').onclick = () => { document.querySelector('.home-profile').open = false; openProfileModal(user, updated => showRoleHome(updated)); };
+    const notifyBtn = $('#homeNotifyBtn'), notifyPop = $('#homeNotifyPopover'), notifyBadge = $('#homeNotifyBadge'), notifyListEl = $('#homeNotifyList');
+    const syncNotifyUi = () => {
+      notifyBadge.textContent = notifyData.unreadCount > 99 ? '99+' : String(notifyData.unreadCount);
+      notifyBadge.hidden = notifyData.unreadCount <= 0;
+      notifyListEl.innerHTML = renderNotifyList();
+      notifyListEl.querySelectorAll('[data-notify-id]').forEach(btn => btn.onclick = async () => {
+        const item = (notifyData.items || []).find(n => String(n.id) === btn.dataset.notifyId);
+        if (item && !item.is_read) {
+          item.is_read = true;
+          notifyData.unreadCount = Math.max(0, notifyData.unreadCount - 1);
+          syncNotifyUi();
+          accountApi(`/api/account/notifications/${encodeURIComponent(item.id)}/read`, { method: 'POST' }).catch(() => {});
+        }
+      });
+    };
+    syncNotifyUi();
+    notifyBtn.onclick = async event => {
+      event.stopPropagation();
+      const opening = notifyPop.hidden;
+      notifyPop.hidden = !opening;
+      if (opening) {
+        try { notifyData = await accountApi('/api/account/notifications'); syncNotifyUi(); } catch { /* keep cached */ }
+      }
+    };
+    $('#homeNotifyReadAll').onclick = async () => {
+      try {
+        await accountApi('/api/account/notifications/read-all', { method: 'POST' });
+        (notifyData.items || []).forEach(n => { n.is_read = true; });
+        notifyData.unreadCount = 0;
+        syncNotifyUi();
+      } catch (error) { toast(error.message, 'error'); }
+    };
+    document.addEventListener('pointerdown', event => {
+      const profile = document.querySelector('.home-profile');
+      if (profile?.open && !profile.contains(event.target)) profile.open = false;
+      if (!notifyPop.hidden && !event.target.closest('.home-notify-wrap')) notifyPop.hidden = true;
+    }, { signal: (() => { window.cjHomeProfileController?.abort(); window.cjHomeProfileController = new AbortController(); return window.cjHomeProfileController.signal; })() });
     const verses = {xiaohan:'寒林凝素色，暖意待春来',dahan:'疏梅迎瑞雪，寒尽盼春归',lichun:'冰消溪水暖，新绿向阳生',yushui:'细雨润新柳，春溪映远山',jingzhe:'春雷催万物，翠笋破新泥',chunfen:'昼夜平分处，桃花映燕飞',qingming:'山青梨雪白，春雨润芳菲',guyu:'谷雨滋新绿，牡丹向日开',lixia:'初荷舒碧叶，清风入夏来',xiaoman:'青麦渐盈穗，微风起绿波',mangzhong:'麦浪翻金色，晴云照远川',xiazhi:'荷风摇碧水，长日照芳华',xiaoshu:'竹影摇清浅，溪声送晚凉',dashu:'荷塘莲蓬满，夏云映碧空',liqiu:'梧叶知秋意，清风送晚凉',chushu:'暑退云天阔，荻花映晚霞',bailu:'白露凝芳草，晨光映苇花',qiufen:'稻浪铺金野，秋水映晴空',hanlu:'寒露滋秋菊，晴山入画来',shuangjiang:'霜染层林色，枫红映远山',lidong:'松青迎初雪，暖日照冬山',xiaoxue:'轻雪落寒林，清光映苇汀',daxue:'松枝披瑞雪，山色映晴空',dongzhi:'冬阳临雪岭，静水映晴光'};
     const scenes = window.CJSolarTerms?.terms?.map(([name, id]) => ({ name, id, verse: verses[id], image: `/assets/solar-terms/${id}.jpg?v=20261102-04` })) || [];
     const initialTerm = window.CJSolarTerms?.current();
@@ -285,7 +505,37 @@
     $('#homeTab').onclick = () => showRoleHome(user);
     $('#homeFiling').onclick = async () => { if (role === 'staff' || role === 'owner') { const first = clients.find(c => c.account_status === 'active'); if (first) await enterClient(first.id); else toast('暂无可进入的客户工作区'); } else await hydrate(); };
     $('#clientSearch')?.addEventListener('input', event => document.querySelectorAll('.home-table tbody tr').forEach(row => row.hidden = !row.textContent.toLowerCase().includes(event.target.value.toLowerCase())));
+    $('#staffCreateClientBtn')?.addEventListener('click', () => openCreateClientModal(() => showRoleHome(user)));
     document.querySelectorAll('[data-client]').forEach(button => button.onclick = () => enterClient(button.dataset.client).catch(error => toast(error.message, 'error')));
+    document.querySelectorAll('[data-client-unlock]').forEach(button => button.onclick = async () => {
+      const name = button.dataset.clientName || '该客户';
+      if (!window.confirm(`确认解锁客户「${name}」？解锁后该客户将开放 Word 导出、预览打印与不限次 AI 生成功能。`)) return;
+      button.disabled = true;
+      try {
+        await staffApi(`/api/staff/clients/${encodeURIComponent(button.dataset.clientUnlock)}/unlock`, { method: 'POST', body: JSON.stringify({ unlocked: true }) });
+        toast(`客户「${name}」已解锁`, 'success');
+        await showRoleHome(user);
+      } catch (error) { toast(error.message || '解锁失败', 'error'); button.disabled = false; }
+    });
+    document.querySelectorAll('[data-feed-filter]').forEach(tab => tab.onclick = () => {
+      const kind = tab.dataset.feedFilter;
+      document.querySelectorAll('[data-feed-filter]').forEach(t => t.classList.toggle('is-active', t === tab));
+      document.querySelectorAll('[data-ann-kind]').forEach(card => { card.hidden = kind !== 'all' && card.dataset.annKind !== kind; });
+    });
+    document.querySelectorAll('[data-ann-id]').forEach(card => card.onclick = () => {
+      const item = announcements.find(a => String(a.id) === card.dataset.annId);
+      if (!item) return;
+      if (item.link_url && !item.content) { window.open(item.link_url, '_blank', 'noopener'); return; }
+      document.querySelector('.cj-article-mask')?.remove();
+      const mask = document.createElement('div');
+      mask.className = 'cj-modal-mask cj-article-mask';
+      mask.innerHTML = `<section class="cj-modal-card cj-article-card" role="dialog" aria-modal="true"><button type="button" class="cj-modal-close" aria-label="关闭">×</button><span class="cj-modal-kicker">${escape(item.badge || kindLabels[item.kind] || '资讯')}</span><h2>${escape(item.title)}</h2><div class="cj-article-body">${escape(item.content || item.summary || '').replace(/\n/g, '<br>')}</div><div class="cj-modal-actions">${item.link_url ? `<a class="btn" href="${escape(item.link_url)}" target="_blank" rel="noopener">查看原文链接 ↗</a>` : ''}<button type="button" class="btn primary" data-art-close>关闭</button></div></section>`;
+      document.body.append(mask);
+      const close = () => mask.remove();
+      mask.querySelector('.cj-modal-close').onclick = close;
+      mask.querySelector('[data-art-close]').onclick = close;
+      mask.onclick = event => { if (event.target === mask) close(); };
+    });
   }
   async function logout(force = false) {
     if (force !== true && !(await ensureSaved())) return;
@@ -492,7 +742,7 @@
     $("#tree").onclick = event => { const button = event.target.closest(".tree-item"); if (button) { closePanels(); select(activeItems().findIndex(item => String(item.id) === button.dataset.id)); } };
     $("#reportSelect").onchange = event => switchReport(event.target.value); $("#drawerReportSelect").onchange = event => switchReport(event.target.value); $("#createReport").onclick = createReport; $("#archiveReport").onclick = archiveReport;
     ["reportName", "companyName", "reportYear", "reportPeriod"].forEach(id => $("#" + id).addEventListener("change", saveReport)); $("#industryName").addEventListener("change", saveIndustry);
-    const accountButton = document.createElement("button"); accountButton.className = "btn ghost"; accountButton.type = "button"; accountButton.textContent = "账号与用量"; accountButton.id = "accountCenter"; $(".top-actions").insertBefore(accountButton, $("#preview"));
+    const accountButton = document.createElement("button"); accountButton.className = "btn ghost"; accountButton.type = "button"; accountButton.textContent = "账号与用量"; accountButton.id = "accountCenter"; if (isPureClient()) accountButton.hidden = true; $(".top-actions").insertBefore(accountButton, $("#preview"));
     const homeButton = document.createElement('button'); homeButton.className='btn ghost'; homeButton.type='button'; homeButton.textContent='返回首页';
     homeButton.onclick = async () => { if (!(await ensureSaved())) return; const user=JSON.parse(sessionStorage.getItem('cj_home_user') || 'null'); if (user) await showRoleHome(user); };
     if (sessionStorage.getItem('cj_home_user')) $('.top-actions').prepend(homeButton);
@@ -796,7 +1046,7 @@
     chat.innerHTML = visibleChat.map(entry => `<div class="message ${entry.role === "user" ? "user" : "ai"}">${entry.role !== "user" ? "<small>金言玉策助手</small>" : ""}${escape(entry.content)}</div>`).join("") || `<div class="message ai"><small>金言玉策助手</small>请先填写本项资料，生成的正文会直接写入编辑区。</div>`;
     chat.scrollTop = chat.scrollHeight;
   }
-  async function generate() { if (!isReportIdentityConfirmed()) return toast("请先上传并确认本企业资料，确认主体后才能生成", "info"); const item = current(); const instruction = $("#prompt").value.trim() || "请根据当前资料撰写正文。"; const mode = $("#textMode")?.value === "quick" ? "quick" : "deep"; $("#prompt").value = ""; const clientRequestId = window.ChengjianHarnessTrace?.nextClientRequestId("single") || `single-${Date.now()}`; try { if (!(await ensureSaved())) return; $("#send").disabled = true; $("#send").textContent = "生成中…"; const result = await api("/api/filing/generate", { method: "POST", body: JSON.stringify({ reportId: state.report.id, itemId: item.id, pageIndex: item.pageIndex, l1: item.l1, l2: item.l2, itemTitle: item.item, guidance: item.guidance, templates: item.templates, instruction, mode, batchMode: true, clientRequestId, industry: getReportIndustry(), industryName: getReportIndustry(), referenceMode: "reference" }) }); if (window.ChengjianHarnessTrace?.isStopped({ clientRequestId })) return toast("本次生成已停止，未覆盖原正文", "info"); if (result.skipped) return toast(result.skip?.message || "当前披露项缺少必须的企业数据，已跳过且不会写入报告。", "info"); if (result.outcome === "conflict_preserved" || result.autoAdoptAllowed === false) { await loadContext(); renderMain(); renderAssistant(); return toast(result.unresolvedReason?.summary || "存在未解决的数据冲突或校验问题，已保留原正文，请核实后重试。", "warning"); } if (window.ChengjianHarnessTrace && !window.ChengjianHarnessTrace.canAutoAdoptGeneratedResult(result, { clientRequestId })) return toast("本次生成已停止，未覆盖原正文", "info"); const adopted = await api(`/api/filing/${encodeURIComponent(item.id)}/drafts/${encodeURIComponent(result.draft.id)}/adopt`, { method: "POST", body: JSON.stringify({ reportId: state.report.id, applyMode: "overwrite", writeMode: "overwrite" }) }); if (current()?.id === item.id) { state.contents.set(item.id, adopted.content || result.content || result.draft?.content || ""); await loadContext(); renderMain(); renderAssistant(); } toast("正文已写入，可直接修改", "success"); } catch (error) { toast(`生成失败：${error.message}`, "error"); } finally { $("#send").disabled = false; $("#send").textContent = "生成正文"; } }
+  async function generate() { if (!isReportIdentityConfirmed()) return toast("请先上传并确认本企业资料，确认主体后才能生成", "info"); if (isLockedClient() && hasUsedTrialGenerate()) return showServiceQrModal("generate_limit"); if (isLockedClient() && !hasUsedTrialGenerate() && !(await confirmSingleTrialVsBatch())) return; const item = current(); const instruction = $("#prompt").value.trim() || "请根据当前资料撰写正文。"; const mode = $("#textMode")?.value === "quick" ? "quick" : "deep"; $("#prompt").value = ""; const clientRequestId = window.ChengjianHarnessTrace?.nextClientRequestId("single") || `single-${Date.now()}`; try { if (!(await ensureSaved())) return; $("#send").disabled = true; $("#send").textContent = "生成中…"; const result = await api("/api/filing/generate", { method: "POST", body: JSON.stringify({ reportId: state.report.id, itemId: item.id, pageIndex: item.pageIndex, l1: item.l1, l2: item.l2, itemTitle: item.item, guidance: item.guidance, templates: item.templates, instruction, mode, batchMode: true, clientRequestId, industry: getReportIndustry(), industryName: getReportIndustry(), referenceMode: "reference" }) }); if (isLockedClient()) window.ChengjianClientGate?.markTrialUsedLocal?.(); if (window.ChengjianHarnessTrace?.isStopped({ clientRequestId })) return toast("本次生成已停止，未覆盖原正文", "info"); if (result.skipped) return toast(result.skip?.message || "当前披露项缺少必须的企业数据，已跳过且不会写入报告。", "info"); if (result.outcome === "conflict_preserved" || result.autoAdoptAllowed === false) { await loadContext(); renderMain(); renderAssistant(); return toast(result.unresolvedReason?.summary || "存在未解决的数据冲突或校验问题，已保留原正文，请核实后重试。", "warning"); } if (window.ChengjianHarnessTrace && !window.ChengjianHarnessTrace.canAutoAdoptGeneratedResult(result, { clientRequestId })) return toast("本次生成已停止，未覆盖原正文", "info"); const adopted = await api(`/api/filing/${encodeURIComponent(item.id)}/drafts/${encodeURIComponent(result.draft.id)}/adopt`, { method: "POST", body: JSON.stringify({ reportId: state.report.id, applyMode: "overwrite", writeMode: "overwrite" }) }); if (current()?.id === item.id) { state.contents.set(item.id, adopted.content || result.content || result.draft?.content || ""); await loadContext(); renderMain(); renderAssistant(); } toast("正文已写入，可直接修改", "success"); } catch (error) { if (error.code === "CLIENT_UNLOCK_REQUIRED") { window.ChengjianClientGate?.markTrialUsedLocal?.(); showServiceQrModal(error.reason || "generate_limit"); return; } toast(`生成失败：${error.message}`, "error"); } finally { $("#send").disabled = false; $("#send").textContent = "生成正文"; } }
   async function reportHtml() {
     const result = await api(`/api/filing/reports/${encodeURIComponent(state.report.id)}/preview`);
     const builder = window.ChengjianProfessionalReportTemplate;
@@ -835,8 +1085,8 @@
     };
   }
   window.chengjianShowReportPreview = showReportPreview;
-  async function previewReport() { try { if (!(await ensureSaved())) return; showReportPreview(await reportHtml()); } catch (error) { toast(`预览生成失败：${error.message}`); } }
-  async function exportWord() { try { if (!(await ensureSaved())) return; const response = await fetch(`/api/filing/reports/${encodeURIComponent(state.report.id)}/export`, { headers: state.token ? { Authorization: `Bearer ${state.token}` } : {} }); if (!response.ok) { const body = await response.json().catch(() => ({})); throw new Error(body.error || "Word 导出失败"); } const blob = await response.blob(); const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = `${state.report.name || "金言玉策ESG报告"}.docx`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); toast("Word 报告已下载"); } catch (error) { toast(error.message, "error"); } }
+  async function previewReport() { if (isLockedClient()) return showServiceQrModal("print"); try { if (!(await ensureSaved())) return; showReportPreview(await reportHtml()); } catch (error) { if (error.code === "CLIENT_UNLOCK_REQUIRED") return showServiceQrModal("print"); toast(`预览生成失败：${error.message}`); } }
+  async function exportWord() { if (isLockedClient()) return showServiceQrModal("export"); try { if (!(await ensureSaved())) return; const response = await fetch(`/api/filing/reports/${encodeURIComponent(state.report.id)}/export`, { headers: state.token ? { Authorization: `Bearer ${state.token}` } : {} }); if (!response.ok) { const body = await response.json().catch(() => ({})); if (body.code === "CLIENT_UNLOCK_REQUIRED") return showServiceQrModal("export"); throw new Error(body.error || "Word 导出失败"); } const blob = await response.blob(); const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = `${state.report.name || "金言玉策ESG报告"}.docx`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); toast("Word 报告已下载"); } catch (error) { toast(error.message, "error"); } }
   async function hydrateReport() { const filing = await api(`/api/filing/?reportId=${state.report.id}`); filledRows.clear(); filing.data.forEach(row => { filledRows.set(String(row.item_id), row); state.contents.set(row.item_id, cleanReaderDraftContent(row.content || "")); state.statuses.set(row.item_id, row.review_status); }); await loadContext(); }
   window.chengjianRefreshCurrent = async () => { if (!state.report || !current()) return; await hydrateReport(); renderReportSelect(); renderMain(); };
   window.chengjianNavigateToItem = async itemId => {

@@ -1,7 +1,8 @@
 import { Router } from "express";
 import POOL from "../db/pool.mjs";
 import { authMiddleware, staffMiddleware } from "../middleware/auth.mjs";
-import { issueClientWorkspaceToken } from "../service/auth-service.mjs";
+import { createClientAccount, issueClientWorkspaceToken } from "../service/auth-service.mjs";
+import { notifyStaffAndOwners, notifyUser, unlockClientAccount } from "../service/commercial-service.mjs";
 import { calculateDashboardProgress } from "../service/dashboard-progress.mjs";
 import { getTemplateItems } from "../templates/chengjian-template.mjs";
 
@@ -12,7 +13,7 @@ router.use(authMiddleware, staffMiddleware);
 router.get("/shared-overview", async (_req, res) => {
   try {
     const [clients, reports, filings, inputs, tables, calls, templates] = await Promise.all([
-      POOL.query("SELECT id, username, order_label, account_status FROM users WHERE role='client' ORDER BY username, id"),
+      POOL.query("SELECT id, username, order_label, company_name, account_status, export_unlocked, unlocked_at, trial_generate_used FROM users WHERE role='client' ORDER BY created_at DESC, username, id"),
       POOL.query("SELECT r.id, r.user_id, r.name, r.company_name, r.report_year, r.updated_at FROM reports r JOIN users u ON u.id=r.user_id WHERE u.role='client' AND r.status <> 'archived' ORDER BY r.updated_at DESC"),
       POOL.query("SELECT f.report_id, f.item_id, f.page_index, f.content FROM filing_data f JOIN reports r ON r.id=f.report_id JOIN users u ON u.id=r.user_id WHERE u.role='client' AND r.status <> 'archived'"),
       POOL.query("SELECT i.report_id, i.item_id, i.question_label, i.answer FROM report_inputs i JOIN reports r ON r.id=i.report_id JOIN users u ON u.id=r.user_id WHERE u.role='client' AND r.status <> 'archived'"),
@@ -54,15 +55,65 @@ router.post("/onboarding/complete", async (req, res) => {
 router.get("/clients", async (req, res) => {
   try {
     const result = await POOL.query(
-      `SELECT u.id, u.username, u.order_label, u.account_status,
+      `SELECT u.id, u.username, u.order_label, u.company_name, u.account_status, u.export_unlocked, u.unlocked_at, u.trial_generate_used,
               COUNT(r.id) FILTER (WHERE r.status <> 'archived')::INT AS report_count
          FROM users u LEFT JOIN reports r ON r.user_id = u.id
         WHERE u.role = 'client'
-        GROUP BY u.id ORDER BY u.username`,
+        GROUP BY u.id ORDER BY u.created_at DESC, u.username`,
     );
     res.json({ ok: true, data: result.rows });
   } catch {
     res.status(500).json({ ok: false, error: "客户列表暂时无法读取" });
+  }
+});
+
+router.post("/clients", async (req, res) => {
+  try {
+    const username = String(req.body?.username || "").trim();
+    const password = String(req.body?.password || "");
+    const orderLabel = String(req.body?.orderLabel || "").trim();
+    const companyName = String(req.body?.companyName || username).trim();
+    if (!password || password.length < 8) {
+      return res.status(400).json({ ok: false, error: "请为新客户设置至少 8 位登录密码" });
+    }
+    const client = await createClientAccount({
+      username,
+      password,
+      managerUserId: req.userId,
+      tokenBudget: 500000,
+      billingLimit: 100,
+      orderLabel,
+      companyName,
+      exportUnlocked: false,
+    });
+    await Promise.all([
+      notifyUser(client.id, {
+        category: "welcome",
+        title: "欢迎使用金言玉策 ESG 智能工作台",
+        body: "您当前享有 1 次免费生成试用机会（推荐使用右侧批量一键生成体验整份报告）。如需导出 Word、预览打印或不限次生成，请联系专属客服解锁。",
+      }).catch(() => {}),
+      notifyStaffAndOwners({
+        category: "client",
+        title: `新客户「${client.username}」已创建`,
+        body: `由 ${req.username} 创建（默认未解锁，享有 1 次免费生成试用；确认开通后请在客户列表点击解锁）。`,
+        meta: { clientId: client.id, createdBy: req.userId },
+      }).catch(() => {}),
+    ]);
+    res.status(201).json({ ok: true, data: client });
+  } catch (error) {
+    const status = /duplicate key|unique/i.test(String(error?.message || "")) ? 409 : 400;
+    const message = status === 409 ? "该客户名称已存在，请换一个名称" : (error.message || "创建客户失败");
+    res.status(status).json({ ok: false, error: message });
+  }
+});
+
+router.post("/clients/:clientId/unlock", async (req, res) => {
+  try {
+    const unlocked = req.body?.unlocked === undefined ? true : Boolean(req.body.unlocked);
+    const client = await unlockClientAccount(req.params.clientId, req.userId, { unlocked });
+    res.json({ ok: true, data: client });
+  } catch (error) {
+    res.status(400).json({ ok: false, error: error.message || "解锁操作失败" });
   }
 });
 

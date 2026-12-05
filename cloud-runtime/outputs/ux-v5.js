@@ -454,6 +454,28 @@
     runQuickFill(mask);
   }
 
+  function syncTrialBanner(mask) {
+    if (!mask) return;
+    const gate = window.ChengjianClientGate;
+    let banner = $("#qfTrialBanner", mask);
+    if (!gate?.isLockedClient?.()) { banner?.remove(); return; }
+    if (!banner) {
+      banner = document.createElement("div");
+      banner.id = "qfTrialBanner";
+      banner.className = "qf-trial-banner";
+      const summary = $("#qfSummary", mask);
+      if (summary) summary.before(banner); else mask.prepend(banner);
+    }
+    if (gate.hasUsedTrialGenerate?.()) {
+      banner.className = "qf-trial-banner is-used";
+      banner.innerHTML = `<div><b>免费试用生成已体验完成</b><span>如需再次生成、预览打印或导出 Word，请联系专属客服解锁正式版。</span></div><button type="button" class="btn primary" data-qf-open-qr>联系客服解锁</button>`;
+      banner.querySelector("[data-qf-open-qr]").onclick = () => gate.showServiceQrModal("generate_limit");
+    } else {
+      banner.className = "qf-trial-banner is-available";
+      banner.innerHTML = `<div><b>免费试用机会（剩余 1 / 1 次）· 推荐使用批量生成</b><span>先完成顶部「企业资料分析」上传资料，再直接点击下方「开始生成」，一次体验整份报告 192 项自动撰写！</span></div>`;
+    }
+  }
+
   function openQuickFillDialog() {
     const mask = $("#assistantQuickPanel"); if (!mask) return;
     if (mask.dataset.ready !== "1") {
@@ -463,12 +485,14 @@
       mask.innerHTML = [
         '<div class="assistant-quick-header"><div><span class="eyebrow">QUICK FILL</span><h3>快速填报</h3><p>整份报告按披露项分组生成，已有正文默认覆盖；生成过程中可随时停止。</p></div><button class="btn ghost qf-collapse-button" type="button" data-qf-collapse aria-expanded="true">收起</button></div>',
         `<div class="qf-summary" id="qfSummary"><b>正在读取当前报告…</b></div>`,
-        `<section class="qf-primary-action"><div><span class="qf-primary-kicker">正式填报</span><b>生成全部披露项</b><small>共 ${totalItems} 项；每组最多 10 项、并行调用轻量模型，完成一项就写入一项。</small></div><button type="button" class="btn primary" data-qf-one-click>开始生成</button></section>`,
+        `<section class="qf-primary-action"><div><span class="qf-primary-kicker">正式填报${window.ChengjianClientGate?.isLockedClient?.() && !window.ChengjianClientGate?.hasUsedTrialGenerate?.() ? " · 推荐试用" : ""}</span><b>生成全部披露项</b><small>共 ${totalItems} 项；每组最多 10 项、并行调用轻量模型，完成一项就写入一项。</small></div><button type="button" class="btn primary" data-qf-one-click>开始生成</button></section>`,
         '<section class="qf-profile"><div><b>补充说明（可选）</b><small>企业资料会自动作为生成依据，这里只补充本次报告的业务场景或重点口径。</small></div><textarea id="qfProfile" rows="3" placeholder="例如：报告期内主要服务对象、重点经营场景或希望体现的数据口径。">' + escape(savedQuickProfile()) + '</textarea></section>',
         '<div class="qf-options"><div class="qf-overwrite-row"><div class="qf-option-copy"><b>已有正文</b><span>快速填报默认覆盖，生成结果直接写入当前报告。</span></div><div class="qf-choice-row"><label><input type="radio" name="qf-overwrite" value="overwrite" checked>覆盖</label></div></div><div class="qf-asset-copy"><b>附属内容</b><span>表格默认开启，流程图按需开启。</span></div><div class="qf-asset-row"><label><input type="checkbox" id="qfTable" checked>表格</label><label><input type="checkbox" id="qfFlow">流程图</label></div></div>',
         '<div class="qf-progress hidden" id="qfProgress"><div class="qf-progress-head"><div class="qf-progress-label">准备开始…</div><button class="btn qf-stop" type="button" id="qfStopButton" disabled>停止</button></div><div class="qf-progress-track"><i></i></div><div class="qf-progress-log"></div></div>',
         '<footer><button class="btn primary" type="button" id="qfStartButton">开始生成</button></footer>',
       ].join("");
+      syncTrialBanner(mask);
+      window.addEventListener("chengjian:profile-updated", () => syncTrialBanner(mask));
       $("[data-qf-collapse]", mask).onclick = () => setQuickFillCollapsed(mask, true);
       $("#qfStartButton", mask).onclick = () => runQuickFill(mask);
       $("[data-qf-one-click]", mask).onclick = () => runQuickFillOneClick(mask);
@@ -631,6 +655,10 @@
   }
   async function runQuickFill(mask) {
     if (mask.dataset.qfRunning) return;
+    if (window.ChengjianClientGate?.isLockedClient?.() && window.ChengjianClientGate?.hasUsedTrialGenerate?.()) {
+      window.ChengjianClientGate.showServiceQrModal("generate_limit");
+      return;
+    }
     const identityGate = $("#identityGate");
     if (identityGate && !identityGate.classList.contains("is-confirmed")) return toast("请先上传并确认本企业资料，确认主体后才能批量生成", "info");
     const selected = selectionFrom(mask); if (!selected.length) return toast("请至少选择一个披露项或有效页码范围", "error");
@@ -674,7 +702,19 @@
         updateProgress(mask, settledCount, selected.length, `第 ${batchIndex + 1} / ${batches.length} 组生成中…`, `本组 ${batch.length} 项同时生成，完成后自动保存到当前报告。`);
         await runGenerationWorkers(batch, async item => {
            const clientRequestId = window.ChengjianHarnessTrace?.nextClientRequestId("qf-item") || `qf-item-${item.id}-${Date.now()}`;
-           const generated = await post("/api/filing/generate", { reportId: report, itemId: item.id, pageIndex: item.pageIndex, l1: item.l1, l2: item.l2, itemTitle: item.item, guidance: item.guidance, templates: item.templates, instruction: sharedInstruction, referenceMode: "reference", mode: "quick", generationProfile: "formal_quick_fill", applyMode: "overwrite", batchMode: true, clientRequestId, batchId });
+           let generated;
+           try {
+             generated = await post("/api/filing/generate", { reportId: report, itemId: item.id, pageIndex: item.pageIndex, l1: item.l1, l2: item.l2, itemTitle: item.item, guidance: item.guidance, templates: item.templates, instruction: sharedInstruction, referenceMode: "reference", mode: "quick", generationProfile: "formal_quick_fill", applyMode: "overwrite", batchMode: true, clientRequestId, batchId });
+           } catch (err) {
+             if (err?.code === "CLIENT_UNLOCK_REQUIRED" || /免费试用生成次数已用完/.test(String(err?.message || ""))) {
+               window.ChengjianClientGate?.markTrialUsedLocal?.();
+               quickFillStopRequested = true;
+               quickFillAbortController?.abort();
+               window.ChengjianClientGate?.showServiceQrModal?.("generate_limit");
+             }
+             throw err;
+           }
+           if (window.ChengjianClientGate?.isLockedClient?.()) window.ChengjianClientGate.markTrialUsedLocal();
            requireQuickFillActive(runId);
            if (generated.skipped) return { item, skipped: true, skipReason: generated.skip?.message || "缺少必须的企业数据" };
            if (window.ChengjianHarnessTrace?.isStopped({ batchId, clientRequestId })) {

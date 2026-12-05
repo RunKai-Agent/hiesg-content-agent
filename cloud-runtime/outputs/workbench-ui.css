@@ -26,3 +26,36 @@
 .harness-trace-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 500; }
 .harness-trace-details { margin-top: 6px; }
 .harness-trace-details ul { margin: 4px 0 0; padding-left: 16px; max-height: 120px; overflow-y: auto; }
+
+/* Client Trial Guidance Banner & Batch Highlight */
+.qf-trial-banner {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.55;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.qf-trial-banner.is-available {
+  background: linear-gradient(135deg, #edf9f4, #f4f9ff);
+  border: 1px solid #bfe3d5;
+  color: #194b3e;
+}
+.qf-trial-banner.is-used {
+  background: #fff7ed;
+  border: 1px solid #f5d0a9;
+  color: #8c4a0d;
+}
+.qf-trial-banner b { display: block; font-size: 13px; margin-bottom: 2px; }
+@keyframes cjPulseRing {
+  0% { box-shadow: 0 0 0 0 rgba(40, 93, 85, .55); }
+  70% { box-shadow: 0 0 0 12px rgba(40, 93, 85, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(40, 93, 85, 0); }
+}
+.cj-pulse-highlight {
+  animation: cjPulseRing 0.8s ease-out 2;
+  outline: 2px solid #285d55;
+  outline-offset: 2px;
+}

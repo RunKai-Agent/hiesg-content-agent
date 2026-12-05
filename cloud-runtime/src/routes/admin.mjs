@@ -8,6 +8,7 @@ import POOL from "../db/pool.mjs";
 import bcrypt from "bcryptjs";
 import { loadQualityTestArchive, qualityTestItem, qualityTestSnapshot } from "../service/quality-test-review.mjs";
 import { createManagedUser, deleteManagedUser, updateManagedUser, createStaffUser, createClientAccount, updateClientAccount, convertLegacyClient } from "../service/auth-service.mjs";
+import { createAnnouncement, deleteAnnouncement, getServiceQrConfig, listAnnouncements, notifyUser, saveServiceQrConfig, unlockClientAccount, updateAnnouncement } from "../service/commercial-service.mjs";
 
 const router = Router();
 
@@ -645,7 +646,8 @@ router.get("/team", adminMiddleware, async (_req, res) => {
                           COUNT(c.id)::INT AS client_count
                      FROM users s LEFT JOIN users c ON c.manager_user_id = s.id AND c.role = 'client'
                     WHERE s.role = 'staff' GROUP BY s.id ORDER BY s.username`),
-      POOL.query(`SELECT c.id, c.username, c.order_label, c.account_status, c.manager_user_id,
+      POOL.query(`SELECT c.id, c.username, c.order_label, c.company_name, c.account_status, c.manager_user_id,
+                          c.export_unlocked, c.unlocked_at, c.trial_generate_used,
                           c.token_budget, c.billing_limit, c.billing_enabled,
                           COALESCE(usage.used_tokens, 0)::BIGINT AS used_tokens,
                           COALESCE(usage.total_cost, 0)::DECIMAL(12,4) AS total_cost,
@@ -654,7 +656,7 @@ router.get("/team", adminMiddleware, async (_req, res) => {
                      LEFT JOIN (SELECT user_id, SUM(input_tokens + output_tokens) AS used_tokens, SUM(cost) AS total_cost
                                   FROM usage_logs GROUP BY user_id) usage ON usage.user_id = c.id
                      LEFT JOIN (SELECT user_id, COUNT(*) AS report_count FROM reports WHERE status <> 'archived' GROUP BY user_id) reports ON reports.user_id = c.id
-                    WHERE c.role = 'client' ORDER BY c.username`),
+                    WHERE c.role = 'client' ORDER BY c.created_at DESC, c.username`),
       POOL.query(`SELECT u.id, u.username, u.order_label, u.account_status,
                           COUNT(r.id) FILTER (WHERE r.status <> 'archived')::INT AS report_count
                      FROM users u LEFT JOIN reports r ON r.user_id = u.id
@@ -706,6 +708,67 @@ router.patch("/team/clients/:clientId", adminMiddleware, async (req, res) => {
   try {
     const client = await updateClientAccount(req.params.clientId, req.body || {});
     res.json({ ok: true, data: client });
+  } catch (error) { res.status(400).json({ ok: false, error: error.message }); }
+});
+
+router.post("/team/clients/:clientId/unlock", adminMiddleware, async (req, res) => {
+  try {
+    const unlocked = req.body?.unlocked === undefined ? true : Boolean(req.body.unlocked);
+    const client = await unlockClientAccount(req.params.clientId, req.userId, { unlocked });
+    res.json({ ok: true, data: client });
+  } catch (error) { res.status(400).json({ ok: false, error: error.message }); }
+});
+
+router.get("/announcements", adminMiddleware, async (_req, res) => {
+  try { res.json({ ok: true, data: await listAnnouncements({ includeDrafts: true }) }); }
+  catch (error) { res.status(500).json({ ok: false, error: error.message || "公告列表读取失败" }); }
+});
+
+router.post("/announcements", adminMiddleware, async (req, res) => {
+  try {
+    const created = await createAnnouncement({ ...(req.body || {}), createdBy: req.userId });
+    res.status(201).json({ ok: true, data: created });
+  } catch (error) { res.status(400).json({ ok: false, error: error.message }); }
+});
+
+router.patch("/announcements/:id", adminMiddleware, async (req, res) => {
+  try {
+    const updated = await updateAnnouncement(req.params.id, req.body || {});
+    res.json({ ok: true, data: updated });
+  } catch (error) { res.status(400).json({ ok: false, error: error.message }); }
+});
+
+router.delete("/announcements/:id", adminMiddleware, async (req, res) => {
+  try {
+    const deleted = await deleteAnnouncement(req.params.id);
+    res.json({ ok: true, data: deleted });
+  } catch (error) { res.status(400).json({ ok: false, error: error.message }); }
+});
+
+router.post("/notifications/broadcast", adminMiddleware, async (req, res) => {
+  try {
+    const title = String(req.body?.title || "").trim();
+    const body = String(req.body?.body || "").trim();
+    const targetRole = String(req.body?.targetRole || "all").trim();
+    if (!title) return res.status(400).json({ ok: false, error: "通知标题不能为空" });
+    const where = targetRole === "client" ? "role = 'client'" : targetRole === "staff" ? "role IN ('staff', 'owner')" : "role IN ('client', 'staff', 'owner')";
+    const users = await POOL.query(`SELECT id FROM users WHERE account_status = 'active' AND ${where}`);
+    for (const row of users.rows) {
+      await notifyUser(row.id, { category: "announcement", title, body, meta: { fromAdmin: req.userId } });
+    }
+    res.status(201).json({ ok: true, data: { sent: users.rows.length } });
+  } catch (error) { res.status(500).json({ ok: false, error: error.message || "发送通知失败" }); }
+});
+
+router.get("/settings/service-qr", adminMiddleware, async (_req, res) => {
+  try { res.json({ ok: true, data: await getServiceQrConfig() }); }
+  catch (error) { res.status(500).json({ ok: false, error: error.message || "客服二维码读取失败" }); }
+});
+
+router.put("/settings/service-qr", adminMiddleware, async (req, res) => {
+  try {
+    const saved = await saveServiceQrConfig({ qrData: req.body?.qrData, note: req.body?.note, updatedBy: req.userId });
+    res.json({ ok: true, data: saved });
   } catch (error) { res.status(400).json({ ok: false, error: error.message }); }
 });
 

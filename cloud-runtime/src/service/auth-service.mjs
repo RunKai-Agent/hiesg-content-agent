@@ -53,7 +53,7 @@ export async function createStaffUser({ username, password }) {
   return result.rows[0];
 }
 
-export async function createClientAccount({ username, password, managerUserId, tokenBudget = 500000, billingLimit = 100, orderLabel = "" }) {
+export async function createClientAccount({ username, password, managerUserId, tokenBudget = 500000, billingLimit = 100, orderLabel = "", companyName = "", exportUnlocked = false }) {
   if (!JWT_SECRET) throw new Error("服务端未配置 JWT_SECRET");
   const name = String(username || "").trim();
   if (name.length < 2 || name.length > 50 || name.toLowerCase() === "wang") throw new Error("客户账号名称需为 2–50 字且不能占用管理员名称");
@@ -64,11 +64,12 @@ export async function createClientAccount({ username, password, managerUserId, t
   if (!Number.isSafeInteger(budget) || budget < 1 || budget > 1000000000) throw new Error("令牌额度须为 1–10 亿的整数");
   if (!Number.isFinite(limit) || limit < 0 || limit > 100000000) throw new Error("计费上限无效");
   const hash = await bcrypt.hash(password || crypto.randomBytes(48).toString("hex"), SALT_ROUNDS);
+  const resolvedCompany = String(companyName || "").trim().slice(0, 160) || name;
   const result = await POOL.query(
-    `INSERT INTO users (username, password_hash, role, account_status, manager_user_id, login_enabled, token_budget, billing_limit, order_label)
-     VALUES ($1, $2, 'client', 'active', $3, $7, $4, $5, $6)
-     RETURNING id, username, role, account_status, manager_user_id, token_budget, billing_limit, order_label`,
-    [name, hash, managerId, budget, limit, String(orderLabel || "").trim().slice(0, 160), Boolean(password)],
+    `INSERT INTO users (username, password_hash, role, account_status, manager_user_id, login_enabled, token_budget, billing_limit, order_label, company_name, export_unlocked, trial_generate_used)
+     VALUES ($1, $2, 'client', 'active', $3, $7, $4, $5, $6, $8, $9, 0)
+     RETURNING id, username, role, account_status, manager_user_id, token_budget, billing_limit, order_label, company_name, export_unlocked, trial_generate_used`,
+    [name, hash, managerId, budget, limit, String(orderLabel || "").trim().slice(0, 160), Boolean(password), resolvedCompany, Boolean(exportUnlocked)],
   );
   return result.rows[0];
 }
@@ -168,7 +169,7 @@ export async function login(username, password) {
   if (!JWT_SECRET) throw new Error("服务端未配置 JWT_SECRET");
   if (!username || !password) throw new Error("用户名和密码不能为空");
 
-  const result = await POOL.query("SELECT id, username, password_hash, role, account_status, login_enabled, last_login_at FROM users WHERE username = $1", [username]);
+  const result = await POOL.query("SELECT id, username, password_hash, role, account_status, login_enabled, last_login_at, display_name, company_name, phone, avatar_data, export_unlocked, trial_generate_used FROM users WHERE username = $1", [username]);
   if (result.rows.length === 0) throw new Error("用户名或密码错误");
 
   const user = result.rows[0];
@@ -181,7 +182,22 @@ export async function login(username, password) {
   await POOL.query("UPDATE users SET last_login_at = NOW() WHERE id = $1", [user.id]);
 
   const token = jwt.sign({ userId: user.id, username: user.username, role: user.role }, JWT_SECRET, { expiresIn: JWT_EXPIRE });
-  return { token, user: { id: user.id, username: user.username, role: user.role, account_status: user.account_status, first_login: firstLogin } };
+  return {
+    token,
+    user: {
+      id: user.id,
+      username: user.username,
+      role: user.role,
+      account_status: user.account_status,
+      first_login: firstLogin,
+      display_name: user.display_name || "",
+      company_name: user.company_name || "",
+      phone: user.phone || "",
+      avatar_data: user.avatar_data || "",
+      export_unlocked: user.export_unlocked !== false,
+      trial_generate_used: Number(user.trial_generate_used || 0),
+    },
+  };
 }
 
 export function verifyToken(token) {
@@ -193,6 +209,6 @@ export function verifyToken(token) {
 }
 
 export async function getUserById(userId) {
-  const result = await POOL.query("SELECT id, username, role, account_status, manager_user_id, login_enabled, token_budget, billing_enabled, billing_limit, order_label, created_at, last_login_at FROM users WHERE id = $1", [userId]);
+  const result = await POOL.query("SELECT id, username, role, account_status, manager_user_id, login_enabled, token_budget, billing_enabled, billing_limit, order_label, display_name, company_name, phone, avatar_data, export_unlocked, unlocked_at, trial_generate_used, trial_generate_batch_id, created_at, last_login_at FROM users WHERE id = $1", [userId]);
   return result.rows[0] || null;
 }

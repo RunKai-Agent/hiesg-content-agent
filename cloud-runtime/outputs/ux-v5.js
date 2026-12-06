@@ -485,17 +485,16 @@
       mask.innerHTML = [
         '<div class="assistant-quick-header"><div><span class="eyebrow">QUICK FILL</span><h3>快速填报</h3><p>整份报告按披露项分组生成，已有正文默认覆盖；生成过程中可随时停止。</p></div><button class="btn ghost qf-collapse-button" type="button" data-qf-collapse aria-expanded="true">收起</button></div>',
         `<div class="qf-summary" id="qfSummary"><b>正在读取当前报告…</b></div>`,
-        `<section class="qf-primary-action"><div><span class="qf-primary-kicker">正式填报${window.ChengjianClientGate?.isLockedClient?.() && !window.ChengjianClientGate?.hasUsedTrialGenerate?.() ? " · 推荐试用" : ""}</span><b>生成全部披露项</b><small>共 ${totalItems} 项；每组最多 10 项、并行调用轻量模型，完成一项就写入一项。</small></div><button type="button" class="btn primary" data-qf-one-click>开始生成</button></section>`,
+        `<section class="qf-primary-action"><div><span class="qf-primary-kicker">正式填报${window.ChengjianClientGate?.isLockedClient?.() && !window.ChengjianClientGate?.hasUsedTrialGenerate?.() ? " · 推荐试用" : ""}</span><b>生成全部披露项</b><small>共 ${totalItems} 项；每组最多 10 项、并行调用轻量模型，完成一项就写入一项。</small></div></section>`,
         '<section class="qf-profile"><div><b>补充说明（可选）</b><small>企业资料会自动作为生成依据，这里只补充本次报告的业务场景或重点口径。</small></div><textarea id="qfProfile" rows="3" placeholder="例如：报告期内主要服务对象、重点经营场景或希望体现的数据口径。">' + escape(savedQuickProfile()) + '</textarea></section>',
         '<div class="qf-options"><div class="qf-overwrite-row"><div class="qf-option-copy"><b>已有正文</b><span>快速填报默认覆盖，生成结果直接写入当前报告。</span></div><div class="qf-choice-row"><label><input type="radio" name="qf-overwrite" value="overwrite" checked>覆盖</label></div></div><div class="qf-asset-copy"><b>附属内容</b><span>表格默认开启，流程图按需开启。</span></div><div class="qf-asset-row"><label><input type="checkbox" id="qfTable" checked>表格</label><label><input type="checkbox" id="qfFlow">流程图</label></div></div>',
         '<div class="qf-progress hidden" id="qfProgress"><div class="qf-progress-head"><div class="qf-progress-label">准备开始…</div><button class="btn qf-stop" type="button" id="qfStopButton" disabled>停止</button></div><div class="qf-progress-track"><i></i></div><div class="qf-progress-log"></div></div>',
-        '<footer><button class="btn primary" type="button" id="qfStartButton">开始生成</button></footer>',
+        '<footer><button class="btn primary" type="button" id="qfStartButton" data-qf-one-click>开始生成</button></footer>',
       ].join("");
       syncTrialBanner(mask);
       window.addEventListener("chengjian:profile-updated", () => syncTrialBanner(mask));
       $("[data-qf-collapse]", mask).onclick = () => setQuickFillCollapsed(mask, true);
-      $("#qfStartButton", mask).onclick = () => runQuickFill(mask);
-      $("[data-qf-one-click]", mask).onclick = () => runQuickFillOneClick(mask);
+      $("#qfStartButton", mask).onclick = () => runQuickFillOneClick(mask);
       request(`/api/filing/?reportId=${encodeURIComponent(reportId())}`).then(result => { mask._existing = new Map((result.data || []).map(row => [String(row.item_id), row])); updateQuickSummary(mask, mask._existing); }).catch(() => updateQuickSummary(mask));
     }
     if (mask.dataset.ready === "1") { setQuickFillCollapsed(mask, mask.dataset.qfCollapsed === "1"); return; }

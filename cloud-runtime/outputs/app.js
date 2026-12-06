@@ -370,11 +370,27 @@
       } catch (error) { toast(error.message || "保存失败", "error"); submitBtn.disabled = false; }
     };
   }
+  function confirmDialog({ kicker = "操作确认", title = "请确认", desc = "", confirmText = "确认", cancelText = "取消", danger = false } = {}) {
+    return new Promise(resolve => {
+      document.querySelector(".cj-confirm-mask")?.remove();
+      const mask = document.createElement("div");
+      mask.className = "cj-modal-mask cj-confirm-mask";
+      mask.innerHTML = `<section class="cj-modal-card cj-confirm-card" role="dialog" aria-modal="true"><button type="button" class="cj-modal-close" aria-label="关闭">×</button><span class="cj-modal-kicker">${escape(kicker)}</span><h2>${escape(title)}</h2><p class="cj-modal-desc">${escape(desc)}</p><div class="cj-modal-actions"><button type="button" class="btn ghost" data-cfm-cancel>${escape(cancelText)}</button><button type="button" class="btn ${danger ? "danger" : "primary"}" data-cfm-ok>${escape(confirmText)}</button></div></section>`;
+      document.body.append(mask);
+      const finish = ok => { document.removeEventListener("keydown", onKey); mask.remove(); resolve(ok); };
+      const onKey = e => { if (e.key === "Escape") finish(false); };
+      document.addEventListener("keydown", onKey);
+      mask.querySelector(".cj-modal-close").onclick = () => finish(false);
+      mask.querySelector("[data-cfm-cancel]").onclick = () => finish(false);
+      mask.querySelector("[data-cfm-ok]").onclick = () => finish(true);
+      mask.onclick = e => { if (e.target === mask) finish(false); };
+    });
+  }
   function openCreateClientModal(onCreated) {
     document.querySelector(".cj-create-client-mask")?.remove();
     const mask = document.createElement("div");
     mask.className = "cj-modal-mask cj-create-client-mask";
-    mask.innerHTML = `<section class="cj-modal-card" role="dialog" aria-modal="true" aria-labelledby="cjCreateClientTitle"><button type="button" class="cj-modal-close" aria-label="关闭">×</button><span class="cj-modal-kicker">客户工作区管理</span><h2 id="cjCreateClientTitle">新建客户账号</h2><p class="cj-modal-desc">新创建的客户账号默认处于未解锁试用状态（可体验 1 次 AI 生成；导出 Word、打印及不限次生成需在客户列表点击「解锁」开通）。</p><form id="cjCreateClientForm" class="cj-modal-form"><label>客户名称（用于登录与展示）<input name="username" required minlength="2" maxlength="50" placeholder="请输入客户企业或账号名称"></label><label>初始登录密码（至少 8 位）<input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="请设置至少 8 位登录密码"></label><label>项目备注（选填）<input name="orderLabel" maxlength="160" placeholder="例如：2026 年度 ESG 报告项目"></label><div class="cj-modal-actions"><button type="button" class="btn ghost" data-cc-close>取消</button><button type="submit" class="btn primary">确认创建客户</button></div></form></section>`;
+    mask.innerHTML = `<section class="cj-modal-card" role="dialog" aria-modal="true" aria-labelledby="cjCreateClientTitle"><button type="button" class="cj-modal-close" aria-label="关闭">×</button><span class="cj-modal-kicker">◇ 客户工作区</span><h2 id="cjCreateClientTitle">新建客户账号</h2><p class="cj-modal-desc">新客户默认进入试用体验态（享有 1 次免费 AI 生成；导出 Word、打印及不限次生成可在客户列表一键解锁）。</p><form id="cjCreateClientForm" class="cj-modal-form"><div id="cjCreateClientErr" class="cj-inline-error" hidden></div><label>企业 / 客户名称<input name="companyName" required minlength="2" maxlength="160" placeholder="例如：北京荣晟达汽车服务有限公司"></label><label>登录账号（11 位手机号或邮箱）<input name="username" required maxlength="160" placeholder="例如：13800138000 或 esg@company.com"></label><label>初始登录密码（至少 8 位）<input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="请设置至少 8 位登录密码"></label><label>项目备注（选填）<input name="orderLabel" maxlength="160" placeholder="例如：2026 年度 ESG 报告项目"></label><div class="cj-modal-actions"><button type="button" class="btn ghost" data-cc-close>取消</button><button type="submit" class="btn primary">确认创建</button></div></form></section>`;
     document.body.append(mask);
     const close = () => mask.remove();
     mask.querySelector(".cj-modal-close").onclick = close;
@@ -382,15 +398,36 @@
     mask.onclick = event => { if (event.target === mask) close(); };
     mask.querySelector("#cjCreateClientForm").onsubmit = async event => {
       event.preventDefault();
+      const errBox = mask.querySelector("#cjCreateClientErr");
+      errBox.hidden = true;
       const fd = new FormData(event.currentTarget);
+      const rawLogin = String(fd.get("username") || "").trim();
+      const phoneClean = rawLogin.replace(/[\s-]+/g, "").replace(/^\+?86/, "");
+      if (!/^1[3-9]\d{9}$/.test(phoneClean) && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(rawLogin)) {
+        errBox.textContent = "登录账号必须为 11 位中国大陆手机号或合法邮箱地址";
+        errBox.hidden = false;
+        return;
+      }
       const submitBtn = event.currentTarget.querySelector("button[type=submit]");
       submitBtn.disabled = true;
       try {
-        const created = await staffApi("/api/staff/clients", { method: "POST", body: JSON.stringify({ username: fd.get("username"), password: fd.get("password"), orderLabel: fd.get("orderLabel") }) });
-        toast(`客户「${created.username}」已创建（默认未解锁，可在列表一键解锁）`, "success");
+        const created = await staffApi("/api/staff/clients", {
+          method: "POST",
+          body: JSON.stringify({
+            companyName: fd.get("companyName"),
+            username: rawLogin,
+            password: fd.get("password"),
+            orderLabel: fd.get("orderLabel"),
+          }),
+        });
+        toast(`客户「${created.company_name || created.username}」已创建（登录账号：${created.username}）`, "success");
         close();
         if (onCreated) await onCreated(created);
-      } catch (error) { toast(error.message || "创建客户失败", "error"); submitBtn.disabled = false; }
+      } catch (error) {
+        errBox.textContent = error.message || "创建客户失败";
+        errBox.hidden = false;
+        submitBtn.disabled = false;
+      }
     };
   }
   async function enterClient(clientId) {
@@ -413,7 +450,124 @@
     $("#app").innerHTML = `<div class="staff-empty"><h1>客户工作区</h1><p>当前负责 ${state.staffClients.length} 个客户，暂无可进入的客户工作区。</p><a href="/account">查看客户列表</a><button id="staffLogout">退出</button></div>`;
     $("#staffLogout").onclick = logout;
   }
-  async function showRoleHome(inputUser) {
+  async function renderStaffOpsCenter(host, initialTab = "qr") {
+    host.innerHTML = `<section class="home-card ops-center-card"><div class="ops-center-head"><div><span class="cj-section-kicker">◇ 客户运营配置</span><h2>运营配置中心</h2><p>统一管理客户端解锁二维码、首页推广文章与全员站内通知</p></div><div class="ops-center-tabs" role="tablist"><button type="button" data-ops-tab="qr" class="${initialTab === "qr" ? "is-active" : ""}">客服解锁二维码</button><button type="button" data-ops-tab="announcements" class="${initialTab === "announcements" ? "is-active" : ""}">客户首页栏目</button><button type="button" data-ops-tab="notifications" class="${initialTab === "notifications" ? "is-active" : ""}">站内通知推送</button></div></div><div id="opsCenterBody" class="ops-center-body"><p class="home-no-data">正在加载配置…</p></div></section>`;
+    let activeTab = initialTab;
+    const body = host.querySelector("#opsCenterBody");
+
+    const loadTab = async tab => {
+      activeTab = tab;
+      host.querySelectorAll("[data-ops-tab]").forEach(btn => btn.classList.toggle("is-active", btn.dataset.opsTab === tab));
+      if (tab === "qr") {
+        const qr = await staffApi("/api/staff/ops/service-qr").catch(() => ({ qrUrl: "/assets/service-qr-default.svg", isCustom: false, note: "" }));
+        let pendingQr;
+        body.innerHTML = `<div class="ops-split-grid"><form id="staffQrForm" class="ops-form-panel"><label class="ops-field-label">客服二维码图片（PNG / JPG / WebP，≤600KB）</label><label class="cj-dropzone" id="staffQrDropzone"><input type="file" id="staffQrFile" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden><span class="cj-dropzone-icon">↑</span><b>点击选择或拖拽新二维码图片</b><small>${qr.isCustom ? "当前使用自定义二维码，可随时替换" : "当前使用系统默认品牌二维码"}</small></label><label class="ops-field-label">客户端弹窗引导文案<textarea name="note" id="staffQrNote" rows="4" maxlength="500" placeholder="请输入客户扫码后的联系说明">${escape(qr.note || "")}</textarea></label><div class="ops-form-actions"><button type="submit" class="btn primary">保存二维码设置</button><button type="button" class="btn secondary" id="staffQrReset">恢复默认二维码</button></div></form><div class="ops-preview-panel"><span class="ops-preview-tag">客户端弹窗实时预览</span><div class="cj-qr-live-preview"><span class="cj-modal-kicker">专属客服解锁</span><h3>导出 Word 需要解锁正式版</h3><div class="cj-qr-box"><img id="staffQrPreviewImg" src="${escape(qr.qrUrl || "/assets/service-qr-default.svg")}" alt="客服二维码预览"></div><p id="staffQrPreviewNote" class="cj-qr-note">${escape(qr.note || "")}</p></div></div></div>`;
+        const fileInput = body.querySelector("#staffQrFile");
+        const previewImg = body.querySelector("#staffQrPreviewImg");
+        const noteInput = body.querySelector("#staffQrNote");
+        const previewNote = body.querySelector("#staffQrPreviewNote");
+        noteInput.oninput = () => { previewNote.textContent = noteInput.value.trim(); };
+        const readFile = file => {
+          if (!file) return;
+          if (file.size > 600 * 1024) return toast("二维码图片请控制在 600KB 以内", "error");
+          const reader = new FileReader();
+          reader.onload = () => { pendingQr = String(reader.result || ""); previewImg.src = pendingQr; };
+          reader.readAsDataURL(file);
+        };
+        fileInput.onchange = e => readFile(e.target.files?.[0]);
+        const dz = body.querySelector("#staffQrDropzone");
+        dz.ondragover = e => { e.preventDefault(); dz.classList.add("is-dragover"); };
+        dz.ondragleave = () => dz.classList.remove("is-dragover");
+        dz.ondrop = e => { e.preventDefault(); dz.classList.remove("is-dragover"); readFile(e.dataTransfer?.files?.[0]); };
+        body.querySelector("#staffQrForm").onsubmit = async e => {
+          e.preventDefault();
+          const btn = e.currentTarget.querySelector("button[type=submit]");
+          btn.disabled = true;
+          try {
+            await staffApi("/api/staff/ops/service-qr", { method: "PUT", body: JSON.stringify({ ...(pendingQr !== undefined ? { qrData: pendingQr } : {}), note: noteInput.value }) });
+            toast("客服二维码设置已保存", "success");
+            await loadTab("qr");
+          } catch (err) { toast(err.message, "error"); btn.disabled = false; }
+        };
+        body.querySelector("#staffQrReset").onclick = async () => {
+          if (!(await confirmDialog({ kicker: "恢复默认", title: "恢复默认客服二维码？", desc: "将清除已上传的自定义二维码，恢复为系统默认品牌二维码。", confirmText: "恢复默认" }))) return;
+          try {
+            await staffApi("/api/staff/ops/service-qr", { method: "PUT", body: JSON.stringify({ qrData: "" }) });
+            toast("已恢复默认客服二维码", "success");
+            await loadTab("qr");
+          } catch (err) { toast(err.message, "error"); }
+        };
+        return;
+      }
+
+      if (tab === "announcements") {
+        const items = await staffApi("/api/staff/ops/announcements").catch(() => []);
+        const kindLabels = { promo: "推广/广告", notice: "通知公告", article: "精选文章" };
+        body.innerHTML = `<div class="ops-split-grid"><form id="staffAnnForm" class="ops-form-panel"><div class="ops-two-col"><label class="ops-field-label">栏目类型<select name="kind" id="annKind"><option value="promo">推广 / 广告</option><option value="notice">通知公告</option><option value="article" selected>精选文章</option></select></label><label class="ops-field-label">角标标签<input name="badge" id="annBadge" maxlength="40" placeholder="如：推荐 / 政策动态"></label></div><label class="ops-field-label">栏目标题<input name="title" id="annTitle" required maxlength="200" placeholder="请输入展示在客户首页的标题"></label><label class="ops-field-label">一句话摘要<input name="summary" id="annSummary" maxlength="500" placeholder="展示在卡片标题下方的精简导语"></label><label class="ops-field-label">外部跳转链接（选填）<input name="linkUrl" maxlength="500" placeholder="https://..."></label><label class="ops-field-label">文章正文（选填，点击卡片弹出阅读）<textarea name="content" rows="3" placeholder="留空时弹窗直接展示摘要"></textarea></label><div class="ops-toggle-row"><label class="cj-switch"><input type="checkbox" name="pinned" value="1"><i></i><span>置顶为客户首页头条横幅</span></label><button type="submit" class="btn primary">发布到客户首页</button></div></form><div class="ops-preview-panel"><span class="ops-preview-tag">客户首页卡片实时预览</span><article class="home-feed-hero ops-ann-preview"><div class="home-feed-meta"><span id="annPrevBadge" class="home-feed-badge is-article">精选文章</span><small>刚刚</small></div><h3 id="annPrevTitle">请输入栏目标题</h3><p id="annPrevSummary">这里实时预览客户首页卡片的一句话导语效果。</p><span class="home-feed-more">查看详情 →</span></article></div></div><div class="ops-table-section"><h4>已发布栏目（${items.length}）</h4><div class="home-table"><table><thead><tr><th>类型</th><th>标题与摘要</th><th>状态</th><th style="text-align:right">操作</th></tr></thead><tbody>${items.map(item => `<tr><td><span class="home-feed-badge is-${escape(item.kind)}">${escape(kindLabels[item.kind] || item.kind)}</span>${item.pinned ? '<span class="ops-pin-tag">置顶</span>' : ""}</td><td><b>${escape(item.title)}</b><div class="ops-cell-sub">${escape(item.summary || "")}</div></td><td><span class="home-unlock-badge ${item.published ? "is-unlocked" : "is-muted"}">${item.published ? "已发布" : "已下架"}</span></td><td style="text-align:right"><div class="ops-row-actions"><button type="button" class="btn sm secondary" data-ann-toggle="${escape(item.id)}" data-next-pub="${item.published ? "0" : "1"}">${item.published ? "下架" : "发布"}</button><button type="button" class="btn sm danger" data-ann-del="${escape(item.id)}">删除</button></div></td></tr>`).join("") || '<tr><td colspan="4" class="home-no-data">暂无栏目内容</td></tr>'}</tbody></table></div></div>`;
+        const syncPreview = () => {
+          const k = body.querySelector("#annKind").value;
+          const b = body.querySelector("#annBadge").value.trim() || kindLabels[k] || "精选文章";
+          const t = body.querySelector("#annTitle").value.trim() || "请输入栏目标题";
+          const s = body.querySelector("#annSummary").value.trim() || "这里实时预览客户首页卡片的一句话导语效果。";
+          const badgeEl = body.querySelector("#annPrevBadge");
+          badgeEl.className = `home-feed-badge is-${k}`;
+          badgeEl.textContent = b;
+          body.querySelector("#annPrevTitle").textContent = t;
+          body.querySelector("#annPrevSummary").textContent = s;
+        };
+        ["#annKind", "#annBadge", "#annTitle", "#annSummary"].forEach(sel => body.querySelector(sel).addEventListener("input", syncPreview));
+        body.querySelector("#staffAnnForm").onsubmit = async e => {
+          e.preventDefault();
+          const fd = new FormData(e.currentTarget);
+          const btn = e.currentTarget.querySelector("button[type=submit]");
+          btn.disabled = true;
+          try {
+            await staffApi("/api/staff/ops/announcements", { method: "POST", body: JSON.stringify({ kind: fd.get("kind"), badge: fd.get("badge"), title: fd.get("title"), summary: fd.get("summary"), content: fd.get("content"), linkUrl: fd.get("linkUrl"), pinned: fd.get("pinned") === "1", published: true }) });
+            toast("已发布到客户首页", "success");
+            await loadTab("announcements");
+          } catch (err) { toast(err.message, "error"); btn.disabled = false; }
+        };
+        body.querySelectorAll("[data-ann-toggle]").forEach(btn => btn.onclick = async () => {
+          try {
+            await staffApi(`/api/staff/ops/announcements/${encodeURIComponent(btn.dataset.annToggle)}`, { method: "PATCH", body: JSON.stringify({ published: btn.dataset.nextPub === "1" }) });
+            toast("栏目状态已更新", "success");
+            await loadTab("announcements");
+          } catch (err) { toast(err.message, "error"); }
+        });
+        body.querySelectorAll("[data-ann-del]").forEach(btn => btn.onclick = async () => {
+          if (!(await confirmDialog({ kicker: "删除栏目", title: "确认删除该条首页内容？", desc: "删除后客户首页将不再展示该内容，且不可恢复。", confirmText: "确认删除", danger: true }))) return;
+          try {
+            await staffApi(`/api/staff/ops/announcements/${encodeURIComponent(btn.dataset.annDel)}`, { method: "DELETE" });
+            toast("已删除", "success");
+            await loadTab("announcements");
+          } catch (err) { toast(err.message, "error"); }
+        });
+        return;
+      }
+
+      if (tab === "notifications") {
+        const recent = await staffApi("/api/staff/ops/notifications/recent").catch(() => []);
+        const roleLabels = { all: "全部账号", client: "仅客户", staff: "仅员工与管理员" };
+        body.innerHTML = `<div class="ops-split-grid"><form id="staffNotifyForm" class="ops-form-panel"><label class="ops-field-label">发送对象<select name="targetRole"><option value="all">全部账号</option><option value="client">仅客户账号</option><option value="staff">仅员工与管理员</option></select></label><label class="ops-field-label">通知标题<input name="title" required maxlength="180" placeholder="例如：2026 ESG 填报模板更新通知"></label><label class="ops-field-label">通知正文<textarea name="body" rows="4" maxlength="1000" placeholder="请输入详细通知说明，将推送至接收方顶部通知铃铛"></textarea></label><div class="ops-form-actions"><button type="submit" class="btn primary">立即推送通知</button></div></form><div class="ops-preview-panel"><span class="ops-preview-tag">最近推送记录</span><div class="ops-recent-list">${recent.map(r => `<div class="ops-recent-item"><div class="ops-recent-head"><b>${escape(r.title)}</b><small>${r.created_at ? new Date(r.created_at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : ""}</small></div>${r.body ? `<p>${escape(r.body)}</p>` : ""}<span>对象：${escape(roleLabels[r.target_role] || r.target_role)} · 送达 ${r.recipient_count} 人</span></div>`).join("") || '<p class="home-no-data">暂无历史推送记录</p>'}</div></div></div>`;
+        body.querySelector("#staffNotifyForm").onsubmit = async e => {
+          e.preventDefault();
+          const fd = new FormData(e.currentTarget);
+          const btn = e.currentTarget.querySelector("button[type=submit]");
+          btn.disabled = true;
+          try {
+            const res = await staffApi("/api/staff/ops/notifications/broadcast", { method: "POST", body: JSON.stringify({ targetRole: fd.get("targetRole"), title: fd.get("title"), body: fd.get("body") }) });
+            toast(`已推送给 ${res.sent} 个账号`, "success");
+            await loadTab("notifications");
+          } catch (err) { toast(err.message, "error"); btn.disabled = false; }
+        };
+      }
+    };
+
+    host.querySelectorAll("[data-ops-tab]").forEach(btn => btn.onclick = () => loadTab(btn.dataset.opsTab));
+    await loadTab(activeTab);
+  }
+
+  async function showRoleHome(inputUser, initialSection = "home") {
     const user = (await refreshHomeUserProfile()) || inputUser;
     const role = user.role, hour = Number(new Intl.DateTimeFormat('zh-CN', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Shanghai' }).format(new Date()));
     const greeting = hour < 6 ? '夜深了' : hour < 9 ? '早上好' : hour < 12 ? '上午好' : hour < 18 ? '下午好' : '晚上好';
@@ -427,36 +581,46 @@
     state.staffClients = clients;
     const renderUnlockCell = client => {
       const unlocked = client.export_unlocked !== false;
-      if (unlocked) return `<span class="home-unlock-badge is-unlocked">已解锁</span>`;
+      if (unlocked) return `<span class="home-unlock-badge is-unlocked"><i></i>已解锁</span>`;
       const used = Number(client.trial_generate_used || 0);
-      return `<div class="home-unlock-cell"><span class="home-unlock-badge is-locked">未解锁${used > 0 ? " · 已试用" : ""}</span><button class="btn primary home-unlock-btn" type="button" data-client-unlock="${escape(client.id)}" data-client-name="${escape(client.username)}">解锁</button></div>`;
+      return `<div class="home-unlock-cell"><span class="home-unlock-badge is-locked"><i></i>未解锁${used > 0 ? " · 已试用" : ""}</span><button class="btn sm primary" type="button" data-client-unlock="${escape(client.id)}" data-client-name="${escape(client.company_name || client.username)}">解锁</button></div>`;
     };
+    const renderProgressCell = p => `<div class="home-progress-cell"><div class="home-mini-bar"><i style="width:${Math.min(100, Number(p.percent || 0))}%"></i></div><span>${p.filled}/${p.total} (${p.percent}%)</span></div>`;
     const rows = clients.flatMap(client => {
       const unlockHtml = renderUnlockCell(client);
+      const clientLabel = client.company_name && client.company_name !== client.username
+        ? `<b>${escape(client.company_name)}</b><small class="home-client-sub">${escape(client.username)}</small>`
+        : `<b>${escape(client.username)}</b>`;
       return client.reports.length
-        ? client.reports.map((report, idx) => `<tr><td>${escape(report.company_name || client.username)}</td><td>${escape(report.name)}</td><td>${escape(report.report_year || '—')}</td><td>${report.progress.filled} / ${report.progress.total}（${report.progress.percent}%）</td><td>${client.ai_call_count}</td><td>${idx === 0 ? unlockHtml : '<span class="home-unlock-same">同客户权限</span>'}</td><td><button class="btn" data-client="${client.id}">进入填报</button></td></tr>`)
-        : [`<tr><td>${escape(client.username)}</td><td colspan="3">暂无报告</td><td>${client.ai_call_count}</td><td>${unlockHtml}</td><td><button class="btn" data-client="${client.id}">进入填报</button></td></tr>`];
+        ? client.reports.map((report, idx) => `<tr><td>${idx === 0 ? clientLabel : escape(report.company_name || client.company_name || client.username)}</td><td>${escape(report.name)}</td><td class="num">${escape(report.report_year || '—')}</td><td>${renderProgressCell(report.progress)}</td><td class="num">${client.ai_call_count}</td><td>${idx === 0 ? unlockHtml : '<span class="home-unlock-same">同客户权限</span>'}</td><td style="text-align:right"><button class="btn sm secondary" data-client="${client.id}">进入填报</button></td></tr>`)
+        : [`<tr><td>${clientLabel}</td><td colspan="3" class="home-muted-cell">暂无报告</td><td class="num">${client.ai_call_count}</td><td>${unlockHtml}</td><td style="text-align:right"><button class="btn sm secondary" data-client="${client.id}">进入填报</button></td></tr>`];
     }).join('');
+    const totalReports = clients.reduce((sum, c) => sum + (c.reports?.length || 0), 0);
+    const lockedCount = clients.filter(c => c.export_unlocked === false).length;
+    const totalAiCalls = clients.reduce((sum, c) => sum + Number(c.ai_call_count || 0), 0);
     const icon = paths => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
     const homeIcon = icon('<path d="M3 11.2 12 4l9 7.2"/><path d="M5.5 10v9h13v-9M9.5 19v-6h5v6"/>');
     const reportIcon = icon('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/>');
+    const opsIcon = icon('<path d="M4 6h16M4 12h16M4 18h10"/><circle cx="17" cy="18" r="2.5"/>');
     const bellIcon = icon('<path d="M18 8a6 6 0 0 0-12 0c0 7-2 7-2 9h16c0-2-2-2-2-9ZM10 20h4"/>');
     const profileIcon = icon('<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/>');
     const displayName = user.display_name || user.username;
+    const roleLabel = role === 'owner' ? '总管理员' : role === 'staff' ? '企业顾问' : (user.export_unlocked === false ? '试用版' : '正式版');
     const avatarInner = user.avatar_data ? `<img src="${escape(user.avatar_data)}" alt="${escape(displayName)}">` : profileIcon;
     const avatar = `<span class="home-avatar" aria-hidden="true">${avatarInner}</span>`;
     const kindLabels = { promo: '推荐推广', notice: '通知公告', article: 'ESG 资讯' };
     const pinnedItem = announcements.find(a => a.pinned) || announcements[0] || null;
     const feedItems = announcements.filter(a => !pinnedItem || a.id !== pinnedItem.id);
-    const clientFeedHtml = `<section class="home-card home-feed" id="clientFeedSection"><div class="home-feed-head"><div><h2>公告与精选资讯</h2><p>政策动态、ESG 填报指南与平台服务推荐</p></div><div class="home-feed-tabs" role="tablist"><button type="button" class="is-active" data-feed-filter="all">全部</button><button type="button" data-feed-filter="promo">推荐</button><button type="button" data-feed-filter="notice">通知</button><button type="button" data-feed-filter="article">文章</button></div></div>${pinnedItem ? `<article class="home-feed-hero" data-ann-id="${escape(pinnedItem.id)}" data-ann-kind="${escape(pinnedItem.kind)}"><div class="home-feed-meta"><span class="home-feed-badge is-${escape(pinnedItem.kind)}">${escape(pinnedItem.badge || kindLabels[pinnedItem.kind] || '推荐')}</span><small>${pinnedItem.created_at ? new Date(pinnedItem.created_at).toLocaleDateString('zh-CN') : ''}</small></div><h3>${escape(pinnedItem.title)}</h3><p>${escape(pinnedItem.summary || pinnedItem.content || '')}</p><span class="home-feed-more">查看详情 →</span></article>` : ''}<div class="home-feed-grid">${feedItems.map(item => `<article class="home-feed-item" data-ann-id="${escape(item.id)}" data-ann-kind="${escape(item.kind)}"><div class="home-feed-meta"><span class="home-feed-badge is-${escape(item.kind)}">${escape(item.badge || kindLabels[item.kind] || '资讯')}</span><small>${item.created_at ? new Date(item.created_at).toLocaleDateString('zh-CN') : ''}</small></div><h3>${escape(item.title)}</h3><p>${escape(item.summary || item.content || '')}</p></article>`).join('') || (!pinnedItem ? '<p class="home-no-data">暂无公告或文章，敬请期待。</p>' : '')}</div></section>`;
+    const clientFeedHtml = `<section class="home-card home-feed" id="clientFeedSection"><div class="home-feed-head"><div><span class="cj-section-kicker">◇ 资讯与公告</span><h2>公告与精选资讯</h2><p>政策动态、ESG 填报指南与平台服务推荐</p></div><div class="home-feed-tabs" role="tablist"><button type="button" class="is-active" data-feed-filter="all">全部</button><button type="button" data-feed-filter="promo">推荐</button><button type="button" data-feed-filter="notice">通知</button><button type="button" data-feed-filter="article">文章</button></div></div>${pinnedItem ? `<article class="home-feed-hero" data-ann-id="${escape(pinnedItem.id)}" data-ann-kind="${escape(pinnedItem.kind)}"><div class="home-feed-meta"><span class="home-feed-badge is-${escape(pinnedItem.kind)}">${escape(pinnedItem.badge || kindLabels[pinnedItem.kind] || '推荐')}</span><small>${pinnedItem.created_at ? new Date(pinnedItem.created_at).toLocaleDateString('zh-CN') : ''}</small></div><h3>${escape(pinnedItem.title)}</h3><p>${escape(pinnedItem.summary || pinnedItem.content || '')}</p><span class="home-feed-more">展开阅读 →</span></article>` : ''}<div class="home-feed-grid">${feedItems.map(item => `<article class="home-feed-item" data-ann-id="${escape(item.id)}" data-ann-kind="${escape(item.kind)}"><div class="home-feed-meta"><span class="home-feed-badge is-${escape(item.kind)}">${escape(item.badge || kindLabels[item.kind] || '资讯')}</span><small>${item.created_at ? new Date(item.created_at).toLocaleDateString('zh-CN') : ''}</small></div><h3>${escape(item.title)}</h3><p>${escape(item.summary || item.content || '')}</p></article>`).join('') || (!pinnedItem ? '<p class="home-no-data">暂无公告或文章，敬请期待。</p>' : '')}</div></section>`;
     const renderNotifyList = () => {
       const itemsHtml = (notifyData.items || []).map(item => `<button type="button" class="home-notify-item ${item.is_read ? '' : 'is-unread'}" data-notify-id="${escape(item.id)}"><div class="home-notify-item-head"><b>${escape(item.title)}</b><small>${item.created_at ? new Date(item.created_at).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}</small></div>${item.body ? `<p>${escape(item.body)}</p>` : ''}</button>`).join('');
       return itemsHtml || '<div class="home-notify-empty">暂无新通知</div>';
     };
-    const staffOrOwnerCard = `<section class="home-card"><div class="home-card-title"><div><h2>${role === 'owner' ? '客户与管理' : '客户填报状态'}</h2><p>${role === 'owner' ? '查看客户的报告进度、解锁状态与 AI 使用情况' : '查看负责客户进度、新建客户账号并管理解锁权限'}</p></div><div class="home-card-tools"><input id="clientSearch" placeholder="搜索客户或报告" aria-label="搜索客户或报告">${role === 'staff' ? '<button id="staffCreateClientBtn" class="btn primary home-create-client-btn" type="button">+ 新建客户</button>' : ''}</div></div><p class="home-table-note">AI 调用次数为客户账号累计次数，不区分报告。新创建的客户需点击「解锁」后方可导出 Word、打印及不限次生成。</p><div class="home-table"><table><thead><tr><th>企业</th><th>报告</th><th>年度</th><th>填报进度</th><th>AI 调用</th><th>权限状态</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="home-no-data">暂无客户或报告</td></tr>'}</tbody></table></div>${role === 'owner' ? '<p style="margin-top:14px"><a href="/ops">进入账号与额度管理 →</a></p>' : ''}</section>`;
-    $('#app').innerHTML = `<div class="role-home"><header class="role-header"><div class="home-brand"><img src="/brand-logo.png" alt="金言玉策 ESG"><span>金言玉策 <small>ESG</small></span></div><div class="home-header-actions"><div class="home-notify-wrap"><button id="homeNotifyBtn" class="home-icon-button" type="button" title="站内通知" aria-label="站内通知">${bellIcon}<span id="homeNotifyBadge" class="home-notify-badge" ${notifyData.unreadCount > 0 ? '' : 'hidden'}>${notifyData.unreadCount > 99 ? '99+' : notifyData.unreadCount}</span></button><div id="homeNotifyPopover" class="home-notify-popover" hidden><div class="home-notify-head"><strong>站内通知</strong><button id="homeNotifyReadAll" type="button">全部已读</button></div><div id="homeNotifyList" class="home-notify-list">${renderNotifyList()}</div></div></div><details class="home-profile"><summary aria-label="打开个人菜单">${avatar}</summary><div class="home-profile-menu"><div class="home-profile-head">${avatar}<div><strong>${escape(displayName)}</strong><small>${role === 'owner' ? '总管理员' : role === 'staff' ? '企业顾问 / 员工' : (user.export_unlocked === false ? '客户账号 · 试用版' : '客户账号 · 正式版')}</small></div></div><dl><div><dt>所属单位</dt><dd>${escape(user.company_name || '未填写')}</dd></div><div><dt>登录账号</dt><dd>${escape(user.username)}</dd></div>${user.phone ? `<div><dt>联系电话</dt><dd>${escape(user.phone)}</dd></div>` : ''}</dl><button id="profileEditBtn" type="button">${profileIcon}<span>编辑个人资料与头像</span><b>›</b></button>${role !== 'client' ? `<a href="/account">${reportIcon}<span>${role === 'staff' ? '我的客户' : '账号与用量'}</span><b>›</b></a>` : ''}<button id="profileHome" type="button">${homeIcon}<span>回到首页</span><b>›</b></button><button id="homeLogout" class="profile-logout" type="button"><span>安全退出</span></button></div></details></div></header><aside><button id="homeTab" class="home-nav-active">${homeIcon}<span>首页</span></button><button id="homeFiling">${reportIcon}<span>ESG 报告填写</span></button>${role === 'owner' ? `<a href="/ops">${reportIcon}<span>管理页面</span></a>` : ''}</aside><main><section class="home-welcome"><div class="home-welcome-copy"><h1>${greeting}，${escape(displayName)}</h1><p>${escape(user.company_name || '金言玉策 ESG 工作台')}</p></div><div class="home-season-label"><strong>时令风景</strong><span>四时有序，万物生长</span></div><button id="seasonChange" class="season-change" type="button" aria-label="切换时令背景" title="切换时令背景">${icon('<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 8A7 7 0 0 1 18 6l2 1M18.5 16A7 7 0 0 1 6 18l-2-1"/>')}</button></section>${role === 'client' || role === 'employee' ? clientFeedHtml : staffOrOwnerCard}</main></div>`;
-    $('#profileHome').onclick = () => { document.querySelector('.home-profile').open = false; };
-    $('#profileEditBtn').onclick = () => { document.querySelector('.home-profile').open = false; openProfileModal(user, updated => showRoleHome(updated)); };
+    const kpiStrip = `<section class="home-kpi-strip"><article class="home-kpi-card"><span>服务客户</span><b>${clients.length}</b><small>全部客户工作区</small></article><article class="home-kpi-card ${lockedCount > 0 ? "is-highlight" : ""}"><span>待解锁试用</span><b>${lockedCount}</b><small>确认后一键放开导出</small></article><article class="home-kpi-card"><span>进行中报告</span><b>${totalReports}</b><small>未归档 ESG 报告</small></article><article class="home-kpi-card"><span>累计 AI 调用</span><b>${totalAiCalls}</b><small>全客户累计生成次数</small></article></section>`;
+    const staffOrOwnerCard = `${kpiStrip}<section class="home-card"><div class="home-card-title"><div><span class="cj-section-kicker">◇ 客户工作区</span><h2>${role === 'owner' ? '客户与管理' : '客户填报状态'}</h2><p>${role === 'owner' ? '查看客户的报告进度、解锁状态与 AI 使用情况' : '查看负责客户进度、新建客户账号并管理解锁权限'}</p></div><div class="home-card-tools"><input id="clientSearch" placeholder="搜索企业、账号或报告" aria-label="搜索企业、账号或报告">${role === 'staff' ? '<button id="staffCreateClientBtn" class="btn primary" type="button">+ 新建客户</button>' : ''}</div></div><p class="home-table-note">AI 调用次数为客户账号累计次数。新客户默认处于试用态，点击「解锁」后开放 Word 导出、打印及不限次生成。</p><div class="home-table"><table><thead><tr><th>企业 / 账号</th><th>报告</th><th>年度</th><th>填报进度</th><th>AI 调用</th><th>权限状态</th><th style="text-align:right">操作</th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="home-no-data">暂无客户或报告</td></tr>'}</tbody></table></div>${role === 'owner' ? '<p class="home-ops-link"><a href="/ops">进入员工与额度管理 →</a></p>' : ''}</section>`;
+    $('#app').innerHTML = `<div class="role-home"><header class="role-header"><div class="home-brand"><img src="/brand-logo.png" alt="金言玉策 ESG"><span>金言玉策 <small>ESG</small></span></div><div class="home-header-actions"><div class="home-notify-wrap"><button id="homeNotifyBtn" class="home-icon-button" type="button" title="站内通知" aria-label="站内通知">${bellIcon}<span id="homeNotifyBadge" class="home-notify-badge" ${notifyData.unreadCount > 0 ? '' : 'hidden'}>${notifyData.unreadCount > 99 ? '99+' : notifyData.unreadCount}</span></button><div id="homeNotifyPopover" class="home-notify-popover" hidden><div class="home-notify-head"><strong>站内通知</strong><button id="homeNotifyReadAll" type="button">全部已读</button></div><div id="homeNotifyList" class="home-notify-list">${renderNotifyList()}</div></div></div><details class="home-profile"><summary class="home-profile-trigger" aria-label="打开个人菜单">${avatar}<span class="home-profile-pill"><b>${escape(displayName)}</b><small>${escape(roleLabel)}</small></span></summary><div class="home-profile-menu"><div class="home-profile-head">${avatar}<div><strong>${escape(displayName)}</strong><small>${escape(roleLabel)}</small></div></div><dl><div><dt>所属单位</dt><dd>${escape(user.company_name || '未填写')}</dd></div><div><dt>登录账号</dt><dd>${escape(user.username)}</dd></div>${user.phone ? `<div><dt>联系电话</dt><dd>${escape(user.phone)}</dd></div>` : ''}${user.email ? `<div><dt>联系邮箱</dt><dd>${escape(user.email)}</dd></div>` : ''}</dl><button id="profileEditBtn" type="button">${profileIcon}<span>编辑个人资料与头像</span><b>›</b></button>${role !== 'client' ? `<a href="/account">${reportIcon}<span>${role === 'staff' ? '我的客户' : '账号与用量'}</span><b>›</b></a>` : ''}<button id="profileHome" type="button">${homeIcon}<span>回到首页</span><b>›</b></button><button id="homeLogout" class="profile-logout" type="button"><span>安全退出</span></button></div></details></div></header><aside><button id="homeTab" class="${initialSection === 'home' ? 'home-nav-active' : ''}">${homeIcon}<span>首页</span></button><button id="homeFiling">${reportIcon}<span>ESG 报告填写</span></button>${role === 'staff' || role === 'owner' ? `<button id="homeOps" class="${initialSection === 'ops' ? 'home-nav-active' : ''}">${opsIcon}<span>运营配置</span></button>` : ''}${role === 'owner' ? `<a href="/ops">${reportIcon}<span>员工与额度</span></a>` : ''}</aside><main id="roleHomeMain"><section class="home-welcome"><div class="home-welcome-copy"><h1>${greeting}，${escape(displayName)}</h1><p>${escape(user.company_name || '金言玉策 ESG 智能报告工作台')}</p></div><div class="home-season-label"><strong>时令风景</strong><span>四时有序，万物生长</span></div><button id="seasonChange" class="season-change" type="button" aria-label="切换时令背景" title="切换时令背景">${icon('<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 8A7 7 0 0 1 18 6l2 1M18.5 16A7 7 0 0 1 6 18l-2-1"/>')}</button></section><div id="roleHomeContent">${role === 'client' || role === 'employee' ? clientFeedHtml : staffOrOwnerCard}</div></main></div>`;
+    $('#profileHome').onclick = () => { document.querySelector('.home-profile').open = false; showRoleHome(user, 'home'); };
+    $('#profileEditBtn').onclick = () => { document.querySelector('.home-profile').open = false; openProfileModal(user, updated => showRoleHome(updated, initialSection)); };
     const notifyBtn = $('#homeNotifyBtn'), notifyPop = $('#homeNotifyPopover'), notifyBadge = $('#homeNotifyBadge'), notifyListEl = $('#homeNotifyList');
     const syncNotifyUi = () => {
       notifyBadge.textContent = notifyData.unreadCount > 99 ? '99+' : String(notifyData.unreadCount);
@@ -498,23 +662,28 @@
     const scenes = window.CJSolarTerms?.terms?.map(([name, id]) => ({ name, id, verse: verses[id], image: `/assets/solar-terms/${id}.jpg?v=20261102-04` })) || [];
     const initialTerm = window.CJSolarTerms?.current();
     let sceneIndex = Math.max(0, scenes.findIndex(scene => scene.id === initialTerm?.id));
-    const renderScene = () => { const scene = scenes[sceneIndex]; const banner = document.querySelector('.home-welcome'); if (!scene || !banner) return; banner.style.backgroundImage = `linear-gradient(90deg, rgba(255,255,255,.72), rgba(255,255,255,.1) 55%, rgba(255,255,255,.15)), url("${scene.image}")`; banner.querySelector('.home-season-label strong').textContent = scene.name; banner.querySelector('.home-season-label span').textContent = scene.verse; };
+    const renderScene = () => { const scene = scenes[sceneIndex]; const banner = document.querySelector('.home-welcome'); if (!scene || !banner) return; banner.style.backgroundImage = `linear-gradient(90deg, rgba(250,248,243,.84), rgba(250,248,243,.22) 55%, rgba(250,248,243,.16)), url("${scene.image}")`; banner.querySelector('.home-season-label strong').textContent = scene.name; banner.querySelector('.home-season-label span').textContent = scene.verse; };
     $('#seasonChange').onclick = () => { if (!scenes.length) return; sceneIndex = (sceneIndex + 1 + Math.floor(Math.random() * (scenes.length-1))) % scenes.length; renderScene(); };
     renderScene();
     $('#homeLogout').onclick = () => logout();
-    $('#homeTab').onclick = () => showRoleHome(user);
+    $('#homeTab').onclick = () => showRoleHome(user, 'home');
+    $('#homeOps')?.addEventListener('click', () => {
+      $('#homeTab')?.classList.remove('home-nav-active');
+      $('#homeOps')?.classList.add('home-nav-active');
+      renderStaffOpsCenter($('#roleHomeContent'));
+    });
     $('#homeFiling').onclick = async () => { if (role === 'staff' || role === 'owner') { const first = clients.find(c => c.account_status === 'active'); if (first) await enterClient(first.id); else toast('暂无可进入的客户工作区'); } else await hydrate(); };
     $('#clientSearch')?.addEventListener('input', event => document.querySelectorAll('.home-table tbody tr').forEach(row => row.hidden = !row.textContent.toLowerCase().includes(event.target.value.toLowerCase())));
-    $('#staffCreateClientBtn')?.addEventListener('click', () => openCreateClientModal(() => showRoleHome(user)));
+    $('#staffCreateClientBtn')?.addEventListener('click', () => openCreateClientModal(() => showRoleHome(user, 'home')));
     document.querySelectorAll('[data-client]').forEach(button => button.onclick = () => enterClient(button.dataset.client).catch(error => toast(error.message, 'error')));
     document.querySelectorAll('[data-client-unlock]').forEach(button => button.onclick = async () => {
       const name = button.dataset.clientName || '该客户';
-      if (!window.confirm(`确认解锁客户「${name}」？解锁后该客户将开放 Word 导出、预览打印与不限次 AI 生成功能。`)) return;
+      if (!(await confirmDialog({ kicker: '权限解锁', title: `确认解锁「${name}」？`, desc: '解锁后该客户将开放 Word 导出、预览打印与不限次 AI 生成功能。', confirmText: '确认解锁' }))) return;
       button.disabled = true;
       try {
         await staffApi(`/api/staff/clients/${encodeURIComponent(button.dataset.clientUnlock)}/unlock`, { method: 'POST', body: JSON.stringify({ unlocked: true }) });
         toast(`客户「${name}」已解锁`, 'success');
-        await showRoleHome(user);
+        await showRoleHome(user, 'home');
       } catch (error) { toast(error.message || '解锁失败', 'error'); button.disabled = false; }
     });
     document.querySelectorAll('[data-feed-filter]').forEach(tab => tab.onclick = () => {
@@ -529,13 +698,16 @@
       document.querySelector('.cj-article-mask')?.remove();
       const mask = document.createElement('div');
       mask.className = 'cj-modal-mask cj-article-mask';
-      mask.innerHTML = `<section class="cj-modal-card cj-article-card" role="dialog" aria-modal="true"><button type="button" class="cj-modal-close" aria-label="关闭">×</button><span class="cj-modal-kicker">${escape(item.badge || kindLabels[item.kind] || '资讯')}</span><h2>${escape(item.title)}</h2><div class="cj-article-body">${escape(item.content || item.summary || '').replace(/\n/g, '<br>')}</div><div class="cj-modal-actions">${item.link_url ? `<a class="btn" href="${escape(item.link_url)}" target="_blank" rel="noopener">查看原文链接 ↗</a>` : ''}<button type="button" class="btn primary" data-art-close>关闭</button></div></section>`;
+      mask.innerHTML = `<section class="cj-modal-card cj-article-card" role="dialog" aria-modal="true"><button type="button" class="cj-modal-close" aria-label="关闭">×</button><span class="cj-modal-kicker">◇ ${escape(item.badge || kindLabels[item.kind] || '资讯')}</span><h2>${escape(item.title)}</h2><div class="cj-article-body">${escape(item.content || item.summary || '').replace(/\n/g, '<br>')}</div><div class="cj-modal-actions">${item.link_url ? `<a class="btn secondary" href="${escape(item.link_url)}" target="_blank" rel="noopener">查看原文链接 ↗</a>` : ''}<button type="button" class="btn primary" data-art-close>关闭</button></div></section>`;
       document.body.append(mask);
       const close = () => mask.remove();
       mask.querySelector('.cj-modal-close').onclick = close;
       mask.querySelector('[data-art-close]').onclick = close;
       mask.onclick = event => { if (event.target === mask) close(); };
     });
+    if (initialSection === 'ops' && (role === 'staff' || role === 'owner')) {
+      await renderStaffOpsCenter($('#roleHomeContent'));
+    }
   }
   async function logout(force = false) {
     if (force !== true && !(await ensureSaved())) return;
@@ -742,15 +914,14 @@
     $("#tree").onclick = event => { const button = event.target.closest(".tree-item"); if (button) { closePanels(); select(activeItems().findIndex(item => String(item.id) === button.dataset.id)); } };
     $("#reportSelect").onchange = event => switchReport(event.target.value); $("#drawerReportSelect").onchange = event => switchReport(event.target.value); $("#createReport").onclick = createReport; $("#archiveReport").onclick = archiveReport;
     ["reportName", "companyName", "reportYear", "reportPeriod"].forEach(id => $("#" + id).addEventListener("change", saveReport)); $("#industryName").addEventListener("change", saveIndustry);
-    const accountButton = document.createElement("button"); accountButton.className = "btn ghost"; accountButton.type = "button"; accountButton.textContent = "账号与用量"; accountButton.id = "accountCenter"; if (isPureClient()) accountButton.hidden = true; $(".top-actions").insertBefore(accountButton, $("#preview"));
-    const homeButton = document.createElement('button'); homeButton.className='btn ghost'; homeButton.type='button'; homeButton.textContent='返回首页';
+    const accountButton = document.createElement("button"); accountButton.className = "btn ghost"; accountButton.type = "button"; accountButton.textContent = "账号与用量"; accountButton.id = "accountCenter"; if (isPureClient()) accountButton.hidden = true;
+    const homeButton = document.createElement('button'); homeButton.className='btn ghost'; homeButton.type='button'; homeButton.id='backToHomeBtn'; homeButton.textContent='返回首页';
     homeButton.onclick = async () => { if (!(await ensureSaved())) return; const user=JSON.parse(sessionStorage.getItem('cj_home_user') || 'null'); if (user) await showRoleHome(user); };
-    if (sessionStorage.getItem('cj_home_user')) $('.top-actions').prepend(homeButton);
     if (state.staffToken) {
       accountButton.textContent = `我的客户 · ${state.staffClients.length}`;
       const chooser = document.createElement("label");
       chooser.className = "staff-client-switch";
-      chooser.innerHTML = `<span>当前客户</span><select id="staffClientSelect" aria-label="切换负责的客户">${state.staffClients.map(client => `<option value="${escape(client.id)}" ${String(client.id) === state.clientId ? "selected" : ""} ${client.account_status !== "active" ? "disabled" : ""}>${escape(client.username)}</option>`).join("")}</select>`;
+      chooser.innerHTML = `<span>当前客户</span><select id="staffClientSelect" aria-label="切换负责的客户">${state.staffClients.map(client => `<option value="${escape(client.id)}" ${String(client.id) === state.clientId ? "selected" : ""} ${client.account_status !== "active" ? "disabled" : ""}>${escape(client.company_name || client.username)}</option>`).join("")}</select>`;
       $(".report-switch").before(chooser);
       chooser.querySelector("select").onchange = async event => {
         const selected = event.target.value;
@@ -763,6 +934,26 @@
         finally { if (event.target.isConnected) event.target.disabled = false; }
       };
     }
+    // 顶栏瘦身：保留高频核心按钮（预览与打印、导出 Word），将低频操作收纳进「更多」下拉菜单，保持原有 DOM ID 兼容
+    const moreWrap = document.createElement("details");
+    moreWrap.className = "top-more-menu";
+    moreWrap.id = "topMoreMenu";
+    moreWrap.innerHTML = `<summary class="btn ghost top-more-trigger" aria-label="更多操作"><span>更多</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></summary><div class="top-more-dropdown"></div>`;
+    const moreBody = moreWrap.querySelector(".top-more-dropdown");
+    if (sessionStorage.getItem('cj_home_user')) {
+      moreBody.append(homeButton);
+      const brand = $(".top .brand");
+      if (brand) { brand.style.cursor = "pointer"; brand.title = "点击返回首页"; brand.onclick = () => homeButton.click(); }
+    }
+    if (!isPureClient()) moreBody.append(accountButton);
+    else $(".top-actions").append(accountButton);
+    moreBody.append($("#onboardingLaunch"), $("#logout"));
+    $(".top-actions").append(moreWrap);
+    document.addEventListener("pointerdown", event => { if (moreWrap.open && !moreWrap.contains(event.target)) moreWrap.open = false; });
+    const exportBtn = $("#exportWord");
+    if (exportBtn) { exportBtn.classList.remove("ghost"); exportBtn.classList.add("primary"); }
+    const createBtn = $("#createReport");
+    if (createBtn) createBtn.textContent = "+ 新建";
     const actionIcons = {
       accountCenter: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20c.8-3.4 3-5.1 6.5-5.1s5.7 1.7 6.5 5.1"/></svg>',
       onboardingLaunch: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h10.5L19 8v11.5H5z"/><path d="M15.5 4.5V8H19M8 12h8M8 15.5h6"/></svg>',
@@ -1125,6 +1316,86 @@
     renderMain();
     scheduleFirstLoginTutorial();
   }
-  function showLogin() { $("#app").innerHTML = `<div class="login"><header class="landing-header"><div class="landing-brand"><img src="/brand-logo.png" alt="金言玉策"><span>金言玉策 <small>ESG</small></span></div><button type="button" class="landing-login" data-open-login>登录</button></header><section class="login-hero"><div class="login-hero-content"><span>SUSTAINABILITY IN ACTION</span><h2>记录责任实践<br><em>共赴可持续未来</em></h2><p>汇聚企业实践与真实数据，让每一步成长清晰可见。</p><button type="button" class="landing-cta" data-open-login>进入填报工作台 <span aria-hidden="true">↗</span></button></div></section><div class="login-overlay" hidden><form class="login-box" id="auth"><button type="button" class="login-close" aria-label="关闭登录窗口">×</button><div class="login-mark"><i class="mark"></i>金言玉策 ESG</div><h1>进入正式填报</h1><p>上传企业自己的资料，系统会按披露项逐条生成专属 ESG 报告，登录后直接进入正式填报工作台。</p><label class="field">用户名</label><input class="input" name="username" autocomplete="username" required minlength="2"><label class="field">密码</label><input class="input" name="password" type="password" autocomplete="current-password" required minlength="6"><button class="btn primary full" id="authButton">登录</button><div class="auth-switch">账号由管理员创建，请使用分配的账号登录。</div></form></div></div>`; const overlay = document.querySelector(".login-overlay"); let closeTimer; let loginTrigger; const openLogin = event => { clearTimeout(closeTimer); loginTrigger = event.currentTarget; overlay.hidden = false; overlay.classList.remove("is-closing"); overlay.querySelector("[name=username]").focus(); }; const closeLogin = () => { if (overlay.hidden || overlay.classList.contains("is-closing")) return; overlay.classList.add("is-closing"); closeTimer = setTimeout(() => { overlay.hidden = true; overlay.classList.remove("is-closing"); loginTrigger?.focus(); }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 250); }; document.querySelectorAll("[data-open-login]").forEach(button => button.addEventListener("click", openLogin)); overlay.querySelector(".login-close").onclick = closeLogin; overlay.onclick = event => { if (event.target === overlay) closeLogin(); }; overlay.onkeydown = event => { if (event.key === "Escape") closeLogin(); }; $("#auth").onsubmit = async event => { event.preventDefault(); const form = new FormData(event.currentTarget); try { const response = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: form.get("username"), password: form.get("password") }) }); const data = await response.json(); if (!response.ok || !data.ok) throw new Error(data.error || "登录失败"); updateOnboardingLogin(data.user); if (["staff", "owner"].includes(data.user?.role)) { sessionStorage.setItem("cj_home_user", JSON.stringify(data.user)); if (data.user.role === "owner") sessionStorage.setItem("ops_token", data.token); tokenStorage.removeItem("chengjian_token"); state.token = ""; state.staffToken = data.token; tokenStorage.setItem("chengjian_staff_token", data.token); await showRoleHome(data.user); } else { tokenStorage.removeItem("chengjian_staff_token"); tokenStorage.removeItem("chengjian_active_client_id"); state.staffToken = ""; state.staffClients = []; state.clientId = ""; state.token = data.token; tokenStorage.setItem("chengjian_token", state.token); sessionStorage.setItem("cj_home_user", JSON.stringify(data.user)); await showRoleHome(data.user); } } catch (error) { toast(error.message); if (state.staffToken) logout(true); } }; }
+  function showLogin() {
+    $("#app").innerHTML = `<div class="login"><header class="landing-header"><div class="landing-brand"><img src="/brand-logo.png" alt="金言玉策"><span>金言玉策 <small>ESG</small></span></div><button type="button" class="landing-login" data-open-login>登录</button></header><section class="login-hero"><div class="login-hero-content"><span>SUSTAINABILITY IN ACTION</span><h2>记录责任实践<br><em>共赴可持续未来</em></h2><p>汇聚企业实践与真实数据，让每一步成长清晰可见。</p><button type="button" class="landing-cta" data-open-login>进入填报工作台 <span aria-hidden="true">↗</span></button></div></section><div class="login-overlay" hidden><div class="login-box"><button type="button" class="login-close" aria-label="关闭登录窗口">×</button><div class="login-mark"><i class="mark"></i>金言玉策 ESG</div><h1>进入正式填报</h1><p>使用手机号、邮箱或分配账号登录，按披露项智能生成专属 ESG 报告。</p><div class="login-mode-tabs" role="tablist"><button type="button" class="is-active" data-login-mode="password">密码登录</button><button type="button" data-login-mode="sms">手机验证码登录</button></div><div id="authInlineErr" class="cj-inline-error" hidden></div><form id="auth"><label class="field">手机号 / 邮箱 / 账号</label><input class="input" name="username" autocomplete="username" required minlength="2" placeholder="请输入手机号、邮箱或账号"><label class="field">密码</label><input class="input" name="password" type="password" autocomplete="current-password" required minlength="6" placeholder="请输入登录密码"><button class="btn primary full" id="authButton" type="submit">登录工作台</button></form><form id="authSms" hidden><label class="field">11 位手机号</label><input class="input" name="phone" type="tel" autocomplete="tel" required maxlength="20" placeholder="请输入绑定的中国大陆手机号"><label class="field">短信验证码</label><div class="sms-code-row"><input class="input" name="code" inputmode="numeric" maxlength="6" required placeholder="6 位数字验证码"><button type="button" class="btn secondary sms-send-btn" id="smsSendBtn">获取验证码</button></div><button class="btn primary full" id="authSmsButton" type="submit">验证码登录</button></form><div class="auth-switch">账号由顾问或管理员创建，请使用分配的手机号/邮箱登录。</div></div></div></div>`;
+    const overlay = document.querySelector(".login-overlay");
+    const errBox = $("#authInlineErr");
+    const pwdForm = $("#auth");
+    const smsForm = $("#authSms");
+    const smsSendBtn = $("#smsSendBtn");
+    let closeTimer, loginTrigger, countdownTimer;
+    const showErr = msg => { if (!msg) { errBox.hidden = true; errBox.textContent = ""; } else { errBox.textContent = msg; errBox.hidden = false; } };
+    const openLogin = event => { clearTimeout(closeTimer); showErr(""); loginTrigger = event.currentTarget; overlay.hidden = false; overlay.classList.remove("is-closing"); overlay.querySelector("form:not([hidden]) input")?.focus(); };
+    const closeLogin = () => { if (overlay.hidden || overlay.classList.contains("is-closing")) return; overlay.classList.add("is-closing"); closeTimer = setTimeout(() => { overlay.hidden = true; overlay.classList.remove("is-closing"); loginTrigger?.focus(); }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 250); };
+    const finishLogin = async data => {
+      updateOnboardingLogin(data.user);
+      if (["staff", "owner"].includes(data.user?.role)) {
+        sessionStorage.setItem("cj_home_user", JSON.stringify(data.user));
+        if (data.user.role === "owner") sessionStorage.setItem("ops_token", data.token);
+        tokenStorage.removeItem("chengjian_token"); state.token = ""; state.staffToken = data.token;
+        tokenStorage.setItem("chengjian_staff_token", data.token);
+        await showRoleHome(data.user);
+      } else {
+        tokenStorage.removeItem("chengjian_staff_token"); tokenStorage.removeItem("chengjian_active_client_id");
+        state.staffToken = ""; state.staffClients = []; state.clientId = ""; state.token = data.token;
+        tokenStorage.setItem("chengjian_token", state.token);
+        sessionStorage.setItem("cj_home_user", JSON.stringify(data.user));
+        await showRoleHome(data.user);
+      }
+    };
+    document.querySelectorAll("[data-open-login]").forEach(button => button.addEventListener("click", openLogin));
+    overlay.querySelector(".login-close").onclick = closeLogin;
+    overlay.onclick = event => { if (event.target === overlay) closeLogin(); };
+    overlay.onkeydown = event => { if (event.key === "Escape") closeLogin(); };
+    document.querySelectorAll("[data-login-mode]").forEach(tab => tab.onclick = () => {
+      showErr("");
+      const mode = tab.dataset.loginMode;
+      document.querySelectorAll("[data-login-mode]").forEach(t => t.classList.toggle("is-active", t === tab));
+      pwdForm.hidden = mode !== "password";
+      smsForm.hidden = mode !== "sms";
+      overlay.querySelector("form:not([hidden]) input")?.focus();
+    });
+    pwdForm.onsubmit = async event => {
+      event.preventDefault(); showErr("");
+      const form = new FormData(event.currentTarget);
+      try {
+        const response = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: form.get("username"), password: form.get("password") }) });
+        const data = await response.json();
+        if (!response.ok || !data.ok) throw new Error(data.error || "登录失败");
+        await finishLogin(data);
+      } catch (error) { showErr(error.message); if (state.staffToken) logout(true); }
+    };
+    smsSendBtn.onclick = async () => {
+      showErr("");
+      const phone = String(smsForm.querySelector("[name=phone]").value || "").trim();
+      if (!/^1[3-9]\d{9}$/.test(phone.replace(/[\s-]+/g, "").replace(/^\+?86/, ""))) return showErr("请输入有效的 11 位中国大陆手机号");
+      smsSendBtn.disabled = true;
+      try {
+        const res = await fetch("/api/auth/verification/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone }) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.error || "验证码发送失败");
+        toast("验证码已发送，5 分钟内有效", "success");
+        let left = Number(data.data?.cooldownSeconds || 60);
+        clearInterval(countdownTimer);
+        smsSendBtn.textContent = `${left}s 后重发`;
+        countdownTimer = setInterval(() => {
+          left -= 1;
+          if (left <= 0) { clearInterval(countdownTimer); smsSendBtn.disabled = false; smsSendBtn.textContent = "获取验证码"; }
+          else smsSendBtn.textContent = `${left}s 后重发`;
+        }, 1000);
+      } catch (error) { showErr(error.message); smsSendBtn.disabled = false; }
+    };
+    smsForm.onsubmit = async event => {
+      event.preventDefault(); showErr("");
+      const form = new FormData(event.currentTarget);
+      try {
+        const res = await fetch("/api/auth/verification/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: form.get("phone"), code: form.get("code") }) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.error || "验证码登录失败");
+        clearInterval(countdownTimer);
+        await finishLogin(data);
+      } catch (error) { showErr(error.message); }
+    };
+  }
   ((state.staffToken || state.token) && sessionStorage.getItem("cj_home_user") ? showRoleHome(JSON.parse(sessionStorage.getItem("cj_home_user"))) : state.staffToken ? enterStaffWorkspace() : state.token ? hydrate() : Promise.resolve(showLogin())).catch(error => { toast(error.message, "error"); logout(); });
 })();

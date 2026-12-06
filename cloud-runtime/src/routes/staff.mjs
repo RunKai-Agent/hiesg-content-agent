@@ -2,7 +2,17 @@ import { Router } from "express";
 import POOL from "../db/pool.mjs";
 import { authMiddleware, staffMiddleware } from "../middleware/auth.mjs";
 import { createClientAccount, issueClientWorkspaceToken } from "../service/auth-service.mjs";
-import { notifyStaffAndOwners, notifyUser, unlockClientAccount } from "../service/commercial-service.mjs";
+import {
+  createAnnouncement,
+  deleteAnnouncement,
+  getServiceQrConfig,
+  listAnnouncements,
+  notifyStaffAndOwners,
+  notifyUser,
+  saveServiceQrConfig,
+  unlockClientAccount,
+  updateAnnouncement,
+} from "../service/commercial-service.mjs";
 import { calculateDashboardProgress } from "../service/dashboard-progress.mjs";
 import { getTemplateItems } from "../templates/chengjian-template.mjs";
 
@@ -114,6 +124,80 @@ router.post("/clients/:clientId/unlock", async (req, res) => {
     res.json({ ok: true, data: client });
   } catch (error) {
     res.status(400).json({ ok: false, error: error.message || "解锁操作失败" });
+  }
+});
+
+// 员工/管理员运营配置接口：客服二维码、客户首页栏目、站内通知推送
+router.get("/ops/service-qr", async (_req, res) => {
+  try { res.json({ ok: true, data: await getServiceQrConfig() }); }
+  catch (error) { res.status(500).json({ ok: false, error: error.message || "客服二维码读取失败" }); }
+});
+
+router.put("/ops/service-qr", async (req, res) => {
+  try {
+    const saved = await saveServiceQrConfig({ qrData: req.body?.qrData, note: req.body?.note, updatedBy: req.userId });
+    res.json({ ok: true, data: saved });
+  } catch (error) { res.status(400).json({ ok: false, error: error.message }); }
+});
+
+router.get("/ops/announcements", async (_req, res) => {
+  try { res.json({ ok: true, data: await listAnnouncements({ includeDrafts: true }) }); }
+  catch (error) { res.status(500).json({ ok: false, error: error.message || "栏目列表读取失败" }); }
+});
+
+router.post("/ops/announcements", async (req, res) => {
+  try {
+    const created = await createAnnouncement({ ...(req.body || {}), createdBy: req.userId });
+    res.status(201).json({ ok: true, data: created });
+  } catch (error) { res.status(400).json({ ok: false, error: error.message }); }
+});
+
+router.patch("/ops/announcements/:id", async (req, res) => {
+  try {
+    const updated = await updateAnnouncement(req.params.id, req.body || {});
+    res.json({ ok: true, data: updated });
+  } catch (error) { res.status(400).json({ ok: false, error: error.message }); }
+});
+
+router.delete("/ops/announcements/:id", async (req, res) => {
+  try {
+    const deleted = await deleteAnnouncement(req.params.id);
+    res.json({ ok: true, data: deleted });
+  } catch (error) { res.status(400).json({ ok: false, error: error.message }); }
+});
+
+router.post("/ops/notifications/broadcast", async (req, res) => {
+  try {
+    const title = String(req.body?.title || "").trim();
+    const body = String(req.body?.body || "").trim();
+    const targetRole = String(req.body?.targetRole || "all").trim();
+    if (!title) return res.status(400).json({ ok: false, error: "通知标题不能为空" });
+    const where = targetRole === "client" ? "role = 'client'" : targetRole === "staff" ? "role IN ('staff', 'owner')" : "role IN ('client', 'staff', 'owner')";
+    const users = await POOL.query(`SELECT id FROM users WHERE account_status = 'active' AND ${where}`);
+    for (const row of users.rows) {
+      await notifyUser(row.id, { category: "announcement", title, body, meta: { fromStaff: req.userId, senderName: req.username, targetRole } });
+    }
+    res.status(201).json({ ok: true, data: { sent: users.rows.length } });
+  } catch (error) { res.status(500).json({ ok: false, error: error.message || "发送通知失败" }); }
+});
+
+router.get("/ops/notifications/recent", async (_req, res) => {
+  try {
+    const resRows = await POOL.query(
+      `SELECT MIN(id) AS id, title, body,
+              COALESCE(meta->>'targetRole', 'all') AS target_role,
+              COALESCE(meta->>'senderName', '') AS sender_name,
+              COUNT(*)::INT AS recipient_count,
+              MAX(created_at) AS created_at
+         FROM user_notifications
+        WHERE category = 'announcement'
+        GROUP BY title, body, COALESCE(meta->>'targetRole', 'all'), COALESCE(meta->>'senderName', ''), date_trunc('minute', created_at)
+        ORDER BY MAX(created_at) DESC
+        LIMIT 12`,
+    );
+    res.json({ ok: true, data: resRows.rows });
+  } catch {
+    res.status(500).json({ ok: false, error: "历史通知读取失败" });
   }
 });
 

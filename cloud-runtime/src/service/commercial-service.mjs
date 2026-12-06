@@ -96,7 +96,7 @@ export async function markAllNotificationsRead(userId, pool = POOL) {
 export async function getUserProfile(userId, pool = POOL) {
   const res = await pool.query(
     `SELECT id, username, role, account_status, order_label,
-            display_name, company_name, phone, avatar_data,
+            display_name, company_name, phone, email, avatar_data,
             export_unlocked, unlocked_at, trial_generate_used, created_at, last_login_at
        FROM users WHERE id = $1`,
     [userId],

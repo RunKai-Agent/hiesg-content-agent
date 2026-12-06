@@ -1,19 +1,38 @@
 import { Router } from "express";
 import { getUserById, login } from "../service/auth-service.mjs";
+import { isTencentSmsConfigured, sendLoginVerificationCode, verifyLoginVerificationCode } from "../service/sms-service.mjs";
 
 const router = Router();
 
-// Reserved contracts only. Never accept or issue codes until delivery,
-// persistence, abuse prevention and account workflows are implemented.
-router.post("/verification/send", (_req, res) => {
-  res.status(503).json({ ok: false, code: "VERIFICATION_NOT_AVAILABLE", error: "手机和邮箱验证码功能暂未开通" });
+router.get("/verification/status", (_req, res) => {
+  res.json({
+    ok: true,
+    data: {
+      smsConfigured: isTencentSmsConfigured() || process.env.SMS_DEV_LOG_ONLY === "1",
+    },
+  });
 });
 
-router.post("/verification/login", (_req, res) => {
-  res.status(503).json({ ok: false, code: "VERIFICATION_NOT_AVAILABLE", error: "手机和邮箱验证码功能暂未开通" });
+router.post("/verification/send", async (req, res) => {
+  try {
+    const requestIp = String(req.headers["x-forwarded-for"] || req.ip || req.socket?.remoteAddress || "").split(",")[0].trim();
+    const data = await sendLoginVerificationCode({ phone: req.body?.phone, requestIp });
+    res.json({ ok: true, data });
+  } catch (error) {
+    res.status(error.statusCode || 400).json({ ok: false, code: error.code || "VERIFICATION_SEND_FAILED", retryAfter: error.retryAfter, error: error.message });
+  }
 });
 
-router.post("/register", async (req, res) => {
+router.post("/verification/login", async (req, res) => {
+  try {
+    const result = await verifyLoginVerificationCode({ phone: req.body?.phone, code: req.body?.code });
+    res.json({ ok: true, token: result.token, user: result.user });
+  } catch (error) {
+    res.status(error.statusCode || 400).json({ ok: false, code: error.code || "VERIFICATION_LOGIN_FAILED", error: error.message });
+  }
+});
+
+router.post("/register", async (_req, res) => {
   res.status(403).json({ ok: false, code: "SELF_REGISTRATION_DISABLED", error: "自助注册已关闭，请联系工作人员创建订单账号" });
 });
 

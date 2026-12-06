@@ -38,25 +38,42 @@ export async function createManagedUser({ username, password, tokenBudget = 5000
   return { user: result.rows[0] };
 }
 
-export async function createStaffUser({ username, password }) {
+const CHINA_MOBILE_RE = /^1[3-9]\d{9}$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+export function parseContactAccountIdentifier(rawValue) {
+  const raw = String(rawValue ?? "").trim();
+  const compactPhone = raw.replace(/[\s-]+/g, "").replace(/^\+?86/, "");
+  if (CHINA_MOBILE_RE.test(compactPhone)) {
+    return { type: "phone", normalized: compactPhone, phone: compactPhone, email: "" };
+  }
+  const lowerEmail = raw.toLowerCase();
+  if (lowerEmail.length <= 160 && EMAIL_RE.test(lowerEmail)) {
+    return { type: "email", normalized: lowerEmail, phone: "", email: lowerEmail };
+  }
+  return null;
+}
+
+export async function createStaffUser({ username, password, displayName = "" }) {
   if (!JWT_SECRET) throw new Error("服务端未配置 JWT_SECRET");
   validateManagedAccountInput(username, password);
-  const name = String(username).trim();
-  if (name.toLowerCase() === "wang") throw new Error("管理员账号名不可复用");
+  const contact = parseContactAccountIdentifier(username);
+  if (!contact) throw new Error("员工登录账号必须为 11 位手机号或合法邮箱地址");
+  if (contact.normalized === "wang") throw new Error("管理员账号名不可复用");
   const hash = await bcrypt.hash(password, SALT_ROUNDS);
   const result = await POOL.query(
-    `INSERT INTO users (username, password_hash, role, account_status, login_enabled)
-     VALUES ($1, $2, 'staff', 'active', TRUE)
-     RETURNING id, username, role, account_status, created_at`,
-    [name, hash],
+    `INSERT INTO users (username, password_hash, role, account_status, login_enabled, phone, email, display_name)
+     VALUES ($1, $2, 'staff', 'active', TRUE, $3, $4, $5)
+     RETURNING id, username, role, account_status, phone, email, display_name, created_at`,
+    [contact.normalized, hash, contact.phone, contact.email, String(displayName || "").trim().slice(0, 80)],
   );
   return result.rows[0];
 }
 
 export async function createClientAccount({ username, password, managerUserId, tokenBudget = 500000, billingLimit = 100, orderLabel = "", companyName = "", exportUnlocked = false }) {
   if (!JWT_SECRET) throw new Error("服务端未配置 JWT_SECRET");
-  const name = String(username || "").trim();
-  if (name.length < 2 || name.length > 50 || name.toLowerCase() === "wang") throw new Error("客户账号名称需为 2–50 字且不能占用管理员名称");
+  const contact = parseContactAccountIdentifier(username);
+  if (!contact) throw new Error("客户登录账号必须为 11 位手机号或合法邮箱地址");
   const managerId = Number(managerUserId) || null;
   if (password && String(password).length < 8) throw new Error("客户密码至少8位");
   const budget = Number(tokenBudget);
@@ -64,12 +81,12 @@ export async function createClientAccount({ username, password, managerUserId, t
   if (!Number.isSafeInteger(budget) || budget < 1 || budget > 1000000000) throw new Error("令牌额度须为 1–10 亿的整数");
   if (!Number.isFinite(limit) || limit < 0 || limit > 100000000) throw new Error("计费上限无效");
   const hash = await bcrypt.hash(password || crypto.randomBytes(48).toString("hex"), SALT_ROUNDS);
-  const resolvedCompany = String(companyName || "").trim().slice(0, 160) || name;
+  const resolvedCompany = String(companyName || "").trim().slice(0, 160) || contact.normalized;
   const result = await POOL.query(
-    `INSERT INTO users (username, password_hash, role, account_status, manager_user_id, login_enabled, token_budget, billing_limit, order_label, company_name, export_unlocked, trial_generate_used)
-     VALUES ($1, $2, 'client', 'active', $3, $7, $4, $5, $6, $8, $9, 0)
-     RETURNING id, username, role, account_status, manager_user_id, token_budget, billing_limit, order_label, company_name, export_unlocked, trial_generate_used`,
-    [name, hash, managerId, budget, limit, String(orderLabel || "").trim().slice(0, 160), Boolean(password), resolvedCompany, Boolean(exportUnlocked)],
+    `INSERT INTO users (username, password_hash, role, account_status, manager_user_id, login_enabled, token_budget, billing_limit, order_label, company_name, phone, email, export_unlocked, trial_generate_used)
+     VALUES ($1, $2, 'client', 'active', $3, $7, $4, $5, $6, $8, $9, $10, $11, 0)
+     RETURNING id, username, role, account_status, manager_user_id, token_budget, billing_limit, order_label, company_name, phone, email, export_unlocked, trial_generate_used`,
+    [contact.normalized, hash, managerId, budget, limit, String(orderLabel || "").trim().slice(0, 160), Boolean(password), resolvedCompany, contact.phone, contact.email, Boolean(exportUnlocked)],
   );
   return result.rows[0];
 }
@@ -169,7 +186,18 @@ export async function login(username, password) {
   if (!JWT_SECRET) throw new Error("服务端未配置 JWT_SECRET");
   if (!username || !password) throw new Error("用户名和密码不能为空");
 
-  const result = await POOL.query("SELECT id, username, password_hash, role, account_status, login_enabled, last_login_at, display_name, company_name, phone, avatar_data, export_unlocked, trial_generate_used FROM users WHERE username = $1", [username]);
+  const identifier = String(username || "").trim();
+  const compactPhone = identifier.replace(/[\s-]+/g, "").replace(/^\+?86/, "");
+  const result = await POOL.query(
+    `SELECT id, username, password_hash, role, account_status, login_enabled, last_login_at,
+            display_name, company_name, phone, email, avatar_data, export_unlocked, trial_generate_used
+       FROM users
+      WHERE username = $1
+         OR (phone <> '' AND phone = $2)
+         OR (email <> '' AND lower(email) = lower($1))
+      LIMIT 1`,
+    [identifier, compactPhone],
+  );
   if (result.rows.length === 0) throw new Error("用户名或密码错误");
 
   const user = result.rows[0];
@@ -193,6 +221,7 @@ export async function login(username, password) {
       display_name: user.display_name || "",
       company_name: user.company_name || "",
       phone: user.phone || "",
+      email: user.email || "",
       avatar_data: user.avatar_data || "",
       export_unlocked: user.export_unlocked !== false,
       trial_generate_used: Number(user.trial_generate_used || 0),
@@ -209,6 +238,6 @@ export function verifyToken(token) {
 }
 
 export async function getUserById(userId) {
-  const result = await POOL.query("SELECT id, username, role, account_status, manager_user_id, login_enabled, token_budget, billing_enabled, billing_limit, order_label, display_name, company_name, phone, avatar_data, export_unlocked, unlocked_at, trial_generate_used, trial_generate_batch_id, created_at, last_login_at FROM users WHERE id = $1", [userId]);
+  const result = await POOL.query("SELECT id, username, role, account_status, manager_user_id, login_enabled, token_budget, billing_enabled, billing_limit, order_label, display_name, company_name, phone, email, avatar_data, export_unlocked, unlocked_at, trial_generate_used, trial_generate_batch_id, created_at, last_login_at FROM users WHERE id = $1", [userId]);
   return result.rows[0] || null;
 }

@@ -289,7 +289,7 @@
     const clients = Array.isArray(team.clients) ? team.clients : [];
     const legacy = Array.isArray(team.legacy) ? team.legacy : [];
     const staffOptions = staff.filter(item => item.account_status === "active").map(item => `<option value="${esc(item.id)}">${esc(item.username)}</option>`).join("");
-    section.innerHTML = `<div class="card-head"><div><b>员工与客户</b><small>管理员创建员工并管理全部客户额度与解锁状态；新建客户账号已下放至员工首页</small></div></div><div class="card-body team-body"><div class="team-forms"><form id="createStaff" class="team-form"><h3>新建员工</h3><label>账号<input name="username" required minlength="2" maxlength="50" placeholder="请输入员工账号"></label><label>密码<input name="password" type="password" required minlength="6" placeholder="至少 6 位"></label><button class="btn primary">创建员工</button></form></div><div class="team-list">${[...staff, {id:"shared", username:"全部客户", account_status:"active"}].map(person => { const assigned = person.id === "shared" ? clients : []; return `<details class="team-member" ${person.id === "shared" ? "open" : ""}><summary><b>${esc(person.username)}</b><span>${person.id === "shared" ? `共 ${clients.length} 个客户 · 额度与解锁管理` : `共享客户 · ${person.account_status === "active" ? "正常" : "已停用"}`}</span></summary><div class="team-member-content"><button class="btn" ${person.id === "shared" ? "hidden" : ""} data-staff-toggle="${esc(person.id)}" data-next-status="${person.account_status === "active" ? "revoked" : "active"}">${person.account_status === "active" ? "停用员工" : "恢复员工"}</button>${assigned.map(client => { const used = Number(client.used_tokens || 0), budget = Number(client.token_budget || 0), unlocked = client.export_unlocked !== false; return `<div class="team-client" data-client-id="${esc(client.id)}"><div><b>${esc(client.username)}</b><span class="pill ${unlocked ? "success" : "warning"}" style="margin-left:8px">${unlocked ? "已解锁" : `未解锁 · 试用 ${Number(client.trial_generate_used || 0)}/1`}</span><small>${esc(client.order_label || "未填写项目备注")} · ${esc(client.report_count)} 份报告 · ${client.account_status === "active" ? "正常" : "停用"}</small></div><p>Token ${used.toLocaleString("zh-CN")} / ${budget.toLocaleString("zh-CN")} · 费用 ${esc(client.total_cost)} / ${esc(client.billing_limit)}</p><div class="usage-track"><i style="width:${budget ? Math.min(100, Math.round(used / budget * 100)) : 0}%"></i></div><div class="team-controls"><label>Token 上限<input data-client-field="tokenBudget" type="number" min="1" value="${esc(budget)}"></label><label>费用上限<input data-client-field="billingLimit" type="number" min="0" step="0.0001" value="${esc(client.billing_limit)}"></label><label>项目备注<input data-client-field="orderLabel" value="${esc(client.order_label || "")}"></label><button class="btn" data-client-save="${esc(client.id)}">保存</button><button class="btn ${unlocked ? "" : "primary"}" data-client-unlock="${esc(client.id)}" data-next-unlocked="${unlocked ? "0" : "1"}">${unlocked ? "恢复锁定" : "确认解锁"}</button><button class="btn" data-client-login="${esc(client.id)}">设置客户登录密码</button><button class="btn" data-client-toggle="${esc(client.id)}">${client.account_status === "active" ? "停用" : "恢复"}</button></div></div>`; }).join("") || '<p class="guidance">可查看和处理全部客户</p>'}</div></details>`; }).join("") || '<p class="guidance">尚未创建员工</p>'}</div>${legacy.length ? `<details class="team-legacy"><summary>待归属旧账号 ${legacy.length} 个</summary><p>旧账号转换需要手动确认；转换后请设置客户登录密码。</p>${legacy.map(item => `<div class="team-legacy-row"><b>${esc(item.username)}</b><span>${esc(item.report_count)} 份报告</span><select data-legacy-manager="${esc(item.id)}">${staffOptions}</select><button class="btn" data-legacy-convert="${esc(item.id)}" ${staffOptions ? "" : "disabled"}>确认转换</button></div>`).join("")}</details>` : ""}</div>`;
+    section.innerHTML = `<div class="card-head"><div><b>员工与客户</b><small>管理员创建员工并管理全部客户额度与解锁状态；新建客户与运营配置（二维码/首页栏目/通知）请在首页侧边栏操作</small></div></div><div class="card-body team-body"><div class="team-forms"><form id="createStaff" class="team-form"><h3>新建员工</h3><label>登录账号（手机号或邮箱）<input name="username" required maxlength="160" placeholder="11 位手机号或邮箱地址"></label><label>员工姓名（选填）<input name="displayName" maxlength="80" placeholder="例如：张顾问"></label><label>初始密码<input name="password" type="password" required minlength="6" placeholder="至少 6 位"></label><button class="btn primary">创建员工</button></form></div><div class="team-list">${[...staff, {id:"shared", username:"全部客户", account_status:"active"}].map(person => { const assigned = person.id === "shared" ? clients : []; return `<details class="team-member" ${person.id === "shared" ? "open" : ""}><summary><b>${esc(person.username)}</b><span>${person.id === "shared" ? `共 ${clients.length} 个客户 · 额度与解锁管理` : `共享客户 · ${person.account_status === "active" ? "正常" : "已停用"}`}</span></summary><div class="team-member-content"><button class="btn" ${person.id === "shared" ? "hidden" : ""} data-staff-toggle="${esc(person.id)}" data-next-status="${person.account_status === "active" ? "revoked" : "active"}">${person.account_status === "active" ? "停用员工" : "恢复员工"}</button>${assigned.map(client => { const used = Number(client.used_tokens || 0), budget = Number(client.token_budget || 0), unlocked = client.export_unlocked !== false; return `<div class="team-client" data-client-id="${esc(client.id)}"><div><b>${esc(client.company_name || client.username)}</b><span class="pill ${unlocked ? "success" : "warning"}" style="margin-left:8px">${unlocked ? "已解锁" : `未解锁 · 试用 ${Number(client.trial_generate_used || 0)}/1`}</span><small>账号：${esc(client.username)} · ${esc(client.order_label || "未填写项目备注")} · ${esc(client.report_count)} 份报告 · ${client.account_status === "active" ? "正常" : "停用"}</small></div><p>Token ${used.toLocaleString("zh-CN")} / ${budget.toLocaleString("zh-CN")} · 费用 ${esc(client.total_cost)} / ${esc(client.billing_limit)}</p><div class="usage-track"><i style="width:${budget ? Math.min(100, Math.round(used / budget * 100)) : 0}%"></i></div><div class="team-controls"><label>Token 上限<input data-client-field="tokenBudget" type="number" min="1" value="${esc(budget)}"></label><label>费用上限<input data-client-field="billingLimit" type="number" min="0" step="0.0001" value="${esc(client.billing_limit)}"></label><label>项目备注<input data-client-field="orderLabel" value="${esc(client.order_label || "")}"></label><button class="btn" data-client-save="${esc(client.id)}">保存</button><button class="btn ${unlocked ? "" : "primary"}" data-client-unlock="${esc(client.id)}" data-next-unlocked="${unlocked ? "0" : "1"}">${unlocked ? "恢复锁定" : "确认解锁"}</button><button class="btn" data-client-login="${esc(client.id)}">设置客户登录密码</button><button class="btn" data-client-toggle="${esc(client.id)}">${client.account_status === "active" ? "停用" : "恢复"}</button></div></div>`; }).join("") || '<p class="guidance">可查看和处理全部客户</p>'}</div></details>`; }).join("") || '<p class="guidance">尚未创建员工</p>'}</div>${legacy.length ? `<details class="team-legacy"><summary>待归属旧账号 ${legacy.length} 个</summary><p>旧账号转换需要手动确认；转换后请设置客户登录密码。</p>${legacy.map(item => `<div class="team-legacy-row"><b>${esc(item.username)}</b><span>${esc(item.report_count)} 份报告</span><select data-legacy-manager="${esc(item.id)}">${staffOptions}</select><button class="btn" data-legacy-convert="${esc(item.id)}" ${staffOptions ? "" : "disabled"}>确认转换</button></div>`).join("")}</details>` : ""}</div>`;
     const submit = (selector, url) => { const formEl = section.querySelector(selector); if (!formEl) return; formEl.onsubmit = async event => { event.preventDefault(); const form = event.currentTarget; const button = form.querySelector("button.btn.primary"); button.disabled = true; const values = Object.fromEntries(new FormData(form)); try { await api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(values) }); await dashboard({ notice: "员工已创建", focusName: values.username }); } catch (error) { window.alert(error.message); button.disabled = false; } }; };
     submit("#createStaff", "/admin/team/staff");
     section.querySelectorAll("[data-client-field='managerUserId']").forEach(select => { select.value = String(select.closest("[data-client-id]").closest(".team-member").querySelector("[data-staff-toggle]").dataset.staffToggle); });
@@ -322,97 +322,17 @@
     return section;
   }
 
-  function renderCommercialAdminPanels(qrConfig, announcements) {
-    const wrap = create("div", "ops-commercial-panels");
-
-    // 1. 客服二维码设置
-    const qrCard = create("details", "card training-review-card");
-    qrCard.innerHTML = `<summary class="training-review-summary"><span class="training-review-title">客服解锁二维码设置</span><span class="pill">${qrConfig?.isCustom ? "已上传自定义二维码" : "使用默认生成二维码"}</span><span class="training-review-toggle">展开</span></summary><div class="card-body"><div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start"><img id="opsQrPreview" src="${esc(qrConfig?.qrUrl || "/assets/service-qr-default.svg")}" alt="客服二维码" style="width:148px;height:148px;border-radius:12px;border:1px solid #d9e5e1;object-fit:contain;background:#fff;padding:6px"><form id="opsQrForm" style="flex:1;min-width:260px;display:flex;flex-direction:column;gap:10px"><label>上传新的客服二维码图片（PNG/JPG/WebP，≤600KB）<input type="file" id="opsQrFile" accept="image/png,image/jpeg,image/webp,image/svg+xml"></label><label>弹窗引导说明<textarea name="note" rows="3" maxlength="500" style="width:100%;padding:8px;border:1px solid #d5e0dd;border-radius:8px">${esc(qrConfig?.note || "")}</textarea></label><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" type="submit">保存二维码设置</button><button class="btn" type="button" id="opsQrReset">恢复默认二维码</button></div></form></div></div>`;
-    let pendingQrData;
-    qrCard.querySelector("#opsQrFile").onchange = event => {
-      const file = event.target.files?.[0];
-      if (!file) return;
-      if (file.size > 600 * 1024) { window.alert("二维码图片请控制在 600KB 以内"); event.target.value = ""; return; }
-      const reader = new FileReader();
-      reader.onload = () => { pendingQrData = String(reader.result || ""); qrCard.querySelector("#opsQrPreview").src = pendingQrData; };
-      reader.readAsDataURL(file);
-    };
-    qrCard.querySelector("#opsQrForm").onsubmit = async event => {
-      event.preventDefault();
-      const note = new FormData(event.currentTarget).get("note");
-      try {
-        await api("/admin/settings/service-qr", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...(pendingQrData !== undefined ? { qrData: pendingQrData } : {}), note }) });
-        await dashboard({ notice: "客服二维码设置已保存" });
-      } catch (error) { window.alert(error.message); }
-    };
-    qrCard.querySelector("#opsQrReset").onclick = async () => {
-      if (!window.confirm("恢复为系统默认生成的客服二维码？")) return;
-      try {
-        await api("/admin/settings/service-qr", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ qrData: "" }) });
-        await dashboard({ notice: "已恢复默认客服二维码" });
-      } catch (error) { window.alert(error.message); }
-    };
-    wrap.append(qrCard);
-
-    // 2. 客户首页广告/通知/文章管理
-    const annCard = create("details", "card training-review-card");
-    const kindMap = { promo: "推广/广告", notice: "通知公告", article: "精选文章" };
-    annCard.innerHTML = `<summary class="training-review-summary"><span class="training-review-title">客户首页广告 / 通知 / 文章栏目管理</span><span class="pill">${Array.isArray(announcements) ? announcements.length : 0} 条</span><span class="training-review-toggle">展开</span></summary><div class="card-body"><form id="opsAnnForm" class="account-create-form" style="margin-bottom:14px"><label>类型<select name="kind"><option value="promo">推广/广告</option><option value="notice">通知公告</option><option value="article" selected>精选文章</option></select></label><label>角标<input name="badge" maxlength="40" placeholder="如：推荐 / 政策"></label><label>标题<input name="title" required maxlength="200" placeholder="请输入栏目标题"></label><label>摘要<input name="summary" maxlength="500" placeholder="卡片一句话摘要"></label><label>外部链接（可选）<input name="linkUrl" maxlength="500" placeholder="https://..."></label><label>正文内容（点击卡片阅读）<textarea name="content" rows="2" placeholder="可选，留空时直接展示摘要"></textarea></label><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" name="pinned" value="1">置顶展示</label><button class="btn primary" type="submit">发布到客户首页</button></form><div class="account-table-wrap"><table class="data-table"><thead><tr><th>类型</th><th>标题</th><th>状态</th><th>操作</th></tr></thead><tbody>${(Array.isArray(announcements) ? announcements : []).map(item => `<tr><td>${esc(kindMap[item.kind] || item.kind)}${item.pinned ? " · 置顶" : ""}</td><td><b>${esc(item.title)}</b><br><small>${esc(item.summary || "")}</small></td><td>${item.published ? "已发布" : "已下架"}</td><td><button type="button" class="btn" data-ann-toggle="${esc(item.id)}" data-next-pub="${item.published ? "0" : "1"}">${item.published ? "下架" : "发布"}</button> <button type="button" class="btn reject" data-ann-del="${esc(item.id)}">删除</button></td></tr>`).join("") || '<tr><td colspan="4" class="empty">暂无栏目内容</td></tr>'}</tbody></table></div></div>`;
-    annCard.querySelector("#opsAnnForm").onsubmit = async event => {
-      event.preventDefault();
-      const fd = new FormData(event.currentTarget);
-      try {
-        await api("/admin/announcements", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: fd.get("kind"), badge: fd.get("badge"), title: fd.get("title"), summary: fd.get("summary"), content: fd.get("content"), linkUrl: fd.get("linkUrl"), pinned: fd.get("pinned") === "1", published: true }) });
-        await dashboard({ notice: "客户首页栏目已发布" });
-      } catch (error) { window.alert(error.message); }
-    };
-    annCard.querySelectorAll("[data-ann-toggle]").forEach(btn => btn.onclick = async () => {
-      try {
-        await api(`/admin/announcements/${encodeURIComponent(btn.dataset.annToggle)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ published: btn.dataset.nextPub === "1" }) });
-        await dashboard({ notice: "栏目状态已更新" });
-      } catch (error) { window.alert(error.message); }
-    });
-    annCard.querySelectorAll("[data-ann-del]").forEach(btn => btn.onclick = async () => {
-      if (!window.confirm("确认删除该条首页栏目内容？")) return;
-      try {
-        await api(`/admin/announcements/${encodeURIComponent(btn.dataset.annDel)}`, { method: "DELETE" });
-        await dashboard({ notice: "已删除栏目内容" });
-      } catch (error) { window.alert(error.message); }
-    });
-    wrap.append(annCard);
-
-    // 3. 发送站内通知
-    const notifyCard = create("details", "card training-review-card");
-    notifyCard.innerHTML = `<summary class="training-review-summary"><span class="training-review-title">发送站内通知</span><span class="pill">推送到顶部通知铃铛</span><span class="training-review-toggle">展开</span></summary><div class="card-body"><form id="opsNotifyForm" class="account-create-form"><label>发送对象<select name="targetRole"><option value="all">全部账号</option><option value="client">仅客户账号</option><option value="staff">仅员工与管理员</option></select></label><label>通知标题<input name="title" required maxlength="180" placeholder="例如：系统功能更新提醒"></label><label>通知内容<textarea name="body" rows="2" maxlength="1000" placeholder="请输入详细通知说明"></textarea></label><button class="btn primary" type="submit">立即发送</button></form></div>`;
-    notifyCard.querySelector("#opsNotifyForm").onsubmit = async event => {
-      event.preventDefault();
-      const fd = new FormData(event.currentTarget);
-      try {
-        const res = await api("/admin/notifications/broadcast", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ targetRole: fd.get("targetRole"), title: fd.get("title"), body: fd.get("body") }) });
-        await dashboard({ notice: `站内通知已发送给 ${res.sent} 个账号` });
-      } catch (error) { window.alert(error.message); }
-    };
-    wrap.append(notifyCard);
-    return wrap;
-  }
-
   async function dashboard({ notice = "", focusName = "" } = {}) {
     const opened = new Set([...root.querySelectorAll(".team-member[open]")].map(node => node.querySelector("summary b")?.textContent));
     try {
-      const [stats, team, qrConfig, announcements] = await Promise.all([
-        api("/admin/stats"),
-        api("/admin/team"),
-        api("/admin/settings/service-qr").catch(() => ({ qrUrl: "/assets/service-qr-default.svg", isCustom: false, note: "" })),
-        api("/admin/announcements").catch(() => []),
-      ]);
+      const [stats, team] = await Promise.all([api("/admin/stats"), api("/admin/team")]);
       let pendingFeedback = [];
       let feedbackError = "";
       try { pendingFeedback = await api("/admin/training/feedback?limit=50"); } catch (error) { feedbackError = error.message || "请求失败"; }
       root.className = "ops-page";
-      root.innerHTML = `<div class="ops-shell"><header class="ops-header card"><div><span class="ops-kicker">OPERATIONS CONSOLE</span><h1>团队与客户管理</h1><p>管理员管理账号、客户额度和历史留档。</p></div><div class="ops-header-actions"><a class="btn" href="/">返回填报</a><button class="btn" id="exit">退出</button></div></header><section class="ops-summary"><article class="ops-stat"><span>员工</span><b>${esc(team.staff.length)}</b><small>负责客户填报</small></article><article class="ops-stat"><span>客户</span><b>${esc(team.clients.length)}</b><small>独立报告与额度</small></article><article class="ops-stat"><span>待归属旧账号</span><b>${esc(team.legacy.length)}</b><small>需人工确认后转换</small></article><article class="ops-stat"><span>累计费用（含估算，${esc(stats.costCurrency || '部署计价单位')}）</span><b>${esc(stats.total_revenue ?? "0")}</b><small>中转估算／DeepSeek用量计价；历史原值未换算</small></article></section></div>`;
+      root.innerHTML = `<div class="ops-shell"><header class="ops-header card"><div><span class="ops-kicker">OPERATIONS CONSOLE</span><h1>团队与额度管理</h1><p>管理员专责员工账号、客户额度与训练样本复核；客服二维码、客户首页栏目与通知推送已移至首页侧边栏「运营配置」。</p></div><div class="ops-header-actions"><a class="btn" href="/">返回首页</a><button class="btn" id="exit">退出</button></div></header><section class="ops-summary"><article class="ops-stat"><span>员工</span><b>${esc(team.staff.length)}</b><small>负责客户填报与运营</small></article><article class="ops-stat"><span>客户</span><b>${esc(team.clients.length)}</b><small>独立报告与额度</small></article><article class="ops-stat"><span>待归属旧账号</span><b>${esc(team.legacy.length)}</b><small>需人工确认后转换</small></article><article class="ops-stat"><span>累计费用（含估算，${esc(stats.costCurrency || '部署计价单位')}）</span><b>${esc(stats.total_revenue ?? "0")}</b><small>中转估算／DeepSeek用量计价；历史原值未换算</small></article></section></div>`;
       root.append(renderTeamManagement(team));
       root.querySelectorAll(".team-member").forEach(node => { if (opened.has(node.querySelector("summary b")?.textContent)) node.open = true; });
-      root.append(renderCommercialAdminPanels(qrConfig, announcements));
       root.append(renderTrainingFeedback(pendingFeedback, feedbackError));
       window.chengjianInitChoices?.();
       if (notice) {

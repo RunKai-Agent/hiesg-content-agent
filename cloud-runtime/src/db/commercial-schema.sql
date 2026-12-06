@@ -9,7 +9,29 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS trial_generate_batch_id VARCHAR(160) 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name VARCHAR(80) NOT NULL DEFAULT '';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS company_name VARCHAR(160) NOT NULL DEFAULT '';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(40) NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(160) NOT NULL DEFAULT '';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_data TEXT NOT NULL DEFAULT '';
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone_unique ON users (phone) WHERE phone <> '';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_unique ON users (lower(email)) WHERE email <> '';
+
+CREATE TABLE IF NOT EXISTS auth_verification_codes (
+  id BIGSERIAL PRIMARY KEY,
+  target VARCHAR(160) NOT NULL,
+  channel VARCHAR(20) NOT NULL DEFAULT 'sms',
+  purpose VARCHAR(32) NOT NULL DEFAULT 'login',
+  code_hash CHAR(64) NOT NULL,
+  attempts INT NOT NULL DEFAULT 0,
+  expires_at TIMESTAMPTZ NOT NULL,
+  consumed_at TIMESTAMPTZ,
+  request_ip VARCHAR(80) NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_auth_verification_target_created
+  ON auth_verification_codes (target, purpose, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_auth_verification_ip_created
+  ON auth_verification_codes (request_ip, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS user_notifications (
   id BIGSERIAL PRIMARY KEY,

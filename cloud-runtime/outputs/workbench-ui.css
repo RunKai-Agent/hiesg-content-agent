@@ -59,3 +59,348 @@
   outline: 2px solid #285d55;
   outline-offset: 2px;
 }
+
+/* ==========================================================================
+   ESG 填报工作台 & 管理员页：新中式自然美学 + 顶栏瘦身 + 三栏独立滚动 + 全弹窗统一
+   ========================================================================== */
+.app,
+.ops-page {
+  --cj-enterprise-ink: #222b28;
+  --cj-enterprise-muted: #616d68;
+  --cj-enterprise-line: #e2dfd6;
+  --cj-enterprise-panel: #f6f4ef;
+  --ink: #222b28;
+  --muted: #616d68;
+  --line: #e2dfd6;
+  --brand: #1e4d45;
+  --deep: #153a34;
+  --pale: #e9f2ee;
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+}
+
+/* 1. 全站按钮比例统一（杜绝臃肿矩形填充块） */
+.app .btn,
+.ops-page .btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  width: auto !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 14px !important;
+  border-radius: 7px !important;
+  border: 1px solid #cfc9bc !important;
+  background: #fffdf9 !important;
+  color: #222b28 !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  align-self: center !important;
+  box-shadow: 0 1px 2px rgba(24, 48, 42, .03) !important;
+  transition: background .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease !important;
+}
+.app .btn:hover,
+.ops-page .btn:hover {
+  border-color: #2e6f62 !important;
+  background: #e9f2ee !important;
+  color: #1e4d45 !important;
+  box-shadow: 0 2px 8px rgba(30, 77, 69, .08) !important;
+}
+.app .btn.primary,
+.app .assistant-quick-panel-ready .btn.primary,
+.ops-page .btn.primary {
+  border-color: #1e4d45 !important;
+  background: linear-gradient(180deg, #245b51 0%, #1e4d45 100%) !important;
+  color: #fffdf9 !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 6px rgba(30, 77, 69, .18) !important;
+}
+.app .btn.primary:hover,
+.app .assistant-quick-panel-ready .btn.primary:hover,
+.ops-page .btn.primary:hover {
+  border-color: #153a34 !important;
+  background: linear-gradient(180deg, #1d4c43 0%, #153a34 100%) !important;
+  color: #fff !important;
+}
+.app .btn.ghost,
+.ops-page .btn.ghost {
+  border-color: transparent !important;
+  background: transparent !important;
+  color: #55635e !important;
+  box-shadow: none !important;
+}
+.app .btn.ghost:hover,
+.ops-page .btn.ghost:hover {
+  border-color: transparent !important;
+  background: #efece4 !important;
+  color: #1e4d45 !important;
+}
+.app .btn.reject,
+.ops-page .btn.reject,
+.app .btn.qf-stop {
+  border-color: #e6c6c1 !important;
+  background: #fffdf9 !important;
+  color: #a84232 !important;
+}
+.app .btn.reject:hover,
+.ops-page .btn.reject:hover,
+.app .btn.qf-stop:hover {
+  border-color: #a84232 !important;
+  background: #fbeeed !important;
+}
+
+/* /ops 表单按钮严禁被 grid 拉宽 */
+.ops-page .team-form button.btn.primary,
+.ops-page .account-create-form button.btn.primary {
+  justify-self: start !important;
+  align-self: end !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 18px !important;
+}
+.ops-page { background: #f6f4ef !important; }
+.ops-page .card { background: #fffdf9 !important; border-color: #e2dfd6 !important; border-radius: 12px !important; }
+
+/* 2. 宣纸素白工作台画布与统一配色 */
+.app {
+  background: #f6f4ef !important;
+  color: #222b28 !important;
+}
+.app .top {
+  height: 64px !important;
+  min-height: 64px !important;
+  padding: 0 20px !important;
+  background: rgba(255, 253, 249, .96) !important;
+  border-bottom: 1px solid #e2dfd6 !important;
+  gap: 10px !important;
+}
+.app .top .brand { flex: 0 0 46px !important; }
+.app .top .brand-logo { width: 44px !important; height: 44px !important; max-width: 44px !important; }
+.app .staff-client-switch { display: inline-flex; align-items: center; gap: 6px; margin: 0 !important; }
+.app .staff-client-switch > span,
+.app .report-switch > label { font-size: 12px !important; color: #616d68 !important; white-space: nowrap; }
+.app .report-switch { margin-left: 4px !important; gap: 6px !important; align-items: center !important; }
+.app .report-switch select,
+.app .staff-client-switch select {
+  height: 34px !important;
+  min-height: 34px !important;
+  width: 178px !important;
+  min-width: 136px !important;
+  padding: 0 10px !important;
+  font-size: 13px !important;
+  border-radius: 7px !important;
+  border-color: #cfc9bc !important;
+  background: #fff !important;
+}
+.app .report-switch #createReport {
+  min-width: auto !important;
+  height: 34px !important;
+  padding: 0 11px !important;
+  font-size: 12.5px !important;
+}
+
+/* 顶部「企业资料分析」清爽按钮 + 居中弹窗浮层 */
+.app .top-file-analysis { margin: 0 4px !important; }
+.app .top-file-analysis > summary {
+  min-width: auto !important;
+  min-height: 34px !important;
+  height: 34px !important;
+  padding: 0 13px !important;
+  border-radius: 7px !important;
+  border: 1px solid #c5dbd3 !important;
+  background: #eef6f2 !important;
+  color: #1e4d45 !important;
+  box-shadow: none !important;
+}
+.app .top-file-analysis > summary small { display: none !important; }
+.app .top-file-analysis > summary span { font-size: 13px !important; font-weight: 600 !important; }
+.app .top-file-analysis[open] .top-file-analysis-panel {
+  position: fixed !important;
+  top: 74px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  width: min(600px, calc(100vw - 32px)) !important;
+  max-height: calc(100dvh - 104px) !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  border: 1px solid #d5dfd9 !important;
+  border-radius: 14px !important;
+  background: #fffdf9 !important;
+  box-shadow: 0 24px 64px rgba(18, 42, 37, .22) !important;
+  z-index: 260 !important;
+}
+
+/* 顶栏右侧精简区 + 「更多」收纳下拉 */
+.app .top-actions { gap: 6px !important; align-items: center !important; }
+.app .top-actions #saveState {
+  background: transparent !important;
+  border: 0 !important;
+  color: #6f7c77 !important;
+  font-size: 12px !important;
+  padding: 0 6px !important;
+}
+.app .top-actions .btn span { font-size: 13px !important; }
+.top-more-menu { position: relative; flex: 0 0 auto; }
+.top-more-menu > summary { list-style: none; cursor: pointer; }
+.top-more-menu > summary::-webkit-details-marker { display: none; }
+.top-more-dropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  min-width: 176px;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid #e2dfd6;
+  background: #fffdf9;
+  box-shadow: 0 14px 36px rgba(22, 46, 40, .14);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 220;
+}
+.top-more-dropdown .btn {
+  width: 100% !important;
+  justify-content: flex-start !important;
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 11px !important;
+  height: 34px !important;
+}
+.top-more-dropdown .btn:hover { background: #efece4 !important; color: #1e4d45 !important; }
+.top-more-dropdown #logout { color: #a84232 !important; border-top: 1px solid #efece4 !important; margin-top: 4px; padding-top: 4px !important; border-radius: 0 0 6px 6px !important; }
+
+/* 3. 桌面端三栏独立平滑滚动 + 根治右侧 .copilot 截断 Bug */
+@media (min-width: 901px) {
+  .app {
+    height: 100dvh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+  }
+  .app .workspace {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    height: auto !important;
+    overflow: hidden !important;
+  }
+  .app .side {
+    position: static !important;
+    top: auto !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    background: #faf8f3 !important;
+    border-right: 1px solid #e2dfd6 !important;
+    padding: 14px 12px !important;
+  }
+  .app .side .ux-report-card { flex: 0 0 auto; max-height: 46%; overflow-y: auto; margin-bottom: 10px !important; background: #fffdf9 !important; border-color: #e2dfd6 !important; }
+  .app .side #tree { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 2px; }
+  .app #main {
+    height: 100% !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    background: #f6f4ef !important;
+    padding: 20px 26px 40px !important;
+  }
+  .app .copilot {
+    position: static !important;
+    top: auto !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    overscroll-behavior: contain;
+    background: #faf8f3 !important;
+    border-left: 1px solid #e2dfd6 !important;
+    padding: 14px 14px 20px !important;
+  }
+}
+
+/* 4. 中栏卡片、标题与折叠区瘦身（告别 72px 夸张高度） */
+.app .card,
+.app .report-card {
+  background: #fffdf9 !important;
+  border: 1px solid #e2dfd6 !important;
+  border-radius: 11px !important;
+  box-shadow: 0 2px 8px rgba(24, 48, 42, .03) !important;
+}
+.app #main h1 { font-family: "Songti SC", "Noto Serif SC", "STSong", serif; color: #222b28 !important; font-size: 22px !important; font-weight: 600 !important; }
+.app #main .template-card > summary,
+.app #main .context-card > summary,
+.app #main .collapsible-content-card > summary,
+.app #main .asset-board-card > summary {
+  min-height: 46px !important;
+  padding: 10px 18px !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: #1e4d45 !important;
+}
+.app .table-scroll { overflow-x: auto !important; max-width: 100%; }
+.app .tree-item.active {
+  box-shadow: inset 3px 0 0 #1e4d45 !important;
+  background: #e9f2ee !important;
+  color: #1e4d45 !important;
+}
+
+/* 5. 右侧快速填报区：宣纸青绿雅致 + Sticky 固定底栏主按钮 */
+.app .assistant-quick-panel-ready {
+  border: 1px solid #d5dfd9 !important;
+  border-radius: 12px !important;
+  background: #fffdf9 !important;
+  box-shadow: 0 3px 12px rgba(24, 48, 42, .05) !important;
+}
+.app .assistant-quick-panel-ready .assistant-quick-header {
+  background: #faf8f3 !important;
+  border-bottom: 1px solid #e6e2d9 !important;
+}
+.app .assistant-quick-panel-ready .assistant-quick-header h3 {
+  font-family: "Songti SC", "Noto Serif SC", "STSong", serif;
+  color: #1e4d45 !important;
+  font-size: 17px !important;
+}
+.app .assistant-quick-panel-ready .qf-primary-action {
+  background: linear-gradient(135deg, #eff7f3, #faf8f2) !important;
+  border: 1px solid #cfe0d8 !important;
+  border-radius: 9px !important;
+  padding: 12px 14px !important;
+}
+.app .assistant-quick-panel-ready .qf-primary-kicker,
+.app .assistant-quick-panel-ready .eyebrow { color: #2e6f62 !important; }
+.app .assistant-quick-panel-ready > footer {
+  position: sticky !important;
+  bottom: -16px !important;
+  z-index: 5;
+  background: rgba(255, 253, 249, .96) !important;
+  backdrop-filter: blur(6px);
+  border-top: 1px solid #e6e2d9 !important;
+  padding: 12px 16px !important;
+}
+.app .assistant-quick-panel-ready > footer #qfStartButton {
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 22px !important;
+  font-size: 14px !important;
+}
+
+/* 6. 全站弹窗统一（报告预览、添加数据表、归档列表、新手教程） */
+.report-preview,
+.table-builder-modal,
+.asset-preview,
+.cj-onboarding-dialog {
+  background: #fffdf9 !important;
+  border: 1px solid #e2dfd6 !important;
+  border-radius: 14px !important;
+}
+.report-preview-header,
+.table-builder-modal header,
+.archive-dialog header {
+  background: #faf8f3 !important;
+  border-bottom: 1px solid #e6e2d9 !important;
+}
+.cj-onboarding-dialog .btn.primary { background: #1e4d45 !important; border-color: #1e4d45 !important; color: #fff !important; }
+.cj-onboarding-progress i { background: #2e6f62 !important; }

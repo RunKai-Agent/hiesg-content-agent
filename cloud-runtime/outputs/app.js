@@ -386,16 +386,186 @@
       mask.onclick = e => { if (e.target === mask) finish(false); };
     });
   }
+  const uiIcon = name => {
+    const paths = {
+      userPlus: '<path d="M15 19v-1.5a3.5 3.5 0 0 0-3.5-3.5H7.5A3.5 3.5 0 0 0 4 17.5V19"/><circle cx="9.5" cy="7.5" r="3.2"/><path d="M18 8v6M15 11h6"/>',
+      users: '<path d="M16 19v-1.4a3.2 3.2 0 0 0-3.2-3.2H7.2A3.2 3.2 0 0 0 4 17.6V19"/><circle cx="10" cy="8" r="3"/><path d="M20 19v-1.2a2.8 2.8 0 0 0-2.1-2.7"/><path d="M15.6 5.2a2.8 2.8 0 0 1 0 5.4"/>',
+      folder: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4.2l1.8 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-10Z"/>',
+      upload: '<path d="M12 15V5m0 0-3.5 3.5M12 5l3.5 3.5"/><path d="M4.5 15.5v2a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2"/>',
+      file: '<path d="M7 3.5h6.5L18 8v12.5H7a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 7 3.5Z"/><path d="M13.5 3.5V8H18"/>',
+      eye: '<path d="M2.5 12s3.5-5.5 9.5-5.5 9.5 5.5 9.5 5.5-3.5 5.5-9.5 5.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.6"/>',
+      spark: '<path d="M12 3.5 14 9l5.5 2-5.5 2-2 5.5-2-5.5-5.5-2L10 9l2-5.5Z"/>',
+      download: '<path d="M12 4.5v10m0 0-3.5-3.5M12 14.5l3.5-3.5"/><path d="M4.5 16.5v2a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-2"/>',
+      trash: '<path d="M4.5 7h15M9.5 7V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2"/><path d="M6.5 7l.8 12a1.5 1.5 0 0 0 1.5 1.5h6.4a1.5 1.5 0 0 0 1.5-1.5l.8-12"/>',
+      table: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M9.5 9.5v10"/>',
+      paste: '<rect x="7" y="4.5" width="10" height="15" rx="2"/><path d="M9.5 4.5V3.5h5v1M10 10h4M10 13.5h4"/>',
+      search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
+    };
+    return `<svg class="cj-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.file}</svg>`;
+  };
+  const formatFileSize = bytes => {
+    const n = Number(bytes || 0);
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+    return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+  };
+  const generateQuickPassword = (len = 10) => {
+    const sets = ["ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghjkmnpqrstuvwxyz", "23456789"];
+    const all = sets.join("");
+    const out = sets.map(s => s[Math.floor(Math.random() * s.length)]);
+    while (out.length < len) out.push(all[Math.floor(Math.random() * all.length)]);
+    for (let i = out.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out.join("");
+  };
+  function uploadClientFileStream({ url, token, file, onProgress }) {
+    return new Promise((resolve, reject) => {
+      const ext = (String(file?.name || "").match(/\.[^.]+$/)?.[0] || "").toLowerCase();
+      if (![".doc", ".docx", ".pdf"].includes(ext)) {
+        return reject(new Error("仅支持上传 .doc、.docx 或 .pdf 格式文件"));
+      }
+      if (file.size > 30 * 1024 * 1024) {
+        return reject(new Error(`「${file.name}」超过 30 MB 限制`));
+      }
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", url, true);
+      if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+      xhr.setRequestHeader("Content-Type", "application/octet-stream");
+      xhr.setRequestHeader("X-File-Name", encodeURIComponent(file.name));
+      xhr.upload.onprogress = e => {
+        if (e.lengthComputable && typeof onProgress === "function") {
+          onProgress(Math.min(99, Math.round((e.loaded / e.total) * 100)));
+        }
+      };
+      xhr.onload = () => {
+        let body = {};
+        try { body = JSON.parse(xhr.responseText || "{}"); } catch { /* ignore */ }
+        if (xhr.status >= 200 && xhr.status < 300 && body.ok) {
+          if (typeof onProgress === "function") onProgress(100);
+          resolve(body.data);
+        } else {
+          reject(new Error(body.error || `上传失败（HTTP ${xhr.status}）`));
+        }
+      };
+      xhr.onerror = () => reject(new Error("网络异常，文件上传中断"));
+      xhr.onabort = () => reject(new Error("已取消上传"));
+      xhr.send(file);
+    });
+  }
+  async function downloadOrPreviewClientFile({ url, token, fileName, inline = false }) {
+    const res = await fetch(inline ? `${url}${url.includes("?") ? "&" : "?"}inline=1` : url, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body.error || "文件读取失败");
+    }
+    const blob = await res.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    if (inline) {
+      window.open(objectUrl, "_blank", "noopener");
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+      return;
+    }
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = fileName || "企业资料";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 2000);
+  }
   function openCreateClientModal(onCreated) {
     document.querySelector(".cj-create-client-mask")?.remove();
     const mask = document.createElement("div");
     mask.className = "cj-modal-mask cj-create-client-mask";
-    mask.innerHTML = `<section class="cj-modal-card" role="dialog" aria-modal="true" aria-labelledby="cjCreateClientTitle"><button type="button" class="cj-modal-close" aria-label="关闭">×</button><span class="cj-modal-kicker">◇ 客户工作区</span><h2 id="cjCreateClientTitle">新建客户账号</h2><p class="cj-modal-desc">新客户默认进入试用体验态（享有 1 次免费 AI 生成；导出 Word、打印及不限次生成可在客户列表一键解锁）。</p><form id="cjCreateClientForm" class="cj-modal-form"><div id="cjCreateClientErr" class="cj-inline-error" hidden></div><label>企业 / 客户名称<input name="companyName" required minlength="2" maxlength="160" placeholder="例如：北京荣晟达汽车服务有限公司"></label><label>登录账号（11 位手机号或邮箱）<input name="username" required maxlength="160" placeholder="例如：13800138000 或 esg@company.com"></label><label>初始登录密码（至少 8 位）<input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="请设置至少 8 位登录密码"></label><label>项目备注（选填）<input name="orderLabel" maxlength="160" placeholder="例如：2026 年度 ESG 报告项目"></label><div class="cj-modal-actions"><button type="button" class="btn ghost" data-cc-close>取消</button><button type="submit" class="btn primary">确认创建</button></div></form></section>`;
+    mask.innerHTML = `<section class="cj-modal-card cj-modal-refined cj-create-client-card" role="dialog" aria-modal="true" aria-labelledby="cjCreateClientTitle">
+      <header class="cj-modal-head">
+        <div class="cj-modal-title-group">
+          <span class="cj-modal-icon-badge">${uiIcon("userPlus")}</span>
+          <div>
+            <h2 id="cjCreateClientTitle">新建客户账号</h2>
+            <p class="cj-modal-subtitle">创建后所有员工与管理员均可共享查看、协助填报或一键解锁</p>
+          </div>
+        </div>
+        <button type="button" class="cj-modal-close-btn" aria-label="关闭">×</button>
+      </header>
+      <form id="cjCreateClientForm" class="cj-modal-form-refined">
+        <div class="cj-modal-body">
+          <div id="cjCreateClientErr" class="cj-inline-error" hidden></div>
+          <div class="cj-form-section">
+            <label class="cj-field"><span>企业 / 客户名称 <em>*</em></span><input name="companyName" required minlength="2" maxlength="160" placeholder="例如：北京荣晟达汽车服务有限公司"></label>
+            <div class="cj-form-grid-2">
+              <label class="cj-field"><span>登录账号（11 位手机号或邮箱）<em>*</em></span><input name="username" required maxlength="160" placeholder="13800138000 或 esg@company.com"></label>
+              <label class="cj-field"><span>项目备注（选填）</span><input name="orderLabel" maxlength="160" placeholder="例如：2026 年度 ESG 报告项目"></label>
+            </div>
+            <label class="cj-field">
+              <span>初始登录密码（至少 8 位）<em>*</em></span>
+              <div class="cj-pwd-wrap">
+                <input name="password" id="cjCreatePwd" type="password" required minlength="8" autocomplete="new-password" placeholder="请输入至少 8 位密码，或点击右侧随机生成">
+                <button type="button" class="cj-pwd-act" id="cjTogglePwd" title="显示或隐藏密码">${uiIcon("eye")}</button>
+                <button type="button" class="cj-pwd-gen" id="cjGenPwd">${uiIcon("spark")}<span>随机生成</span></button>
+              </div>
+            </label>
+          </div>
+          <div class="cj-form-section">
+            <div class="cj-field-head"><span>客户初始资料（选填）</span><small>支持 .doc / .docx / .pdf · 单文件 ≤ 30 MB · 流式直传</small></div>
+            <label class="cj-attach-zone" id="cjCreateFileZone">
+              <input type="file" id="cjCreateFiles" accept=".doc,.docx,.pdf,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden>
+              <span class="cj-attach-icon">${uiIcon("upload")}</span>
+              <div><b>点击选择或拖拽企业文件到此</b><small>创建完成后自动挂载到该客户资料库</small></div>
+            </label>
+            <div id="cjCreateFileList" class="cj-attach-chips"></div>
+          </div>
+        </div>
+        <footer class="cj-modal-footer">
+          <span class="cj-modal-foot-note">默认试用态 · 1 次免费生成 · 随时可解锁</span>
+          <div class="cj-modal-foot-actions">
+            <button type="button" class="btn ghost" data-cc-close>取消</button>
+            <button type="submit" class="btn primary">确认创建</button>
+          </div>
+        </footer>
+      </form>
+    </section>`;
     document.body.append(mask);
+    const pendingFiles = [];
     const close = () => mask.remove();
-    mask.querySelector(".cj-modal-close").onclick = close;
+    mask.querySelector(".cj-modal-close-btn").onclick = close;
     mask.querySelector("[data-cc-close]").onclick = close;
     mask.onclick = event => { if (event.target === mask) close(); };
+
+    const pwdInput = mask.querySelector("#cjCreatePwd");
+    mask.querySelector("#cjTogglePwd").onclick = () => {
+      pwdInput.type = pwdInput.type === "password" ? "text" : "password";
+    };
+    mask.querySelector("#cjGenPwd").onclick = () => {
+      pwdInput.value = generateQuickPassword(10);
+      pwdInput.type = "text";
+    };
+
+    const fileListEl = mask.querySelector("#cjCreateFileList");
+    const renderPendingFiles = () => {
+      fileListEl.innerHTML = pendingFiles.map((f, idx) => `<span class="cj-attach-chip">${uiIcon("file")}<b>${escape(f.name)}</b><small>${formatFileSize(f.size)}</small><button type="button" data-rm-file="${idx}" aria-label="移除">×</button></span>`).join("");
+      fileListEl.querySelectorAll("[data-rm-file]").forEach(btn => btn.onclick = () => {
+        pendingFiles.splice(Number(btn.dataset.rmFile), 1);
+        renderPendingFiles();
+      });
+    };
+    const appendFiles = files => {
+      for (const f of Array.from(files || [])) {
+        const ext = (f.name.match(/\.[^.]+$/)?.[0] || "").toLowerCase();
+        if (![".doc", ".docx", ".pdf"].includes(ext)) { toast(`「${f.name}」格式不支持，仅限 doc/docx/pdf`, "error"); continue; }
+        if (f.size > 30 * 1024 * 1024) { toast(`「${f.name}」超过 30 MB 限制`, "error"); continue; }
+        if (!pendingFiles.some(p => p.name === f.name && p.size === f.size)) pendingFiles.push(f);
+      }
+      renderPendingFiles();
+    };
+    const zone = mask.querySelector("#cjCreateFileZone");
+    mask.querySelector("#cjCreateFiles").onchange = e => { appendFiles(e.target.files); e.target.value = ""; };
+    zone.ondragover = e => { e.preventDefault(); zone.classList.add("is-dragover"); };
+    zone.ondragleave = () => zone.classList.remove("is-dragover");
+    zone.ondrop = e => { e.preventDefault(); zone.classList.remove("is-dragover"); appendFiles(e.dataTransfer?.files); };
+
     mask.querySelector("#cjCreateClientForm").onsubmit = async event => {
       event.preventDefault();
       const errBox = mask.querySelector("#cjCreateClientErr");
@@ -410,6 +580,7 @@
       }
       const submitBtn = event.currentTarget.querySelector("button[type=submit]");
       submitBtn.disabled = true;
+      submitBtn.textContent = "正在创建…";
       try {
         const created = await staffApi("/api/staff/clients", {
           method: "POST",
@@ -420,13 +591,30 @@
             orderLabel: fd.get("orderLabel"),
           }),
         });
-        toast(`客户「${created.company_name || created.username}」已创建（登录账号：${created.username}）`, "success");
+        let uploadedCount = 0;
+        if (pendingFiles.length > 0) {
+          for (let i = 0; i < pendingFiles.length; i += 1) {
+            submitBtn.textContent = `上传资料 (${i + 1}/${pendingFiles.length})…`;
+            try {
+              await uploadClientFileStream({
+                url: `/api/staff/clients/${encodeURIComponent(created.id)}/files`,
+                token: state.staffToken,
+                file: pendingFiles[i],
+              });
+              uploadedCount += 1;
+            } catch (uploadErr) {
+              toast(`「${pendingFiles[i].name}」上传失败：${uploadErr.message}`, "error");
+            }
+          }
+        }
+        toast(`客户「${created.company_name || created.username}」已创建${uploadedCount ? `，并挂载 ${uploadedCount} 份资料` : ""}`, "success");
         close();
         if (onCreated) await onCreated(created);
       } catch (error) {
         errBox.textContent = error.message || "创建客户失败";
         errBox.hidden = false;
         submitBtn.disabled = false;
+        submitBtn.textContent = "确认创建";
       }
     };
   }
@@ -473,58 +661,69 @@
     document.querySelector(".cj-batch-client-mask")?.remove();
     const mask = document.createElement("div");
     mask.className = "cj-modal-mask cj-batch-client-mask";
-    mask.innerHTML = `<section class="cj-modal-card cj-batch-client-card" role="dialog" aria-modal="true" aria-labelledby="cjBatchClientTitle">
-      <button type="button" class="cj-modal-close" aria-label="关闭">×</button>
-      <span class="cj-modal-kicker">◇ 批量开通 · 全员可见</span>
-      <h2 id="cjBatchClientTitle">批量新建客户账号</h2>
-      <p class="cj-modal-desc">一次最多创建 100 家企业账号（默认进入试用态，享有 1 次免费生成；创建后<strong>所有员工与管理员账号均可立即查看、进入填报或解锁</strong>）。</p>
-      <div id="cjBatchErr" class="cj-inline-error" hidden></div>
-      <div id="cjBatchEditor">
-        <div class="cj-batch-head-row">
-          <div class="cj-batch-tabs" role="tablist">
-            <button type="button" class="is-active" data-batch-tab="table">表格逐行录入</button>
-            <button type="button" data-batch-tab="paste">批量粘贴 / 导入 CSV</button>
-          </div>
-          <div class="cj-batch-file-tools">
-            <button type="button" class="btn sm secondary" id="cjBatchDownloadTpl">下载 CSV 模板</button>
-            <label class="btn sm secondary cj-batch-upload-btn"><input type="file" id="cjBatchCsvFile" accept=".csv,.txt,text/csv,text/plain" hidden>导入 CSV / TXT</label>
+    mask.innerHTML = `<section class="cj-modal-card cj-modal-refined cj-batch-client-card" role="dialog" aria-modal="true" aria-labelledby="cjBatchClientTitle">
+      <header class="cj-modal-head">
+        <div class="cj-modal-title-group">
+          <span class="cj-modal-icon-badge">${uiIcon("users")}</span>
+          <div>
+            <h2 id="cjBatchClientTitle">批量新建客户账号</h2>
+            <p class="cj-modal-subtitle">单次最多开通 100 家企业，创建后所有员工与管理员均可共享查看与填报</p>
           </div>
         </div>
-        <div class="cj-batch-toolbar">
-          <label class="cj-batch-default-pwd">
-            <span>统一初始密码（选填，至少 8 位）</span>
-            <input type="text" id="cjBatchDefaultPwd" maxlength="64" autocomplete="off" placeholder="留空则按单行密码或自动生成随机密码">
-          </label>
-          <label class="cj-switch cj-batch-autogen">
-            <input type="checkbox" id="cjBatchAutoPwd" checked>
-            <i></i>
-            <span>密码留空时自动生成 10 位安全密码</span>
-          </label>
+        <div class="cj-batch-head-tools">
+          <button type="button" class="btn sm secondary" id="cjBatchDownloadTpl">${uiIcon("download")}<span>CSV 模板</span></button>
+          <label class="btn sm secondary cj-batch-upload-btn"><input type="file" id="cjBatchCsvFile" accept=".csv,.txt,text/csv,text/plain" hidden>${uiIcon("upload")}<span>导入 CSV</span></label>
+          <button type="button" class="cj-modal-close-btn" aria-label="关闭">×</button>
         </div>
-        <div id="cjBatchTablePanel" class="cj-batch-panel">
-          <div class="cj-batch-grid-wrap">
-            <table class="cj-batch-grid">
-              <thead><tr><th style="width:36px">#</th><th>企业 / 客户名称 *</th><th>登录账号（手机号或邮箱）*</th><th>初始密码（可选）</th><th>项目备注（可选）</th><th style="width:42px"></th></tr></thead>
-              <tbody id="cjBatchRows"></tbody>
-            </table>
+      </header>
+      <div id="cjBatchEditor" class="cj-batch-editor-shell">
+        <div class="cj-modal-body">
+          <div id="cjBatchErr" class="cj-inline-error" hidden></div>
+          <div class="cj-batch-control-bar">
+            <div class="cj-batch-tabs" role="tablist">
+              <button type="button" class="is-active" data-batch-tab="table">${uiIcon("table")}<span>表格录入</span></button>
+              <button type="button" data-batch-tab="paste">${uiIcon("paste")}<span>粘贴导入</span></button>
+            </div>
+            <div class="cj-batch-pwd-strip">
+              <label class="cj-batch-default-pwd">
+                <span>统一密码</span>
+                <input type="text" id="cjBatchDefaultPwd" maxlength="64" autocomplete="off" placeholder="选填，至少 8 位">
+              </label>
+              <label class="cj-switch cj-batch-autogen">
+                <input type="checkbox" id="cjBatchAutoPwd" checked>
+                <i></i>
+                <span>留空自动生成随机密码</span>
+              </label>
+            </div>
           </div>
-          <div class="cj-batch-row-actions">
+          <div id="cjBatchTablePanel" class="cj-batch-panel">
+            <div class="cj-batch-grid-wrap">
+              <table class="cj-batch-grid cj-batch-grid-clean">
+                <thead><tr><th style="width:40px">#</th><th>企业 / 客户名称 <em>*</em></th><th>登录账号（手机号或邮箱）<em>*</em></th><th style="width:175px">初始密码（可选）</th><th style="width:170px">项目备注（可选）</th><th style="width:38px"></th></tr></thead>
+                <tbody id="cjBatchRows"></tbody>
+              </table>
+            </div>
+          </div>
+          <div id="cjBatchPastePanel" class="cj-batch-panel" hidden>
+            <div class="cj-batch-paste-tip">格式：<code>企业名称, 手机号或邮箱, 初始密码(可留空), 项目备注(可留空)</code>，支持直接从 Excel 复制粘贴</div>
+            <textarea id="cjBatchPasteText" class="cj-batch-paste" rows="8" placeholder="示例环保科技有限公司, 13800138001, , 2026年度ESG报告&#10;示例新能源股份有限公司, esg@example.com, EsG202688, 2026年度ESG报告"></textarea>
+            <div class="cj-batch-paste-bar">
+              <span id="cjBatchPasteStats" class="cj-batch-stats">等待粘贴或导入文件…</span>
+              <button type="button" class="btn sm secondary" id="cjBatchSyncToTable">载入表格核对</button>
+            </div>
+          </div>
+        </div>
+        <footer class="cj-modal-footer">
+          <div class="cj-batch-foot-left" id="cjBatchTableFoot">
             <button type="button" class="btn sm secondary" id="cjBatchAdd1">+ 添加 1 行</button>
             <button type="button" class="btn sm secondary" id="cjBatchAdd5">+ 添加 5 行</button>
             <span id="cjBatchRowStats" class="cj-batch-stats"></span>
           </div>
-        </div>
-        <div id="cjBatchPastePanel" class="cj-batch-panel" hidden>
-          <textarea id="cjBatchPasteText" class="cj-batch-paste" rows="9" placeholder="可直接从 Excel 复制粘贴，或按行输入（支持逗号、中文逗号、Tab 分隔）：&#10;企业名称, 手机号或邮箱, 初始密码(可留空), 项目备注(可留空)&#10;示例环保科技有限公司, 13800138001, , 2026年度ESG报告&#10;示例新能源股份有限公司, esg@example.com, EsG202688, 2026年度ESG报告"></textarea>
-          <div class="cj-batch-paste-bar">
-            <span id="cjBatchPasteStats" class="cj-batch-stats">等待粘贴或导入文件…</span>
-            <button type="button" class="btn sm secondary" id="cjBatchSyncToTable">载入表格核对</button>
+          <div class="cj-modal-foot-actions">
+            <button type="button" class="btn ghost" data-bc-close>取消</button>
+            <button type="button" class="btn primary" id="cjBatchSubmit">开始批量创建</button>
           </div>
-        </div>
-        <div class="cj-modal-actions">
-          <button type="button" class="btn ghost" data-bc-close>取消</button>
-          <button type="button" class="btn primary" id="cjBatchSubmit">开始批量创建</button>
-        </div>
+        </footer>
       </div>
       <div id="cjBatchResult" hidden></div>
     </section>`;
@@ -542,6 +741,7 @@
     const submitBtn = mask.querySelector("#cjBatchSubmit");
     const editorWrap = mask.querySelector("#cjBatchEditor");
     const resultWrap = mask.querySelector("#cjBatchResult");
+    const tableFoot = mask.querySelector("#cjBatchTableFoot");
 
     const showErr = msg => {
       if (!msg) { errBox.hidden = true; errBox.textContent = ""; }
@@ -561,12 +761,12 @@
         const u = tr.querySelector('[data-col="username"]').value.trim();
         if (c || u) filled += 1;
       });
-      rowStats.textContent = `当前 ${trs.length} 行 · 已填写 ${filled} 家（最多 100 家）`;
+      rowStats.textContent = `已填 ${filled} / ${trs.length} 行`;
     };
     const addRow = (item = {}) => {
       if (rowsBody.children.length >= 100) return toast("单次最多批量创建 100 个客户账号", "error");
       const tr = document.createElement("tr");
-      tr.innerHTML = `<td class="cj-batch-idx"></td><td><input data-col="companyName" maxlength="160" placeholder="企业名称" value="${escape(item.companyName || "")}"></td><td><input data-col="username" maxlength="160" placeholder="11位手机号或邮箱" value="${escape(item.username || "")}"></td><td><input data-col="password" maxlength="64" placeholder="留空自动生成" value="${escape(item.password || "")}"></td><td><input data-col="orderLabel" maxlength="160" placeholder="选填" value="${escape(item.orderLabel || "")}"></td><td><button type="button" class="cj-batch-del" title="删除此行" aria-label="删除此行">×</button></td>`;
+      tr.innerHTML = `<td class="cj-batch-idx"></td><td><input data-col="companyName" maxlength="160" placeholder="输入企业全称" value="${escape(item.companyName || "")}"></td><td><input data-col="username" maxlength="160" placeholder="11位手机号或邮箱" value="${escape(item.username || "")}"></td><td><input data-col="password" maxlength="64" placeholder="留空自动生成" value="${escape(item.password || "")}"></td><td><input data-col="orderLabel" maxlength="160" placeholder="项目备注" value="${escape(item.orderLabel || "")}"></td><td><button type="button" class="cj-batch-del" title="删除此行" aria-label="删除此行">×</button></td>`;
       tr.querySelectorAll("input").forEach(inp => inp.addEventListener("input", reindexRows));
       tr.querySelector(".cj-batch-del").onclick = () => {
         if (rowsBody.children.length <= 1) {
@@ -594,7 +794,7 @@
       }
       const valid = parsed.filter(r => r.companyName.length >= 2 && isValidContact(r.username)).length;
       const invalid = parsed.length - valid;
-      pasteStats.textContent = `已解析 ${parsed.length} 家企业（格式通过 ${valid} 家${invalid > 0 ? `，待修正 ${invalid} 家` : ""}）`;
+      pasteStats.textContent = `已解析 ${parsed.length} 家（格式通过 ${valid} 家${invalid > 0 ? `，待修正 ${invalid} 家` : ""}）`;
       return parsed;
     };
 
@@ -604,6 +804,7 @@
       mask.querySelectorAll("[data-batch-tab]").forEach(btn => btn.classList.toggle("is-active", btn.dataset.batchTab === next));
       mask.querySelector("#cjBatchTablePanel").hidden = next !== "table";
       mask.querySelector("#cjBatchPastePanel").hidden = next !== "paste";
+      if (tableFoot) tableFoot.style.visibility = next === "table" ? "visible" : "hidden";
       if (next === "paste") updatePastePreview();
     };
 
@@ -613,7 +814,7 @@
       mask.remove();
       if (createdAny && onCreated) await onCreated();
     };
-    mask.querySelector(".cj-modal-close").onclick = close;
+    mask.querySelector(".cj-modal-close-btn").onclick = close;
     mask.querySelector("[data-bc-close]").onclick = close;
     mask.onclick = event => { if (event.target === mask) close(); };
     mask.querySelectorAll("[data-batch-tab]").forEach(btn => btn.onclick = () => switchTab(btn.dataset.batchTab));
@@ -657,28 +858,35 @@
       const results = Array.isArray(summary.results) ? summary.results : [];
       const createdRows = results.filter(r => r.ok);
       resultWrap.innerHTML = `
-        <div class="cj-batch-result-summary">
-          <div class="cj-batch-stat is-ok"><span>成功创建</span><b>${summary.createdCount}</b></div>
-          <div class="cj-batch-stat ${summary.failedCount > 0 ? "is-err" : ""}"><span>跳过 / 失败</span><b>${summary.failedCount}</b></div>
-          <div class="cj-batch-stat"><span>总处理条数</span><b>${summary.total}</b></div>
+        <div class="cj-modal-body">
+          <div class="cj-batch-result-summary">
+            <div class="cj-batch-stat is-ok"><span>成功创建</span><b>${summary.createdCount}</b></div>
+            <div class="cj-batch-stat ${summary.failedCount > 0 ? "is-err" : ""}"><span>跳过 / 失败</span><b>${summary.failedCount}</b></div>
+            <div class="cj-batch-stat"><span>总处理条数</span><b>${summary.total}</b></div>
+          </div>
+          <p class="cj-modal-desc" style="margin-bottom:12px">新创建的公司账号已同步至共享客户池，<strong>所有员工账号均可直接查看与进入填报</strong>。初始密码仅本次展示，请及时复制或导出保存。</p>
+          <div class="cj-batch-grid-wrap">
+            <table class="cj-batch-grid">
+              <thead><tr><th style="width:40px">#</th><th>企业名称</th><th>登录账号</th><th>初始密码</th><th>结果</th></tr></thead>
+              <tbody>${results.map(r => `<tr><td class="cj-batch-idx">${r.index}</td><td><b>${escape(r.companyName || "—")}</b></td><td>${escape(r.username || "—")}</td><td>${r.ok ? `<code class="cj-pwd-code">${escape(r.initialPassword)}</code>` : "—"}</td><td>${r.ok ? '<span class="cj-batch-status-ok">已创建</span>' : `<span class="cj-batch-status-err">${escape(r.error || "失败")}</span>`}</td></tr>`).join("")}</tbody>
+            </table>
+          </div>
         </div>
-        <p class="cj-modal-desc" style="margin-bottom:10px">新创建的公司账号已同步至共享客户池，<strong>所有员工账号均可直接查看与进入填报</strong>。初始密码仅在本次创建后展示，请及时复制或导出保存。</p>
-        <div class="cj-batch-grid-wrap">
-          <table class="cj-batch-grid">
-            <thead><tr><th>#</th><th>企业名称</th><th>登录账号</th><th>初始密码</th><th>结果</th></tr></thead>
-            <tbody>${results.map(r => `<tr><td>${r.index}</td><td><b>${escape(r.companyName || "—")}</b></td><td>${escape(r.username || "—")}</td><td>${r.ok ? `<code class="cj-pwd-code">${escape(r.initialPassword)}</code>` : "—"}</td><td>${r.ok ? '<span class="cj-batch-status-ok">已创建</span>' : `<span class="cj-batch-status-err">${escape(r.error || "失败")}</span>`}</td></tr>`).join("")}</tbody>
-          </table>
-        </div>
-        <div class="cj-modal-actions">
-          ${createdRows.length ? '<button type="button" class="btn secondary" id="cjBatchCopyRes">一键复制账号密码</button><button type="button" class="btn secondary" id="cjBatchExportRes">导出 CSV 凭据表</button>' : '<button type="button" class="btn secondary" id="cjBatchBackEdit">返回修改</button>'}
-          <button type="button" class="btn primary" id="cjBatchDone">${createdRows.length ? "完成并刷新列表" : "关闭"}</button>
-        </div>`;
+        <footer class="cj-modal-footer">
+          <div class="cj-batch-foot-left">
+            ${createdRows.length ? `<button type="button" class="btn secondary" id="cjBatchCopyRes">一键复制账号密码</button><button type="button" class="btn secondary" id="cjBatchExportRes">${uiIcon("download")}<span>导出 CSV 凭据表</span></button>` : '<button type="button" class="btn secondary" id="cjBatchBackEdit">返回修改</button>'}
+          </div>
+          <div class="cj-modal-foot-actions">
+            <button type="button" class="btn primary" id="cjBatchDone">${createdRows.length ? "完成并刷新列表" : "关闭"}</button>
+          </div>
+        </footer>`;
 
       resultWrap.querySelector("#cjBatchDone").onclick = close;
       resultWrap.querySelector("#cjBatchBackEdit")?.addEventListener("click", () => {
         resultWrap.hidden = true;
         editorWrap.hidden = false;
         submitBtn.disabled = false;
+        submitBtn.textContent = "开始批量创建";
       });
       resultWrap.querySelector("#cjBatchCopyRes")?.addEventListener("click", async () => {
         const tsv = ["企业名称\t登录账号\t初始密码\t项目备注", ...createdRows.map(r => `${r.companyName}\t${r.username}\t${r.initialPassword}\t${r.orderLabel || ""}`)].join("\n");
@@ -735,6 +943,199 @@
       }
     };
   }
+  async function renderClientFilesPage(host, { role, clients = [], initialClientId = null } = {}) {
+    const isStaffRole = role === "staff" || role === "owner";
+    let selectedClientId = isStaffRole
+      ? String(initialClientId || clients[0]?.id || "")
+      : "self";
+    let uploading = false;
+
+    const renderShell = () => {
+      if (isStaffRole) {
+        host.innerHTML = `<section class="home-card cf-vault-card">
+          <div class="cf-vault-head">
+            <div class="cj-modal-title-group">
+              <span class="cj-modal-icon-badge">${uiIcon("folder")}</span>
+              <div>
+                <h2>客户资料库</h2>
+                <p>每个客户独立存储 .doc / .docx / .pdf 文件，原生流式直传（单文件 ≤ 30 MB），所有员工与对应客户均可查看</p>
+              </div>
+            </div>
+          </div>
+          <div class="cf-vault-layout">
+            <aside class="cf-sidebar">
+              <div class="cf-search-box">${uiIcon("search")}<input id="cfClientSearch" placeholder="搜索企业或账号…" aria-label="搜索企业"></div>
+              <div id="cfClientList" class="cf-client-list">${clients.map(c => `<button type="button" class="cf-client-item ${String(c.id) === selectedClientId ? "is-active" : ""}" data-cf-client="${escape(c.id)}"><div><b>${escape(c.company_name || c.username)}</b><small>${escape(c.username)}</small></div><span class="cf-count-pill" data-cf-count="${escape(c.id)}">${Number(c.file_count || 0)} 份</span></button>`).join("") || '<p class="home-no-data">暂无客户账号</p>'}</div>
+            </aside>
+            <div id="cfVaultMain" class="cf-main"><p class="home-no-data">请选择左侧企业查看资料</p></div>
+          </div>
+        </section>`;
+        host.querySelector("#cfClientSearch")?.addEventListener("input", e => {
+          const q = e.target.value.trim().toLowerCase();
+          host.querySelectorAll("[data-cf-client]").forEach(btn => {
+            btn.hidden = Boolean(q) && !btn.textContent.toLowerCase().includes(q);
+          });
+        });
+        host.querySelectorAll("[data-cf-client]").forEach(btn => btn.onclick = () => {
+          selectedClientId = btn.dataset.cfClient;
+          host.querySelectorAll("[data-cf-client]").forEach(b => b.classList.toggle("is-active", b === btn));
+          loadFiles();
+        });
+      } else {
+        host.innerHTML = `<section class="home-card cf-vault-card">
+          <div class="cf-vault-head">
+            <div class="cj-modal-title-group">
+              <span class="cj-modal-icon-badge">${uiIcon("folder")}</span>
+              <div>
+                <h2>企业资料</h2>
+                <p>管理本企业专属的 .doc / .docx / .pdf 文档资料，支持流式上传（单文件 ≤ 30 MB）、在线预览与下载</p>
+              </div>
+            </div>
+          </div>
+          <div id="cfVaultMain" class="cf-main cf-main-single"><p class="home-no-data">正在加载企业资料…</p></div>
+        </section>`;
+      }
+    };
+
+    const loadFiles = async () => {
+      const main = host.querySelector("#cfVaultMain");
+      if (!main) return;
+      if (isStaffRole && !selectedClientId) {
+        main.innerHTML = '<p class="home-no-data">请先在首页新建客户账号，再上传对应企业资料。</p>';
+        return;
+      }
+      const currentClient = isStaffRole ? clients.find(c => String(c.id) === selectedClientId) : null;
+      const listUrl = isStaffRole ? `/api/staff/clients/${encodeURIComponent(selectedClientId)}/files` : "/api/account/files";
+      const token = isStaffRole ? state.staffToken : (state.token || state.staffToken);
+      main.innerHTML = '<p class="home-no-data">正在读取资料列表…</p>';
+      let files = [];
+      try {
+        files = isStaffRole ? await staffApi(listUrl) : await accountApi(listUrl);
+      } catch (err) {
+        main.innerHTML = `<div class="cj-inline-error">${escape(err.message || "资料读取失败")}</div>`;
+        return;
+      }
+      if (isStaffRole && currentClient) {
+        currentClient.file_count = files.length;
+        const badge = host.querySelector(`[data-cf-count="${CSS.escape(selectedClientId)}"]`);
+        if (badge) badge.textContent = `${files.length} 份`;
+      }
+      const totalSize = files.reduce((s, f) => s + Number(f.file_size || 0), 0);
+      const extClass = ext => ext === ".pdf" ? "is-pdf" : ext === ".docx" ? "is-docx" : "is-doc";
+      const extText = ext => String(ext || "").replace(/^\./, "").toUpperCase() || "DOC";
+
+      main.innerHTML = `
+        <div class="cf-main-head">
+          <div>
+            <h3>${escape(isStaffRole ? (currentClient?.company_name || currentClient?.username || "客户资料") : "我的企业文档")}</h3>
+            <small>共 ${files.length} 份文件 · 已用 ${formatFileSize(totalSize)}</small>
+          </div>
+          <label class="btn primary cf-upload-trigger">
+            <input type="file" id="cfFilePicker" accept=".doc,.docx,.pdf,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden>
+            ${uiIcon("upload")}<span>上传文件</span>
+          </label>
+        </div>
+        <div class="cf-dropzone" id="cfDropzone">
+          <span class="cf-drop-icon">${uiIcon("upload")}</span>
+          <div><b>拖拽 .doc / .docx / .pdf 文件到此处上传</b><small>原生流式直传不卡顿 · 单文件上限 30 MB · 多文件自动按队列逐个上传</small></div>
+        </div>
+        <div id="cfProgressList" class="cf-progress-list"></div>
+        <div class="cf-file-list">${files.map(f => `<article class="cf-file-card">
+          <span class="cf-ext-badge ${extClass(f.file_ext)}">${escape(extText(f.file_ext))}</span>
+          <div class="cf-file-meta">
+            <b title="${escape(f.file_name)}">${escape(f.file_name)}</b>
+            <small>${formatFileSize(f.file_size)} · ${f.uploaded_by_name ? `上传人：${escape(f.uploaded_by_name)} · ` : ""}${f.created_at ? new Date(f.created_at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : ""}</small>
+          </div>
+          <div class="cf-file-actions">
+            ${f.file_ext === ".pdf" ? `<button type="button" class="btn sm secondary" data-cf-preview="${escape(f.id)}" data-cf-name="${escape(f.file_name)}">${uiIcon("eye")}<span>预览</span></button>` : ""}
+            <button type="button" class="btn sm secondary" data-cf-download="${escape(f.id)}" data-cf-name="${escape(f.file_name)}">${uiIcon("download")}<span>下载</span></button>
+            <button type="button" class="btn sm danger" data-cf-delete="${escape(f.id)}" data-cf-name="${escape(f.file_name)}">${uiIcon("trash")}<span>删除</span></button>
+          </div>
+        </article>`).join("") || '<div class="cf-empty">暂无上传文件，可将企业年报、制度文件或台账文档（doc / docx / pdf）拖拽到上方上传。</div>'}</div>`;
+
+      const progressList = main.querySelector("#cfProgressList");
+      const handleFiles = async fileList => {
+        const queue = Array.from(fileList || []);
+        if (!queue.length) return;
+        if (uploading) return toast("当前有文件正在上传，请稍候完成后再传", "error");
+        uploading = true;
+        let okCount = 0;
+        try {
+          for (const file of queue) {
+            const row = document.createElement("div");
+            row.className = "cf-progress-item";
+            row.innerHTML = `<div class="cf-progress-head"><b>${escape(file.name)}</b><span>0%</span></div><div class="cf-progress-bar"><i></i></div>`;
+            progressList.append(row);
+            const pctEl = row.querySelector("span");
+            const barEl = row.querySelector("i");
+            try {
+              await uploadClientFileStream({
+                url: listUrl,
+                token,
+                file,
+                onProgress: pct => {
+                  pctEl.textContent = `${pct}%`;
+                  barEl.style.width = `${pct}%`;
+                },
+              });
+              row.classList.add("is-done");
+              pctEl.textContent = "已完成";
+              okCount += 1;
+            } catch (err) {
+              row.classList.add("is-err");
+              pctEl.textContent = err.message || "失败";
+              toast(`「${file.name}」上传失败：${err.message}`, "error");
+            }
+          }
+          if (okCount > 0) {
+            toast(`已成功上传 ${okCount} 份资料`, "success");
+            await loadFiles();
+          }
+        } finally {
+          uploading = false;
+        }
+      };
+
+      const picker = main.querySelector("#cfFilePicker");
+      picker.onchange = e => { handleFiles(e.target.files); e.target.value = ""; };
+      const dz = main.querySelector("#cfDropzone");
+      dz.onclick = () => picker.click();
+      dz.ondragover = e => { e.preventDefault(); dz.classList.add("is-dragover"); };
+      dz.ondragleave = () => dz.classList.remove("is-dragover");
+      dz.ondrop = e => { e.preventDefault(); dz.classList.remove("is-dragover"); handleFiles(e.dataTransfer?.files); };
+
+      main.querySelectorAll("[data-cf-preview]").forEach(btn => btn.onclick = async () => {
+        const dlUrl = isStaffRole
+          ? `/api/staff/clients/${encodeURIComponent(selectedClientId)}/files/${encodeURIComponent(btn.dataset.cfPreview)}/download`
+          : `/api/account/files/${encodeURIComponent(btn.dataset.cfPreview)}/download`;
+        try { await downloadOrPreviewClientFile({ url: dlUrl, token, fileName: btn.dataset.cfName, inline: true }); }
+        catch (err) { toast(err.message, "error"); }
+      });
+      main.querySelectorAll("[data-cf-download]").forEach(btn => btn.onclick = async () => {
+        const dlUrl = isStaffRole
+          ? `/api/staff/clients/${encodeURIComponent(selectedClientId)}/files/${encodeURIComponent(btn.dataset.cfDownload)}/download`
+          : `/api/account/files/${encodeURIComponent(btn.dataset.cfDownload)}/download`;
+        try { await downloadOrPreviewClientFile({ url: dlUrl, token, fileName: btn.dataset.cfName, inline: false }); }
+        catch (err) { toast(err.message, "error"); }
+      });
+      main.querySelectorAll("[data-cf-delete]").forEach(btn => btn.onclick = async () => {
+        const fname = btn.dataset.cfName || "该文件";
+        if (!(await confirmDialog({ kicker: "删除资料", title: `确认删除「${fname}」？`, desc: "删除后磁盘文件将同步移除且不可恢复。", confirmText: "确认删除", danger: true }))) return;
+        const delUrl = isStaffRole
+          ? `/api/staff/clients/${encodeURIComponent(selectedClientId)}/files/${encodeURIComponent(btn.dataset.cfDelete)}`
+          : `/api/account/files/${encodeURIComponent(btn.dataset.cfDelete)}`;
+        try {
+          if (isStaffRole) await staffApi(delUrl, { method: "DELETE" });
+          else await accountApi(delUrl, { method: "DELETE" });
+          toast(`已删除「${fname}」`, "success");
+          await loadFiles();
+        } catch (err) { toast(err.message || "删除失败", "error"); }
+      });
+    };
+
+    renderShell();
+    await loadFiles();
+  }
   async function enterClient(clientId) {
     if (state.switchingClient) return;
     state.switchingClient = true;
@@ -760,7 +1161,7 @@
     $("#staffLogout").onclick = logout;
   }
   async function renderStaffOpsCenter(host, initialTab = "qr") {
-    host.innerHTML = `<section class="home-card ops-center-card"><div class="ops-center-head"><div><span class="cj-section-kicker">◇ 客户运营配置</span><h2>运营配置中心</h2><p>统一管理客户端解锁二维码、首页推广文章与全员站内通知</p></div><div class="ops-center-tabs" role="tablist"><button type="button" data-ops-tab="qr" class="${initialTab === "qr" ? "is-active" : ""}">客服解锁二维码</button><button type="button" data-ops-tab="announcements" class="${initialTab === "announcements" ? "is-active" : ""}">客户首页栏目</button><button type="button" data-ops-tab="notifications" class="${initialTab === "notifications" ? "is-active" : ""}">站内通知推送</button></div></div><div id="opsCenterBody" class="ops-center-body"><p class="home-no-data">正在加载配置…</p></div></section>`;
+    host.innerHTML = `<section class="home-card ops-center-card"><div class="ops-center-head"><div><span class="cj-section-kicker">客户运营配置</span><h2>运营配置中心</h2><p>统一管理客户端解锁二维码、首页推广文章与全员站内通知</p></div><div class="ops-center-tabs" role="tablist"><button type="button" data-ops-tab="qr" class="${initialTab === "qr" ? "is-active" : ""}">客服解锁二维码</button><button type="button" data-ops-tab="announcements" class="${initialTab === "announcements" ? "is-active" : ""}">客户首页栏目</button><button type="button" data-ops-tab="notifications" class="${initialTab === "notifications" ? "is-active" : ""}">站内通知推送</button></div></div><div id="opsCenterBody" class="ops-center-body"><p class="home-no-data">正在加载配置…</p></div></section>`;
     let activeTab = initialTab;
     const body = host.querySelector("#opsCenterBody");
 
@@ -900,9 +1301,10 @@
       const clientLabel = client.company_name && client.company_name !== client.username
         ? `<b>${escape(client.company_name)}</b><small class="home-client-sub">${escape(client.username)}</small>`
         : `<b>${escape(client.username)}</b>`;
+      const fileBtn = `<button class="btn sm ghost" type="button" data-client-files="${escape(client.id)}">${uiIcon("folder")}<span>资料${Number(client.file_count || 0) > 0 ? ` (${client.file_count})` : ""}</span></button>`;
       return client.reports.length
-        ? client.reports.map((report, idx) => `<tr><td>${idx === 0 ? clientLabel : escape(report.company_name || client.company_name || client.username)}</td><td>${escape(report.name)}</td><td class="num">${escape(report.report_year || '—')}</td><td>${renderProgressCell(report.progress)}</td><td class="num">${client.ai_call_count}</td><td>${idx === 0 ? unlockHtml : '<span class="home-unlock-same">同客户权限</span>'}</td><td style="text-align:right"><button class="btn sm secondary" data-client="${client.id}">进入填报</button></td></tr>`)
-        : [`<tr><td>${clientLabel}</td><td colspan="3" class="home-muted-cell">暂无报告</td><td class="num">${client.ai_call_count}</td><td>${unlockHtml}</td><td style="text-align:right"><button class="btn sm secondary" data-client="${client.id}">进入填报</button></td></tr>`];
+        ? client.reports.map((report, idx) => `<tr><td>${idx === 0 ? clientLabel : escape(report.company_name || client.company_name || client.username)}</td><td>${escape(report.name)}</td><td class="num">${escape(report.report_year || '—')}</td><td>${renderProgressCell(report.progress)}</td><td class="num">${client.ai_call_count}</td><td>${idx === 0 ? unlockHtml : '<span class="home-unlock-same">同客户权限</span>'}</td><td style="text-align:right"><div class="home-row-actions">${idx === 0 ? fileBtn : ''}<button class="btn sm secondary" data-client="${client.id}">进入填报</button></div></td></tr>`)
+        : [`<tr><td>${clientLabel}</td><td colspan="3" class="home-muted-cell">暂无报告</td><td class="num">${client.ai_call_count}</td><td>${unlockHtml}</td><td style="text-align:right"><div class="home-row-actions">${fileBtn}<button class="btn sm secondary" data-client="${client.id}">进入填报</button></div></td></tr>`];
     }).join('');
     const totalReports = clients.reduce((sum, c) => sum + (c.reports?.length || 0), 0);
     const lockedCount = clients.filter(c => c.export_unlocked === false).length;
@@ -920,14 +1322,15 @@
     const kindLabels = { promo: '推荐推广', notice: '通知公告', article: 'ESG 资讯' };
     const pinnedItem = announcements.find(a => a.pinned) || announcements[0] || null;
     const feedItems = announcements.filter(a => !pinnedItem || a.id !== pinnedItem.id);
-    const clientFeedHtml = `<section class="home-card home-feed" id="clientFeedSection"><div class="home-feed-head"><div><span class="cj-section-kicker">◇ 资讯与公告</span><h2>公告与精选资讯</h2><p>政策动态、ESG 填报指南与平台服务推荐</p></div><div class="home-feed-tabs" role="tablist"><button type="button" class="is-active" data-feed-filter="all">全部</button><button type="button" data-feed-filter="promo">推荐</button><button type="button" data-feed-filter="notice">通知</button><button type="button" data-feed-filter="article">文章</button></div></div>${pinnedItem ? `<article class="home-feed-hero" data-ann-id="${escape(pinnedItem.id)}" data-ann-kind="${escape(pinnedItem.kind)}"><div class="home-feed-meta"><span class="home-feed-badge is-${escape(pinnedItem.kind)}">${escape(pinnedItem.badge || kindLabels[pinnedItem.kind] || '推荐')}</span><small>${pinnedItem.created_at ? new Date(pinnedItem.created_at).toLocaleDateString('zh-CN') : ''}</small></div><h3>${escape(pinnedItem.title)}</h3><p>${escape(pinnedItem.summary || pinnedItem.content || '')}</p><span class="home-feed-more">展开阅读 →</span></article>` : ''}<div class="home-feed-grid">${feedItems.map(item => `<article class="home-feed-item" data-ann-id="${escape(item.id)}" data-ann-kind="${escape(item.kind)}"><div class="home-feed-meta"><span class="home-feed-badge is-${escape(item.kind)}">${escape(item.badge || kindLabels[item.kind] || '资讯')}</span><small>${item.created_at ? new Date(item.created_at).toLocaleDateString('zh-CN') : ''}</small></div><h3>${escape(item.title)}</h3><p>${escape(item.summary || item.content || '')}</p></article>`).join('') || (!pinnedItem ? '<p class="home-no-data">暂无公告或文章，敬请期待。</p>' : '')}</div></section>`;
+    const clientFeedHtml = `<section class="home-card home-feed" id="clientFeedSection"><div class="home-feed-head"><div><span class="cj-section-kicker">资讯与公告</span><h2>公告与精选资讯</h2><p>政策动态、ESG 填报指南与平台服务推荐</p></div><div class="home-feed-tabs" role="tablist"><button type="button" class="is-active" data-feed-filter="all">全部</button><button type="button" data-feed-filter="promo">推荐</button><button type="button" data-feed-filter="notice">通知</button><button type="button" data-feed-filter="article">文章</button></div></div>${pinnedItem ? `<article class="home-feed-hero" data-ann-id="${escape(pinnedItem.id)}" data-ann-kind="${escape(pinnedItem.kind)}"><div class="home-feed-meta"><span class="home-feed-badge is-${escape(pinnedItem.kind)}">${escape(pinnedItem.badge || kindLabels[pinnedItem.kind] || '推荐')}</span><small>${pinnedItem.created_at ? new Date(pinnedItem.created_at).toLocaleDateString('zh-CN') : ''}</small></div><h3>${escape(pinnedItem.title)}</h3><p>${escape(pinnedItem.summary || pinnedItem.content || '')}</p><span class="home-feed-more">展开阅读 →</span></article>` : ''}<div class="home-feed-grid">${feedItems.map(item => `<article class="home-feed-item" data-ann-id="${escape(item.id)}" data-ann-kind="${escape(item.kind)}"><div class="home-feed-meta"><span class="home-feed-badge is-${escape(item.kind)}">${escape(item.badge || kindLabels[item.kind] || '资讯')}</span><small>${item.created_at ? new Date(item.created_at).toLocaleDateString('zh-CN') : ''}</small></div><h3>${escape(item.title)}</h3><p>${escape(item.summary || item.content || '')}</p></article>`).join('') || (!pinnedItem ? '<p class="home-no-data">暂无公告或文章，敬请期待。</p>' : '')}</div></section>`;
     const renderNotifyList = () => {
       const itemsHtml = (notifyData.items || []).map(item => `<button type="button" class="home-notify-item ${item.is_read ? '' : 'is-unread'}" data-notify-id="${escape(item.id)}"><div class="home-notify-item-head"><b>${escape(item.title)}</b><small>${item.created_at ? new Date(item.created_at).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}</small></div>${item.body ? `<p>${escape(item.body)}</p>` : ''}</button>`).join('');
       return itemsHtml || '<div class="home-notify-empty">暂无新通知</div>';
     };
     const kpiStrip = `<section class="home-kpi-strip"><article class="home-kpi-card"><span>服务客户</span><b>${clients.length}</b><small>全部客户工作区</small></article><article class="home-kpi-card ${lockedCount > 0 ? "is-highlight" : ""}"><span>待解锁试用</span><b>${lockedCount}</b><small>确认后一键放开导出</small></article><article class="home-kpi-card"><span>进行中报告</span><b>${totalReports}</b><small>未归档 ESG 报告</small></article><article class="home-kpi-card"><span>累计 AI 调用</span><b>${totalAiCalls}</b><small>全客户累计生成次数</small></article></section>`;
-    const staffOrOwnerCard = `${kpiStrip}<section class="home-card"><div class="home-card-title"><div><span class="cj-section-kicker">◇ 客户工作区 · 全员共享</span><h2>${role === 'owner' ? '客户与管理' : '客户填报状态'}</h2><p>${role === 'owner' ? '查看全部客户进度、批量开通客户账号并管理解锁权限' : '所有员工共享全部客户工作区，支持单个或批量新建客户并一键解锁'}</p></div><div class="home-card-tools"><input id="clientSearch" placeholder="搜索企业、账号或报告" aria-label="搜索企业、账号或报告">${role === 'staff' || role === 'owner' ? '<button id="staffBatchCreateBtn" class="btn secondary" type="button">批量新建</button><button id="staffCreateClientBtn" class="btn primary" type="button">+ 新建客户</button>' : ''}</div></div><p class="home-table-note">AI 调用次数为客户账号累计次数。所有已创建的公司账号均对全部员工可见并可协作填报；新客户默认处于试用态，点击「解锁」后开放 Word 导出、打印及不限次生成。</p><div class="home-table"><table><thead><tr><th>企业 / 账号</th><th>报告</th><th>年度</th><th>填报进度</th><th>AI 调用</th><th>权限状态</th><th style="text-align:right">操作</th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="home-no-data">暂无客户或报告</td></tr>'}</tbody></table></div>${role === 'owner' ? '<p class="home-ops-link"><a href="/ops">进入员工与额度管理 →</a></p>' : ''}</section>`;
-    $('#app').innerHTML = `<div class="role-home"><header class="role-header"><div class="home-brand"><img src="/brand-logo.png" alt="金言玉策 ESG"><span>金言玉策 <small>ESG</small></span></div><div class="home-header-actions"><div class="home-notify-wrap"><button id="homeNotifyBtn" class="home-icon-button" type="button" title="站内通知" aria-label="站内通知">${bellIcon}<span id="homeNotifyBadge" class="home-notify-badge" ${notifyData.unreadCount > 0 ? '' : 'hidden'}>${notifyData.unreadCount > 99 ? '99+' : notifyData.unreadCount}</span></button><div id="homeNotifyPopover" class="home-notify-popover" hidden><div class="home-notify-head"><strong>站内通知</strong><button id="homeNotifyReadAll" type="button">全部已读</button></div><div id="homeNotifyList" class="home-notify-list">${renderNotifyList()}</div></div></div><details class="home-profile"><summary class="home-profile-trigger" aria-label="打开个人菜单">${avatar}<span class="home-profile-pill"><b>${escape(displayName)}</b><small>${escape(roleLabel)}</small></span></summary><div class="home-profile-menu"><div class="home-profile-head">${avatar}<div><strong>${escape(displayName)}</strong><small>${escape(roleLabel)}</small></div></div><dl><div><dt>所属单位</dt><dd>${escape(user.company_name || '未填写')}</dd></div><div><dt>登录账号</dt><dd>${escape(user.username)}</dd></div>${user.phone ? `<div><dt>联系电话</dt><dd>${escape(user.phone)}</dd></div>` : ''}${user.email ? `<div><dt>联系邮箱</dt><dd>${escape(user.email)}</dd></div>` : ''}</dl><button id="profileEditBtn" type="button">${profileIcon}<span>编辑个人资料与头像</span><b>›</b></button>${role !== 'client' ? `<a href="/account">${reportIcon}<span>${role === 'staff' ? '我的客户' : '账号与用量'}</span><b>›</b></a>` : ''}<button id="profileHome" type="button">${homeIcon}<span>回到首页</span><b>›</b></button><button id="homeLogout" class="profile-logout" type="button"><span>安全退出</span></button></div></details></div></header><aside><button id="homeTab" class="${initialSection === 'home' ? 'home-nav-active' : ''}">${homeIcon}<span>首页</span></button><button id="homeFiling">${reportIcon}<span>ESG 报告填写</span></button>${role === 'staff' || role === 'owner' ? `<button id="homeOps" class="${initialSection === 'ops' ? 'home-nav-active' : ''}">${opsIcon}<span>运营配置</span></button>` : ''}${role === 'owner' ? `<a href="/ops">${reportIcon}<span>员工与额度</span></a>` : ''}</aside><main id="roleHomeMain"><section class="home-welcome"><div class="home-welcome-copy"><h1>${greeting}，${escape(displayName)}</h1><p>${escape(user.company_name || '金言玉策 ESG 智能报告工作台')}</p></div><div class="home-season-label"><strong>时令风景</strong><span>四时有序，万物生长</span></div><button id="seasonChange" class="season-change" type="button" aria-label="切换时令背景" title="切换时令背景">${icon('<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 8A7 7 0 0 1 18 6l2 1M18.5 16A7 7 0 0 1 6 18l-2-1"/>')}</button></section><div id="roleHomeContent">${role === 'client' || role === 'employee' ? clientFeedHtml : staffOrOwnerCard}</div></main></div>`;
+    const staffOrOwnerCard = `${kpiStrip}<section class="home-card"><div class="home-card-title"><div><span class="cj-section-kicker">客户工作区 · 全员共享</span><h2>${role === 'owner' ? '客户与管理' : '客户填报状态'}</h2><p>${role === 'owner' ? '查看全部客户进度、批量开通客户账号并管理解锁权限' : '所有员工共享全部客户工作区，支持单个或批量新建客户并一键解锁'}</p></div><div class="home-card-tools"><input id="clientSearch" placeholder="搜索企业、账号或报告" aria-label="搜索企业、账号或报告">${role === 'staff' || role === 'owner' ? '<button id="staffBatchCreateBtn" class="btn secondary" type="button">批量新建</button><button id="staffCreateClientBtn" class="btn primary" type="button">+ 新建客户</button>' : ''}</div></div><p class="home-table-note">AI 调用次数为客户账号累计次数。所有已创建的公司账号均对全部员工可见并可协作填报；新客户默认处于试用态，点击「解锁」后开放 Word 导出、打印及不限次生成。</p><div class="home-table"><table><thead><tr><th>企业 / 账号</th><th>报告</th><th>年度</th><th>填报进度</th><th>AI 调用</th><th>权限状态</th><th style="text-align:right">操作</th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="home-no-data">暂无客户或报告</td></tr>'}</tbody></table></div>${role === 'owner' ? '<p class="home-ops-link"><a href="/ops">进入员工与额度管理 →</a></p>' : ''}</section>`;
+    const folderIcon = icon('<path d="M3.5 7.5a2 2 0 0 1 2-2h4.2l1.8 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-10Z"/>');
+    $('#app').innerHTML = `<div class="role-home"><header class="role-header"><div class="home-brand"><img src="/brand-logo.png" alt="金言玉策 ESG"><span>金言玉策 <small>ESG</small></span></div><div class="home-header-actions"><div class="home-notify-wrap"><button id="homeNotifyBtn" class="home-icon-button" type="button" title="站内通知" aria-label="站内通知">${bellIcon}<span id="homeNotifyBadge" class="home-notify-badge" ${notifyData.unreadCount > 0 ? '' : 'hidden'}>${notifyData.unreadCount > 99 ? '99+' : notifyData.unreadCount}</span></button><div id="homeNotifyPopover" class="home-notify-popover" hidden><div class="home-notify-head"><strong>站内通知</strong><button id="homeNotifyReadAll" type="button">全部已读</button></div><div id="homeNotifyList" class="home-notify-list">${renderNotifyList()}</div></div></div><details class="home-profile"><summary class="home-profile-trigger" aria-label="打开个人菜单">${avatar}<span class="home-profile-pill"><b>${escape(displayName)}</b><small>${escape(roleLabel)}</small></span></summary><div class="home-profile-menu"><div class="home-profile-head">${avatar}<div><strong>${escape(displayName)}</strong><small>${escape(roleLabel)}</small></div></div><dl><div><dt>所属单位</dt><dd>${escape(user.company_name || '未填写')}</dd></div><div><dt>登录账号</dt><dd>${escape(user.username)}</dd></div>${user.phone ? `<div><dt>联系电话</dt><dd>${escape(user.phone)}</dd></div>` : ''}${user.email ? `<div><dt>联系邮箱</dt><dd>${escape(user.email)}</dd></div>` : ''}</dl><button id="profileEditBtn" type="button">${profileIcon}<span>编辑个人资料与头像</span><b>›</b></button>${role !== 'client' ? `<a href="/account">${reportIcon}<span>${role === 'staff' ? '全部客户' : '账号与用量'}</span><b>›</b></a>` : ''}<button id="profileHome" type="button">${homeIcon}<span>回到首页</span><b>›</b></button><button id="homeLogout" class="profile-logout" type="button"><span>安全退出</span></button></div></details></div></header><aside><button id="homeTab" class="${initialSection === 'home' ? 'home-nav-active' : ''}">${homeIcon}<span>首页</span></button><button id="homeFiling">${reportIcon}<span>ESG 报告填写</span></button><button id="homeClientFiles" class="${initialSection === 'files' ? 'home-nav-active' : ''}">${folderIcon}<span>${role === 'staff' || role === 'owner' ? '客户资料库' : '企业资料'}</span></button>${role === 'staff' || role === 'owner' ? `<button id="homeOps" class="${initialSection === 'ops' ? 'home-nav-active' : ''}">${opsIcon}<span>运营配置</span></button>` : ''}${role === 'owner' ? `<a href="/ops">${reportIcon}<span>员工与额度</span></a>` : ''}</aside><main id="roleHomeMain"><section class="home-welcome"><div class="home-welcome-copy"><h1>${greeting}，${escape(displayName)}</h1><p>${escape(user.company_name || '金言玉策 ESG 智能报告工作台')}</p></div><div class="home-season-label"><strong>时令风景</strong><span>四时有序，万物生长</span></div><button id="seasonChange" class="season-change" type="button" aria-label="切换时令背景" title="切换时令背景">${icon('<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 8A7 7 0 0 1 18 6l2 1M18.5 16A7 7 0 0 1 6 18l-2-1"/>')}</button></section><div id="roleHomeContent">${role === 'client' || role === 'employee' ? clientFeedHtml : staffOrOwnerCard}</div></main></div>`;
     $('#profileHome').onclick = () => { document.querySelector('.home-profile').open = false; showRoleHome(user, 'home'); };
     $('#profileEditBtn').onclick = () => { document.querySelector('.home-profile').open = false; openProfileModal(user, updated => showRoleHome(updated, initialSection)); };
     const notifyBtn = $('#homeNotifyBtn'), notifyPop = $('#homeNotifyPopover'), notifyBadge = $('#homeNotifyBadge'), notifyListEl = $('#homeNotifyList');
@@ -974,17 +1377,25 @@
     const renderScene = () => { const scene = scenes[sceneIndex]; const banner = document.querySelector('.home-welcome'); if (!scene || !banner) return; banner.style.backgroundImage = `linear-gradient(90deg, rgba(250,248,243,.84), rgba(250,248,243,.22) 55%, rgba(250,248,243,.16)), url("${scene.image}")`; banner.querySelector('.home-season-label strong').textContent = scene.name; banner.querySelector('.home-season-label span').textContent = scene.verse; };
     $('#seasonChange').onclick = () => { if (!scenes.length) return; sceneIndex = (sceneIndex + 1 + Math.floor(Math.random() * (scenes.length-1))) % scenes.length; renderScene(); };
     renderScene();
+    const activateSideNav = activeId => {
+      ['#homeTab', '#homeClientFiles', '#homeOps'].forEach(sel => $(sel)?.classList.toggle('home-nav-active', sel === activeId));
+    };
+    const openFilesTab = (targetClientId = null) => {
+      activateSideNav('#homeClientFiles');
+      renderClientFilesPage($('#roleHomeContent'), { role, clients, initialClientId: targetClientId });
+    };
     $('#homeLogout').onclick = () => logout();
     $('#homeTab').onclick = () => showRoleHome(user, 'home');
+    $('#homeClientFiles')?.addEventListener('click', () => openFilesTab());
     $('#homeOps')?.addEventListener('click', () => {
-      $('#homeTab')?.classList.remove('home-nav-active');
-      $('#homeOps')?.classList.add('home-nav-active');
+      activateSideNav('#homeOps');
       renderStaffOpsCenter($('#roleHomeContent'));
     });
     $('#homeFiling').onclick = async () => { if (role === 'staff' || role === 'owner') { const first = clients.find(c => c.account_status === 'active'); if (first) await enterClient(first.id); else toast('暂无可进入的客户工作区'); } else await hydrate(); };
     $('#clientSearch')?.addEventListener('input', event => document.querySelectorAll('.home-table tbody tr').forEach(row => row.hidden = !row.textContent.toLowerCase().includes(event.target.value.toLowerCase())));
     $('#staffCreateClientBtn')?.addEventListener('click', () => openCreateClientModal(() => showRoleHome(user, 'home')));
     $('#staffBatchCreateBtn')?.addEventListener('click', () => openBatchCreateClientsModal(() => showRoleHome(user, 'home')));
+    document.querySelectorAll('[data-client-files]').forEach(button => button.onclick = () => openFilesTab(button.dataset.clientFiles));
     document.querySelectorAll('[data-client]').forEach(button => button.onclick = () => enterClient(button.dataset.client).catch(error => toast(error.message, 'error')));
     document.querySelectorAll('[data-client-unlock]').forEach(button => button.onclick = async () => {
       const name = button.dataset.clientName || '该客户';
@@ -1008,7 +1419,7 @@
       document.querySelector('.cj-article-mask')?.remove();
       const mask = document.createElement('div');
       mask.className = 'cj-modal-mask cj-article-mask';
-      mask.innerHTML = `<section class="cj-modal-card cj-article-card" role="dialog" aria-modal="true"><button type="button" class="cj-modal-close" aria-label="关闭">×</button><span class="cj-modal-kicker">◇ ${escape(item.badge || kindLabels[item.kind] || '资讯')}</span><h2>${escape(item.title)}</h2><div class="cj-article-body">${escape(item.content || item.summary || '').replace(/\n/g, '<br>')}</div><div class="cj-modal-actions">${item.link_url ? `<a class="btn secondary" href="${escape(item.link_url)}" target="_blank" rel="noopener">查看原文链接 ↗</a>` : ''}<button type="button" class="btn primary" data-art-close>关闭</button></div></section>`;
+      mask.innerHTML = `<section class="cj-modal-card cj-article-card" role="dialog" aria-modal="true"><button type="button" class="cj-modal-close" aria-label="关闭">×</button><span class="cj-modal-kicker">${escape(item.badge || kindLabels[item.kind] || '资讯')}</span><h2>${escape(item.title)}</h2><div class="cj-article-body">${escape(item.content || item.summary || '').replace(/\n/g, '<br>')}</div><div class="cj-modal-actions">${item.link_url ? `<a class="btn secondary" href="${escape(item.link_url)}" target="_blank" rel="noopener">查看原文链接 ↗</a>` : ''}<button type="button" class="btn primary" data-art-close>关闭</button></div></section>`;
       document.body.append(mask);
       const close = () => mask.remove();
       mask.querySelector('.cj-modal-close').onclick = close;
@@ -1017,6 +1428,8 @@
     });
     if (initialSection === 'ops' && (role === 'staff' || role === 'owner')) {
       await renderStaffOpsCenter($('#roleHomeContent'));
+    } else if (initialSection === 'files') {
+      await renderClientFilesPage($('#roleHomeContent'), { role, clients });
     }
   }
   async function logout(force = false) {

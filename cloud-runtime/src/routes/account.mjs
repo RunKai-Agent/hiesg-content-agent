@@ -1,6 +1,13 @@
+import fs from "node:fs";
 import { Router } from "express";
 import { authMiddleware } from "../middleware/auth.mjs";
 import { getAccountOverview } from "../service/accounting-service.mjs";
+import {
+  deleteClientFile,
+  listClientFiles,
+  resolveClientFileForDownload,
+  streamUploadClientFile,
+} from "../service/client-file-service.mjs";
 import {
   getServiceQrConfig,
   getUserProfile,
@@ -108,6 +115,62 @@ router.get("/service-qr", async (_req, res) => {
     res.json({ ok: true, data });
   } catch {
     res.status(500).json({ ok: false, error: "客服二维码暂时无法读取" });
+  }
+});
+
+// 客户自身专属资料库（严格隔离至当前登录账号 req.userId）
+router.get("/files", async (req, res) => {
+  try {
+    const files = await listClientFiles(req.userId);
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ ok: true, data: files });
+  } catch (error) {
+    res.status(error.statusCode || 400).json({ ok: false, error: error.message || "企业资料列表读取失败" });
+  }
+});
+
+router.post("/files", async (req, res) => {
+  try {
+    const rawFileName = req.get("x-file-name") || req.query.fileName || "";
+    const uploaded = await streamUploadClientFile({
+      stream: req,
+      clientUserId: req.userId,
+      rawFileName,
+      uploadedBy: req.actorUserId || req.userId,
+      uploadedByName: req.account?.display_name || req.account?.company_name || req.username || "",
+    });
+    res.status(201).json({ ok: true, data: uploaded });
+  } catch (error) {
+    res.status(error.statusCode || 400).json({ ok: false, code: error.code, error: error.message || "文件上传失败" });
+  }
+});
+
+router.get("/files/:fileId/download", async (req, res) => {
+  try {
+    const { record, absPath } = await resolveClientFileForDownload({
+      fileId: req.params.fileId,
+      clientUserId: req.userId,
+    });
+    const inline = req.query.inline === "1" && record.file_ext === ".pdf";
+    res.setHeader("Content-Type", record.mime_type || "application/octet-stream");
+    res.setHeader("Content-Length", String(record.file_size || 0));
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("Content-Disposition", `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(record.file_name)}`);
+    fs.createReadStream(absPath).pipe(res);
+  } catch (error) {
+    res.status(error.statusCode || 404).json({ ok: false, error: error.message || "文件下载失败" });
+  }
+});
+
+router.delete("/files/:fileId", async (req, res) => {
+  try {
+    const deleted = await deleteClientFile({
+      fileId: req.params.fileId,
+      clientUserId: req.userId,
+    });
+    res.json({ ok: true, data: deleted });
+  } catch (error) {
+    res.status(error.statusCode || 400).json({ ok: false, error: error.message || "文件删除失败" });
   }
 });
 

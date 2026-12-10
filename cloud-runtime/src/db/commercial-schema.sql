@@ -73,6 +73,23 @@ CREATE TABLE IF NOT EXISTS system_settings (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS client_files (
+  id BIGSERIAL PRIMARY KEY,
+  client_user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  file_name VARCHAR(255) NOT NULL,
+  file_ext VARCHAR(16) NOT NULL,
+  mime_type VARCHAR(120) NOT NULL DEFAULT 'application/octet-stream',
+  file_size BIGINT NOT NULL DEFAULT 0,
+  sha256 VARCHAR(64) NOT NULL DEFAULT '',
+  storage_rel_path TEXT NOT NULL,
+  uploaded_by INT REFERENCES users(id) ON DELETE SET NULL,
+  uploaded_by_name VARCHAR(120) NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_client_files_client_created
+  ON client_files (client_user_id, created_at DESC);
+
 INSERT INTO home_announcements (kind, badge, title, summary, content, pinned, published, sort_order)
 SELECT 'promo', '推荐', '2026 年度 ESG 报告智能填报指南', '上传企业经营资料后，推荐使用“一键批量生成”快速完成 192 项合规初稿撰写与核验。',
   '欢迎使用金言玉策 ESG 智能报告工作台。\n\n快速上手三步走：\n1. 进入左侧「ESG 报告填写」，点击顶部「企业资料分析」上传企业制度、年报或数据台账，确认企业主体信息；\n2. 在右侧 AI 填报助手中点击「开始生成」，系统将按财政部基本准则、沪深北交易所指引与 GRI/IFRS S1/S2 自动核查证据并生成披露正文；\n3. 审阅修改后即可预览打印或导出规范 Word 报告。如需开通完整导出与不限次生成权限，请联系您的专属顾问或客服解锁。',

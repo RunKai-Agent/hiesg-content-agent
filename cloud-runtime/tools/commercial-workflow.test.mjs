@@ -1,9 +1,18 @@
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
+import { Readable } from "node:stream";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { createClientAccountsBatch, generateInitialClientPassword, parseContactAccountIdentifier } from "../src/service/auth-service.mjs";
+import {
+  deleteClientFile,
+  resolveClientFileForDownload,
+  sanitizeClientFileName,
+  streamUploadClientFile,
+  validateFileMagicHeader,
+} from "../src/service/client-file-service.mjs";
 import {
   checkClientExportAccess,
   consumeClientTrialGenerate,
@@ -352,4 +361,123 @@ test("全员工共享客户池契约：每个员工账号均可查看、进入�
   assert.match(appSrc, /function openBatchCreateClientsModal/);
   assert.match(appSrc, /\/api\/staff\/clients\/batch/);
   assert.match(accountCenterSrc, /company_name/);
+});
+
+test("客户专属文件库：原生流式上传（doc/docx/pdf）、魔数头校验、30MB 限流、归属隔离与磁盘清理", async () => {
+  assert.equal(sanitizeClientFileName("2026%20ESG%E5%B9%B4%E6%8A%A5.PDF").ext, ".pdf");
+  assert.throws(() => sanitizeClientFileName("avatar.png"), /仅支持上传/);
+  assert.equal(validateFileMagicHeader(".pdf", Buffer.from("%PDF-1.7\nhello")), true);
+  assert.equal(validateFileMagicHeader(".pdf", Buffer.from("not a pdf file!!")), false);
+  assert.equal(validateFileMagicHeader(".docx", Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x06, 0x00])), true);
+  assert.equal(validateFileMagicHeader(".doc", Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])), true);
+
+  const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), "hiesg-client-files-"));
+  const storedRows = [];
+  let nextFileId = 1;
+  const fakePool = {
+    async query(sql, params = []) {
+      const q = String(sql);
+      if (/INSERT INTO client_files/i.test(q)) {
+        const row = {
+          id: nextFileId++,
+          client_user_id: params[0],
+          file_name: params[1],
+          file_ext: params[2],
+          mime_type: params[3],
+          file_size: params[4],
+          sha256: params[5],
+          storage_rel_path: params[6],
+          uploaded_by: params[7],
+          uploaded_by_name: params[8],
+          created_at: new Date().toISOString(),
+        };
+        storedRows.push(row);
+        return { rows: [row] };
+      }
+      if (/SELECT .* FROM client_files WHERE id = \$1/i.test(q)) {
+        const hit = storedRows.find(r => r.id === Number(params[0]) && (params.length < 2 || r.client_user_id === Number(params[1])));
+        return { rows: hit ? [hit] : [] };
+      }
+      if (/DELETE FROM client_files WHERE id = \$1/i.test(q)) {
+        const idx = storedRows.findIndex(r => r.id === Number(params[0]) && (params.length < 2 || r.client_user_id === Number(params[1])));
+        if (idx < 0) return { rows: [] };
+        const [removed] = storedRows.splice(idx, 1);
+        return { rows: [removed] };
+      }
+      return { rows: [] };
+    },
+  };
+
+  try {
+    const pdfPayload = Buffer.from("%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n");
+    const uploaded = await streamUploadClientFile({
+      stream: Readable.from([pdfPayload.subarray(0, 10), pdfPayload.subarray(10)]),
+      clientUserId: 101,
+      rawFileName: encodeURIComponent("荣晟达2026年报.pdf"),
+      uploadedBy: 2,
+      uploadedByName: "张顾问",
+      pool: fakePool,
+      storageRoot: tmpRoot,
+    });
+    assert.equal(uploaded.file_name, "荣晟达2026年报.pdf");
+    assert.equal(uploaded.file_size, pdfPayload.length);
+    assert.equal(uploaded.sha256.length, 64);
+
+    // 伪装文件头被拦截
+    await assert.rejects(
+      () => streamUploadClientFile({
+        stream: Readable.from([Buffer.from("this is plain text pretending to be pdf")]),
+        clientUserId: 101,
+        rawFileName: "fake.pdf",
+        pool: fakePool,
+        storageRoot: tmpRoot,
+      }),
+      err => err.code === "INVALID_FILE_CONTENT" && err.statusCode === 400,
+    );
+
+    // 超限流式拦截返回 413
+    await assert.rejects(
+      () => streamUploadClientFile({
+        stream: Readable.from([Buffer.from("%PDF-1.7\n"), Buffer.alloc(2048, 0x41)]),
+        clientUserId: 101,
+        rawFileName: "huge.pdf",
+        maxBytes: 1024,
+        pool: fakePool,
+        storageRoot: tmpRoot,
+      }),
+      err => err.code === "FILE_TOO_LARGE" && err.statusCode === 413,
+    );
+
+    // 归属隔离：客户 102 无法下载客户 101 的文件
+    await assert.rejects(
+      () => resolveClientFileForDownload({ fileId: uploaded.id, clientUserId: 102, pool: fakePool, storageRoot: tmpRoot }),
+      err => err.statusCode === 404,
+    );
+    const resolved = await resolveClientFileForDownload({ fileId: uploaded.id, clientUserId: 101, pool: fakePool, storageRoot: tmpRoot });
+    assert.equal((await fs.readFile(resolved.absPath)).equals(pdfPayload), true);
+
+    // 删除后物理文件同步清理
+    await deleteClientFile({ fileId: uploaded.id, clientUserId: 101, pool: fakePool, storageRoot: tmpRoot });
+    await assert.rejects(() => fs.access(resolved.absPath));
+  } finally {
+    await fs.rm(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test("弹窗 UI 重构与侧边栏独立资料页契约：清除 ◇ 简单菱形、使用 SVG 图标徽章、客户与员工均设侧边栏资料页", async () => {
+  const [appSrc, roleCss, staffSrc, accountSrc] = await Promise.all([
+    fs.readFile(path.join(ROOT, "outputs", "app.js"), "utf8"),
+    fs.readFile(path.join(ROOT, "outputs", "role-home.css"), "utf8"),
+    fs.readFile(path.join(ROOT, "src", "routes", "staff.mjs"), "utf8"),
+    fs.readFile(path.join(ROOT, "src", "routes", "account.mjs"), "utf8"),
+  ]);
+
+  assert.doesNotMatch(appSrc, /◇/);
+  assert.match(appSrc, /id="homeClientFiles"/);
+  assert.match(appSrc, /async function renderClientFilesPage/);
+  assert.match(appSrc, /cj-modal-icon-badge/);
+  assert.match(appSrc, /uploadClientFileStream/);
+  assert.match(roleCss, /\.cf-vault-layout/);
+  assert.match(staffSrc, /router\.post\("\/clients\/:clientId\/files"/);
+  assert.match(accountSrc, /router\.post\("\/files"/);
 });

@@ -1,7 +1,14 @@
+import fs from "node:fs";
 import { Router } from "express";
 import POOL from "../db/pool.mjs";
 import { authMiddleware, staffMiddleware } from "../middleware/auth.mjs";
 import { createClientAccount, createClientAccountsBatch, issueClientWorkspaceToken } from "../service/auth-service.mjs";
+import {
+  deleteClientFile,
+  listClientFiles,
+  resolveClientFileForDownload,
+  streamUploadClientFile,
+} from "../service/client-file-service.mjs";
 import {
   createAnnouncement,
   deleteAnnouncement,
@@ -22,21 +29,24 @@ router.use(authMiddleware, staffMiddleware);
 // Shared overview exposes progress and usage counts, not report contents or fees.
 router.get("/shared-overview", async (_req, res) => {
   try {
-    const [clients, reports, filings, inputs, tables, calls, templates] = await Promise.all([
+    const [clients, reports, filings, inputs, tables, calls, filesCount, templates] = await Promise.all([
       POOL.query("SELECT id, username, order_label, company_name, account_status, export_unlocked, unlocked_at, trial_generate_used FROM users WHERE role='client' ORDER BY created_at DESC, username, id"),
       POOL.query("SELECT r.id, r.user_id, r.name, r.company_name, r.report_year, r.updated_at FROM reports r JOIN users u ON u.id=r.user_id WHERE u.role='client' AND r.status <> 'archived' ORDER BY r.updated_at DESC"),
       POOL.query("SELECT f.report_id, f.item_id, f.page_index, f.content FROM filing_data f JOIN reports r ON r.id=f.report_id JOIN users u ON u.id=r.user_id WHERE u.role='client' AND r.status <> 'archived'"),
       POOL.query("SELECT i.report_id, i.item_id, i.question_label, i.answer FROM report_inputs i JOIN reports r ON r.id=i.report_id JOIN users u ON u.id=r.user_id WHERE u.role='client' AND r.status <> 'archived'"),
       POOL.query("SELECT t.report_id, t.item_id, t.table_data FROM report_tables t JOIN reports r ON r.id=t.report_id JOIN users u ON u.id=r.user_id WHERE u.role='client' AND r.status <> 'archived'"),
       POOL.query("SELECT l.user_id, COUNT(*)::INT AS call_count FROM usage_logs l JOIN users u ON u.id=l.user_id WHERE u.role='client' GROUP BY l.user_id"),
+      POOL.query("SELECT client_user_id, COUNT(*)::INT AS file_count FROM client_files GROUP BY client_user_id").catch(() => ({ rows: [] })),
       getTemplateItems(),
     ]);
     const group = (rows, key) => rows.reduce((map, row) => { const id = String(row[key]); if (!map.has(id)) map.set(id, []); map.get(id).push(row); return map; }, new Map());
     const reportByUser = group(reports.rows, 'user_id'), filingByReport = group(filings.rows, 'report_id');
     const inputsByReport = group(inputs.rows, 'report_id'), tablesByReport = group(tables.rows, 'report_id');
     const callsByUser = new Map(calls.rows.map(row => [String(row.user_id), row.call_count]));
+    const filesByUser = new Map((filesCount.rows || []).map(row => [String(row.client_user_id), row.file_count]));
     const data = clients.rows.map(client => ({
       ...client, ai_call_count: callsByUser.get(String(client.id)) || 0,
+      file_count: filesByUser.get(String(client.id)) || 0,
       reports: (reportByUser.get(String(client.id)) || []).map(report => ({
         ...report, progress: calculateDashboardProgress({ templates, rows: filingByReport.get(String(report.id)) || [], inputs: inputsByReport.get(String(report.id)) || [], tables: tablesByReport.get(String(report.id)) || [] }),
       })),
@@ -169,6 +179,68 @@ router.post("/clients/:clientId/unlock", async (req, res) => {
     res.json({ ok: true, data: client });
   } catch (error) {
     res.status(400).json({ ok: false, error: error.message || "解锁操作失败" });
+  }
+});
+
+// 客户专属文件库（doc / docx / pdf，原生流式直落盘，全员工共享可见）
+router.get("/clients/:clientId/files", async (req, res) => {
+  try {
+    const clientId = Number(req.params.clientId);
+    const check = await POOL.query("SELECT id FROM users WHERE id = $1 AND role = 'client'", [clientId]);
+    if (!check.rows[0]) return res.status(404).json({ ok: false, error: "客户账号不存在" });
+    const files = await listClientFiles(clientId);
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ ok: true, data: files });
+  } catch (error) {
+    res.status(error.statusCode || 400).json({ ok: false, error: error.message || "文件列表读取失败" });
+  }
+});
+
+router.post("/clients/:clientId/files", async (req, res) => {
+  try {
+    const clientId = Number(req.params.clientId);
+    const check = await POOL.query("SELECT id FROM users WHERE id = $1 AND role = 'client'", [clientId]);
+    if (!check.rows[0]) return res.status(404).json({ ok: false, error: "客户账号不存在" });
+    const rawFileName = req.get("x-file-name") || req.query.fileName || "";
+    const uploaded = await streamUploadClientFile({
+      stream: req,
+      clientUserId: clientId,
+      rawFileName,
+      uploadedBy: req.userId,
+      uploadedByName: req.account?.display_name || req.username || "",
+    });
+    res.status(201).json({ ok: true, data: uploaded });
+  } catch (error) {
+    res.status(error.statusCode || 400).json({ ok: false, code: error.code, error: error.message || "文件上传失败" });
+  }
+});
+
+router.get("/clients/:clientId/files/:fileId/download", async (req, res) => {
+  try {
+    const { record, absPath } = await resolveClientFileForDownload({
+      fileId: req.params.fileId,
+      clientUserId: Number(req.params.clientId),
+    });
+    const inline = req.query.inline === "1" && record.file_ext === ".pdf";
+    res.setHeader("Content-Type", record.mime_type || "application/octet-stream");
+    res.setHeader("Content-Length", String(record.file_size || 0));
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("Content-Disposition", `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(record.file_name)}`);
+    fs.createReadStream(absPath).pipe(res);
+  } catch (error) {
+    res.status(error.statusCode || 404).json({ ok: false, error: error.message || "文件下载失败" });
+  }
+});
+
+router.delete("/clients/:clientId/files/:fileId", async (req, res) => {
+  try {
+    const deleted = await deleteClientFile({
+      fileId: req.params.fileId,
+      clientUserId: Number(req.params.clientId),
+    });
+    res.json({ ok: true, data: deleted });
+  } catch (error) {
+    res.status(error.statusCode || 400).json({ ok: false, error: error.message || "文件删除失败" });
   }
 });
 

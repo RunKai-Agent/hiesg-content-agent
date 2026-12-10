@@ -1,7 +1,7 @@
 import { Router } from "express";
 import POOL from "../db/pool.mjs";
 import { authMiddleware, staffMiddleware } from "../middleware/auth.mjs";
-import { createClientAccount, issueClientWorkspaceToken } from "../service/auth-service.mjs";
+import { createClientAccount, createClientAccountsBatch, issueClientWorkspaceToken } from "../service/auth-service.mjs";
 import {
   createAnnouncement,
   deleteAnnouncement,
@@ -71,6 +71,7 @@ router.get("/clients", async (req, res) => {
         WHERE u.role = 'client'
         GROUP BY u.id ORDER BY u.created_at DESC, u.username`,
     );
+    res.setHeader("Cache-Control", "no-store");
     res.json({ ok: true, data: result.rows });
   } catch {
     res.status(500).json({ ok: false, error: "客户列表暂时无法读取" });
@@ -114,6 +115,42 @@ router.post("/clients", async (req, res) => {
     const status = /duplicate key|unique/i.test(String(error?.message || "")) ? 409 : 400;
     const message = status === 409 ? "该客户名称已存在，请换一个名称" : (error.message || "创建客户失败");
     res.status(status).json({ ok: false, error: message });
+  }
+});
+
+router.post("/clients/batch", async (req, res) => {
+  try {
+    const summary = await createClientAccountsBatch({
+      items: req.body?.items,
+      managerUserId: req.userId,
+      defaultPassword: req.body?.defaultPassword || "",
+      autoGeneratePassword: req.body?.autoGeneratePassword !== false,
+      tokenBudget: 500000,
+      billingLimit: 100,
+      exportUnlocked: false,
+    });
+
+    if (summary.created.length > 0) {
+      const previewNames = summary.created.slice(0, 5).map(r => r.companyName || r.username).join("、");
+      const moreSuffix = summary.created.length > 5 ? ` 等共 ${summary.created.length} 家企业` : `（共 ${summary.created.length} 家）`;
+      await Promise.all([
+        ...summary.created.map(row => notifyUser(row.client.id, {
+          category: "welcome",
+          title: "欢迎使用金言玉策 ESG 智能工作台",
+          body: "您当前享有 1 次免费生成试用机会（推荐使用右侧批量一键生成体验整份报告）。如需导出 Word、预览打印或不限次生成，请联系专属客服解锁。",
+        }).catch(() => {})),
+        notifyStaffAndOwners({
+          category: "client",
+          title: `已批量创建 ${summary.created.length} 个客户账号`,
+          body: `由 ${req.username} 批量创建：${previewNames}${moreSuffix}。所有员工账号均可查看、进入填报或一键解锁。`,
+          meta: { batchCount: summary.created.length, createdBy: req.userId },
+        }).catch(() => {}),
+      ]);
+    }
+
+    res.status(summary.createdCount > 0 ? 201 : 200).json({ ok: true, data: summary });
+  } catch (error) {
+    res.status(400).json({ ok: false, error: error.message || "批量创建客户失败" });
   }
 });
 
@@ -210,7 +247,7 @@ router.post("/clients/:clientId/workspace", async (req, res) => {
       [clientId],
     );
     const client = result.rows[0];
-    if (!client) return res.status(403).json({ ok: false, error: "该客户不在你的负责范围内，或工作区已停用" });
+    if (!client) return res.status(403).json({ ok: false, error: "客户不存在或工作区已停用" });
     res.json({ ok: true, data: { client, token: issueClientWorkspaceToken(req.userId, client.id) } });
   } catch {
     res.status(500).json({ ok: false, error: "客户工作区暂时无法进入" });

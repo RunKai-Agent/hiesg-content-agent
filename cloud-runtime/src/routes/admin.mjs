@@ -670,7 +670,7 @@ router.get("/team", adminMiddleware, async (_req, res) => {
 
 router.post("/team/staff", adminMiddleware, async (req, res) => {
   try {
-    const user = await createStaffUser({ username: req.body?.username, password: req.body?.password });
+    const user = await createStaffUser({ username: req.body?.username, password: req.body?.password, displayName: req.body?.displayName });
     res.status(201).json({ ok: true, data: user });
   } catch (error) { res.status(400).json({ ok: false, error: error.message }); }
 });

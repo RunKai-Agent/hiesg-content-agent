@@ -22,6 +22,7 @@ router.get("/overview", async (req, res) => {
       const result = await POOL.query(
         "SELECT id, username, order_label, company_name, account_status, export_unlocked, trial_generate_used FROM users WHERE role = 'client' ORDER BY created_at DESC, username",
       );
+      res.setHeader("Cache-Control", "no-store");
       return res.json({ ok: true, data: { account: { username: req.username, role: "staff", account_status: req.account.account_status }, clients: result.rows } });
     }
     const data = await getAccountOverview(req.userId);

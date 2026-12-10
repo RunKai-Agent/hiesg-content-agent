@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { parseContactAccountIdentifier } from "../src/service/auth-service.mjs";
+import { createClientAccountsBatch, generateInitialClientPassword, parseContactAccountIdentifier } from "../src/service/auth-service.mjs";
 import {
   checkClientExportAccess,
   consumeClientTrialGenerate,
@@ -247,4 +247,107 @@ test("前端契约：运营配置迁至员工侧边栏、双模式登录、顶�
   assert.match(roleCss, /#f6f4ef/);
   assert.match(roleCss, /#1e4d45/);
   assert.match(wbCss, /overflow-y: auto !important/);
+});
+
+test("批量创建公司账号：支持自动密码/统一密码/独立密码、批内与库内去重、部分失败隔离与上限拦截", async () => {
+  const existingUsers = [
+    { id: 1, username: "13900000001", phone: "13900000001", email: "", role: "client", company_name: "已有企业" },
+  ];
+  let nextId = 200;
+  const fakePool = {
+    async query(sql, params = []) {
+      const q = String(sql);
+      if (/SELECT id FROM users/i.test(q)) {
+        const [uname, phone, email] = params;
+        const hit = existingUsers.find(u => u.username === uname || (phone && u.phone === phone) || (email && u.email.toLowerCase() === email.toLowerCase()));
+        return { rows: hit ? [{ id: hit.id }] : [] };
+      }
+      if (/INSERT INTO users/i.test(q)) {
+        const row = {
+          id: nextId++,
+          username: params[0],
+          role: "client",
+          account_status: "active",
+          manager_user_id: params[2],
+          token_budget: params[3],
+          billing_limit: params[4],
+          order_label: params[5],
+          login_enabled: params[6],
+          company_name: params[7],
+          phone: params[8],
+          email: params[9],
+          export_unlocked: params[10],
+          trial_generate_used: 0,
+        };
+        existingUsers.push(row);
+        return { rows: [row] };
+      }
+      return { rows: [] };
+    },
+  };
+
+  const pwd = generateInitialClientPassword(10);
+  assert.equal(pwd.length, 10);
+  assert.match(pwd, /[A-Z]/);
+  assert.match(pwd, /[a-z]/);
+  assert.match(pwd, /\d/);
+
+  const summary = await createClientAccountsBatch({
+    managerUserId: 12,
+    defaultPassword: "",
+    autoGeneratePassword: true,
+    pool: fakePool,
+    hashPasswordFn: async raw => `hash:${raw}`,
+    items: [
+      { companyName: "绿水青山环保有限公司", username: "13800138011", password: "", orderLabel: "2026ESG" },
+      { companyName: "明月松间新能源股份", username: "ESG@MingYue.com", password: "CustomPwd88", orderLabel: "2026ESG" },
+      { companyName: "重复账号测试企业", username: "+86 138-0013-8011", password: "" },
+      { companyName: "已存在企业冲突", username: "13900000001", password: "" },
+      { companyName: "非法账号企业", username: "not_a_phone_or_email", password: "" },
+      { companyName: "A", username: "13800138012", password: "" },
+    ],
+  });
+
+  assert.equal(summary.total, 6);
+  assert.equal(summary.createdCount, 2);
+  assert.equal(summary.failedCount, 4);
+  assert.equal(summary.created[0].client.company_name, "绿水青山环保有限公司");
+  assert.equal(summary.created[0].client.username, "13800138011");
+  assert.equal(summary.created[0].client.export_unlocked, false);
+  assert.equal(summary.created[0].initialPassword.length, 10);
+  assert.equal(summary.created[1].client.username, "esg@mingyue.com");
+  assert.equal(summary.created[1].initialPassword, "CustomPwd88");
+  assert.match(summary.failed[0].error, /重复/);
+  assert.match(summary.failed[1].error, /已被注册/);
+  assert.match(summary.failed[2].error, /手机号或合法邮箱/);
+  assert.match(summary.failed[3].error, /至少 2 个字/);
+
+  await assert.rejects(
+    () => createClientAccountsBatch({ items: Array.from({ length: 101 }, () => ({ companyName: "企业", username: "13800138099" })), pool: fakePool }),
+    /最多批量创建 100/,
+  );
+});
+
+test("全员工共享客户池契约：每个员工账号均可查看、进入、解锁所有公司账号，不受 manager_user_id 隔离", async () => {
+  const [staffRouteSrc, accountRouteSrc, authMwSrc, commercialSvcSrc, appSrc, accountCenterSrc] = await Promise.all([
+    fs.readFile(path.join(ROOT, "src", "routes", "staff.mjs"), "utf8"),
+    fs.readFile(path.join(ROOT, "src", "routes", "account.mjs"), "utf8"),
+    fs.readFile(path.join(ROOT, "src", "middleware", "auth.mjs"), "utf8"),
+    fs.readFile(path.join(ROOT, "src", "service", "commercial-service.mjs"), "utf8"),
+    fs.readFile(path.join(ROOT, "outputs", "app.js"), "utf8"),
+    fs.readFile(path.join(ROOT, "outputs", "account-center.js"), "utf8"),
+  ]);
+
+  // 1. 员工路由所有查询/进入/解锁接口均不按 manager_user_id 过滤，且包含批量建号入口
+  assert.match(staffRouteSrc, /router\.post\("\/clients\/batch"/);
+  assert.doesNotMatch(staffRouteSrc, /WHERE[^\n]*manager_user_id/i);
+  assert.doesNotMatch(accountRouteSrc, /manager_user_id/i);
+  assert.doesNotMatch(authMwSrc, /manager_user_id/i);
+  assert.doesNotMatch(commercialSvcSrc, /manager_user_id/i);
+
+  // 2. 前端首页暴露批量新建按钮与弹窗，且进入工作区时实时同步共享客户列表
+  assert.match(appSrc, /id="staffBatchCreateBtn"/);
+  assert.match(appSrc, /function openBatchCreateClientsModal/);
+  assert.match(appSrc, /\/api\/staff\/clients\/batch/);
+  assert.match(accountCenterSrc, /company_name/);
 });

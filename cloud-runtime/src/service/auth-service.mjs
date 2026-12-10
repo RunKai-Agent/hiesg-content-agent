@@ -70,8 +70,8 @@ export async function createStaffUser({ username, password, displayName = "" }) 
   return result.rows[0];
 }
 
-export async function createClientAccount({ username, password, managerUserId, tokenBudget = 500000, billingLimit = 100, orderLabel = "", companyName = "", exportUnlocked = false }) {
-  if (!JWT_SECRET) throw new Error("服务端未配置 JWT_SECRET");
+export async function createClientAccount({ username, password, managerUserId, tokenBudget = 500000, billingLimit = 100, orderLabel = "", companyName = "", exportUnlocked = false, pool = POOL, hashPasswordFn = null }) {
+  if (!JWT_SECRET && pool === POOL) throw new Error("服务端未配置 JWT_SECRET");
   const contact = parseContactAccountIdentifier(username);
   if (!contact) throw new Error("客户登录账号必须为 11 位手机号或合法邮箱地址");
   const managerId = Number(managerUserId) || null;
@@ -80,15 +80,146 @@ export async function createClientAccount({ username, password, managerUserId, t
   const limit = Number(billingLimit);
   if (!Number.isSafeInteger(budget) || budget < 1 || budget > 1000000000) throw new Error("令牌额度须为 1–10 亿的整数");
   if (!Number.isFinite(limit) || limit < 0 || limit > 100000000) throw new Error("计费上限无效");
-  const hash = await bcrypt.hash(password || crypto.randomBytes(48).toString("hex"), SALT_ROUNDS);
+  const rawPwd = password || crypto.randomBytes(48).toString("hex");
+  const hash = hashPasswordFn ? await hashPasswordFn(rawPwd) : await bcrypt.hash(rawPwd, SALT_ROUNDS);
   const resolvedCompany = String(companyName || "").trim().slice(0, 160) || contact.normalized;
-  const result = await POOL.query(
+  const result = await pool.query(
     `INSERT INTO users (username, password_hash, role, account_status, manager_user_id, login_enabled, token_budget, billing_limit, order_label, company_name, phone, email, export_unlocked, trial_generate_used)
      VALUES ($1, $2, 'client', 'active', $3, $7, $4, $5, $6, $8, $9, $10, $11, 0)
      RETURNING id, username, role, account_status, manager_user_id, token_budget, billing_limit, order_label, company_name, phone, email, export_unlocked, trial_generate_used`,
     [contact.normalized, hash, managerId, budget, limit, String(orderLabel || "").trim().slice(0, 160), Boolean(password), resolvedCompany, contact.phone, contact.email, Boolean(exportUnlocked)],
   );
   return result.rows[0];
+}
+
+export const MAX_BATCH_CLIENT_ACCOUNTS = 100;
+
+export function generateInitialClientPassword(length = 10) {
+  const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const lower = "abcdefghjkmnpqrstuvwxyz";
+  const digits = "23456789";
+  const all = upper + lower + digits;
+  const len = Math.max(8, Math.min(24, Number(length) || 10));
+  const chars = [
+    upper[crypto.randomInt(upper.length)],
+    lower[crypto.randomInt(lower.length)],
+    digits[crypto.randomInt(digits.length)],
+  ];
+  while (chars.length < len) chars.push(all[crypto.randomInt(all.length)]);
+  for (let i = chars.length - 1; i > 0; i -= 1) {
+    const j = crypto.randomInt(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join("");
+}
+
+export async function createClientAccountsBatch({
+  items = [],
+  managerUserId = null,
+  defaultPassword = "",
+  autoGeneratePassword = true,
+  tokenBudget = 500000,
+  billingLimit = 100,
+  exportUnlocked = false,
+  pool = POOL,
+  hashPasswordFn = null,
+} = {}) {
+  if (!Array.isArray(items) || items.length === 0) {
+    throw new Error("请至少填写一条客户账号记录");
+  }
+  if (items.length > MAX_BATCH_CLIENT_ACCOUNTS) {
+    throw new Error(`单次最多批量创建 ${MAX_BATCH_CLIENT_ACCOUNTS} 个客户账号`);
+  }
+  const sharedPwd = String(defaultPassword || "").trim();
+  if (sharedPwd && sharedPwd.length < 8) {
+    throw new Error("统一初始密码至少 8 位");
+  }
+
+  const seenInBatch = new Set();
+  const results = [];
+
+  for (let i = 0; i < items.length; i += 1) {
+    const raw = items[i] || {};
+    const companyName = String(raw.companyName || raw.company_name || "").trim().slice(0, 160);
+    const rawUsername = String(raw.username || raw.account || "").trim();
+    const rowPwd = String(raw.password || "").trim();
+    const orderLabel = String(raw.orderLabel || raw.order_label || "").trim().slice(0, 160);
+
+    if (!companyName || companyName.length < 2) {
+      results.push({ index: i + 1, ok: false, companyName, username: rawUsername, orderLabel, error: "企业 / 客户名称至少 2 个字" });
+      continue;
+    }
+    const contact = parseContactAccountIdentifier(rawUsername);
+    if (!contact) {
+      results.push({ index: i + 1, ok: false, companyName, username: rawUsername, orderLabel, error: "登录账号须为 11 位手机号或合法邮箱" });
+      continue;
+    }
+    if (seenInBatch.has(contact.normalized)) {
+      results.push({ index: i + 1, ok: false, companyName, username: contact.normalized, orderLabel, error: "本次批量列表中存在重复账号" });
+      continue;
+    }
+    seenInBatch.add(contact.normalized);
+
+    let effectivePassword = rowPwd || sharedPwd;
+    if (!effectivePassword && autoGeneratePassword) {
+      effectivePassword = generateInitialClientPassword(10);
+    }
+    if (!effectivePassword || effectivePassword.length < 8) {
+      results.push({ index: i + 1, ok: false, companyName, username: contact.normalized, orderLabel, error: "初始密码至少 8 位" });
+      continue;
+    }
+
+    try {
+      const existing = await pool.query(
+        `SELECT id FROM users
+          WHERE username = $1
+             OR ($2 <> '' AND phone = $2)
+             OR ($3 <> '' AND lower(email) = lower($3))
+          LIMIT 1`,
+        [contact.normalized, contact.phone, contact.email],
+      );
+      if (existing.rows.length > 0) {
+        results.push({ index: i + 1, ok: false, companyName, username: contact.normalized, orderLabel, error: "该手机号或邮箱已被注册" });
+        continue;
+      }
+
+      const client = await createClientAccount({
+        username: contact.normalized,
+        password: effectivePassword,
+        managerUserId,
+        tokenBudget,
+        billingLimit,
+        orderLabel,
+        companyName,
+        exportUnlocked,
+        pool,
+        hashPasswordFn,
+      });
+      results.push({
+        index: i + 1,
+        ok: true,
+        companyName: client.company_name || companyName,
+        username: client.username,
+        orderLabel: client.order_label || orderLabel,
+        initialPassword: effectivePassword,
+        client,
+      });
+    } catch (error) {
+      const msg = /duplicate key|unique/i.test(String(error?.message || "")) ? "该手机号或邮箱已被注册" : (error?.message || "创建失败");
+      results.push({ index: i + 1, ok: false, companyName, username: contact.normalized, orderLabel, error: msg });
+    }
+  }
+
+  const created = results.filter(r => r.ok);
+  const failed = results.filter(r => !r.ok);
+  return {
+    total: results.length,
+    createdCount: created.length,
+    failedCount: failed.length,
+    created,
+    failed,
+    results,
+  };
 }
 
 export async function updateClientAccount(userId, { managerUserId, accountStatus, tokenBudget, billingLimit, orderLabel } = {}) {

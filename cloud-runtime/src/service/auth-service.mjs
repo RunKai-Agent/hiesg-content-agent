@@ -6,6 +6,7 @@ import POOL from "../db/pool.mjs";
 const JWT_SECRET = process.env.JWT_SECRET || (process.env.NODE_ENV === "production" ? "" : "hiesg-local-development-only");
 const JWT_EXPIRE = process.env.JWT_EXPIRE || "24h";
 const SALT_ROUNDS = 10;
+const BATCH_SALT_ROUNDS = 8;
 
 export async function register(username, password) {
   throw new Error("自助注册已关闭，请联系工作人员创建订单账号");
@@ -137,6 +138,7 @@ export async function createClientAccountsBatch({
 
   const seenInBatch = new Set();
   const results = [];
+  const candidates = [];
 
   for (let i = 0; i < items.length; i += 1) {
     const raw = items[i] || {};
@@ -168,21 +170,47 @@ export async function createClientAccountsBatch({
       results.push({ index: i + 1, ok: false, companyName, username: contact.normalized, orderLabel, error: "初始密码至少 8 位" });
       continue;
     }
+    candidates.push({ index: i + 1, companyName, contact, effectivePassword, orderLabel });
+  }
+
+  // 一次批量查重，避免在 2核2G 主机上产生 100 次串行 SELECT
+  const existingUsernames = new Set();
+  const existingPhones = new Set();
+  const existingEmails = new Set();
+  if (candidates.length > 0) {
+    const usernames = candidates.map(c => c.contact.normalized);
+    const phones = candidates.map(c => c.contact.phone).filter(Boolean);
+    const emails = candidates.map(c => c.contact.email).filter(Boolean);
+    const existingRes = await pool.query(
+      `SELECT username, phone, lower(email) AS email FROM users
+        WHERE username = ANY($1::text[])
+           OR (phone <> '' AND phone = ANY($2::text[]))
+           OR (email <> '' AND lower(email) = ANY($3::text[]))`,
+      [usernames, phones, emails],
+    );
+    for (const row of existingRes.rows || []) {
+      if (row.username) existingUsernames.add(String(row.username));
+      if (row.phone) existingPhones.add(String(row.phone));
+      if (row.email) existingEmails.add(String(row.email).toLowerCase());
+    }
+  }
+
+  const batchHasher = hashPasswordFn || (raw => bcrypt.hash(raw, BATCH_SALT_ROUNDS));
+
+  for (const cand of candidates) {
+    const { index, companyName, contact, effectivePassword, orderLabel } = cand;
+    if (
+      existingUsernames.has(contact.normalized)
+      || (contact.phone && existingPhones.has(contact.phone))
+      || (contact.email && existingEmails.has(contact.email))
+    ) {
+      results.push({ index, ok: false, companyName, username: contact.normalized, orderLabel, error: "该手机号或邮箱已被注册" });
+      continue;
+    }
 
     try {
-      const existing = await pool.query(
-        `SELECT id FROM users
-          WHERE username = $1
-             OR ($2 <> '' AND phone = $2)
-             OR ($3 <> '' AND lower(email) = lower($3))
-          LIMIT 1`,
-        [contact.normalized, contact.phone, contact.email],
-      );
-      if (existing.rows.length > 0) {
-        results.push({ index: i + 1, ok: false, companyName, username: contact.normalized, orderLabel, error: "该手机号或邮箱已被注册" });
-        continue;
-      }
-
+      // 每条间主动让出事件循环，避免纯 JS bcrypt 阻塞其他在线用户的请求
+      await new Promise(resolve => setImmediate(resolve));
       const client = await createClientAccount({
         username: contact.normalized,
         password: effectivePassword,
@@ -193,10 +221,13 @@ export async function createClientAccountsBatch({
         companyName,
         exportUnlocked,
         pool,
-        hashPasswordFn,
+        hashPasswordFn: batchHasher,
       });
+      existingUsernames.add(contact.normalized);
+      if (contact.phone) existingPhones.add(contact.phone);
+      if (contact.email) existingEmails.add(contact.email);
       results.push({
-        index: i + 1,
+        index,
         ok: true,
         companyName: client.company_name || companyName,
         username: client.username,
@@ -206,9 +237,11 @@ export async function createClientAccountsBatch({
       });
     } catch (error) {
       const msg = /duplicate key|unique/i.test(String(error?.message || "")) ? "该手机号或邮箱已被注册" : (error?.message || "创建失败");
-      results.push({ index: i + 1, ok: false, companyName, username: contact.normalized, orderLabel, error: msg });
+      results.push({ index, ok: false, companyName, username: contact.normalized, orderLabel, error: msg });
     }
   }
+
+  results.sort((a, b) => a.index - b.index);
 
   const created = results.filter(r => r.ok);
   const failed = results.filter(r => !r.ok);

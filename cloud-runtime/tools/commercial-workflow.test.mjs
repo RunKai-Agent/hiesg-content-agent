@@ -257,10 +257,12 @@ test("批量创建公司账号：支持自动密码/统一密码/独立密码、
   const fakePool = {
     async query(sql, params = []) {
       const q = String(sql);
-      if (/SELECT id FROM users/i.test(q)) {
-        const [uname, phone, email] = params;
-        const hit = existingUsers.find(u => u.username === uname || (phone && u.phone === phone) || (email && u.email.toLowerCase() === email.toLowerCase()));
-        return { rows: hit ? [{ id: hit.id }] : [] };
+      if (/SELECT username, phone, lower\(email\) AS email FROM users/i.test(q)) {
+        const [usernames, phones, emails] = params;
+        const rows = existingUsers
+          .filter(u => (usernames || []).includes(u.username) || (u.phone && (phones || []).includes(u.phone)) || (u.email && (emails || []).includes(u.email.toLowerCase())))
+          .map(u => ({ username: u.username, phone: u.phone, email: u.email.toLowerCase() }));
+        return { rows };
       }
       if (/INSERT INTO users/i.test(q)) {
         const row = {

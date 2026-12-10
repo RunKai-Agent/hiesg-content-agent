@@ -133,12 +133,20 @@ router.post("/clients/batch", async (req, res) => {
     if (summary.created.length > 0) {
       const previewNames = summary.created.slice(0, 5).map(r => r.companyName || r.username).join("、");
       const moreSuffix = summary.created.length > 5 ? ` 等共 ${summary.created.length} 家企业` : `（共 ${summary.created.length} 家）`;
+      const createdIds = summary.created.map(r => Number(r.client.id)).filter(Number.isInteger);
       await Promise.all([
-        ...summary.created.map(row => notifyUser(row.client.id, {
-          category: "welcome",
-          title: "欢迎使用金言玉策 ESG 智能工作台",
-          body: "您当前享有 1 次免费生成试用机会（推荐使用右侧批量一键生成体验整份报告）。如需导出 Word、预览打印或不限次生成，请联系专属客服解锁。",
-        }).catch(() => {})),
+        createdIds.length
+          ? POOL.query(
+            `INSERT INTO user_notifications (user_id, category, title, body, meta)
+             SELECT uid, 'welcome', $2, $3, '{}'::jsonb
+               FROM unnest($1::int[]) AS uid`,
+            [
+              createdIds,
+              "欢迎使用金言玉策 ESG 智能工作台",
+              "您当前享有 1 次免费生成试用机会（推荐使用右侧批量一键生成体验整份报告）。如需导出 Word、预览打印或不限次生成，请联系专属客服解锁。",
+            ],
+          ).catch(() => {})
+          : Promise.resolve(),
         notifyStaffAndOwners({
           category: "client",
           title: `已批量创建 ${summary.created.length} 个客户账号`,

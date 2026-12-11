@@ -7,7 +7,7 @@ import { getClauseCrosswalk, getTemplateItems } from "../templates/chengjian-tem
 import POOL from "../db/pool.mjs";
 import bcrypt from "bcryptjs";
 import { loadQualityTestArchive, qualityTestItem, qualityTestSnapshot } from "../service/quality-test-review.mjs";
-import { createManagedUser, deleteManagedUser, updateManagedUser, createStaffUser, createClientAccount, updateClientAccount, convertLegacyClient } from "../service/auth-service.mjs";
+import { createManagedUser, deleteManagedUser, updateManagedUser, createStaffUser, createClientAccount, decryptClientPassword, resetClientPassword, updateClientAccount, convertLegacyClient } from "../service/auth-service.mjs";
 import { createAnnouncement, deleteAnnouncement, getServiceQrConfig, listAnnouncements, notifyUser, saveServiceQrConfig, unlockClientAccount, updateAnnouncement } from "../service/commercial-service.mjs";
 
 const router = Router();
@@ -647,7 +647,7 @@ router.get("/team", adminMiddleware, async (_req, res) => {
                      FROM users s LEFT JOIN users c ON c.manager_user_id = s.id AND c.role = 'client'
                     WHERE s.role = 'staff' GROUP BY s.id ORDER BY s.username`),
       POOL.query(`SELECT c.id, c.username, c.order_label, c.company_name, c.account_status, c.manager_user_id,
-                          c.export_unlocked, c.unlocked_at, c.trial_generate_used,
+                          c.export_unlocked, c.unlocked_at, c.trial_generate_used, c.client_password_enc,
                           c.token_budget, c.billing_limit, c.billing_enabled,
                           COALESCE(usage.used_tokens, 0)::BIGINT AS used_tokens,
                           COALESCE(usage.total_cost, 0)::DECIMAL(12,4) AS total_cost,
@@ -662,7 +662,11 @@ router.get("/team", adminMiddleware, async (_req, res) => {
                      FROM users u LEFT JOIN reports r ON r.user_id = u.id
                     WHERE u.role = 'employee' GROUP BY u.id ORDER BY u.username`),
     ]);
-    res.json({ ok: true, data: { staff: staff.rows, clients: clients.rows, legacy: legacy.rows } });
+    const sanitizedClients = clients.rows.map(({ client_password_enc, ...row }) => ({
+      ...row,
+      client_password: decryptClientPassword(client_password_enc),
+    }));
+    res.json({ ok: true, data: { staff: staff.rows, clients: sanitizedClients, legacy: legacy.rows } });
   } catch (error) {
     res.status(500).json({ ok: false, error: `团队账号暂时无法读取：${error.message}` });
   }
@@ -694,14 +698,12 @@ router.post("/team/clients", adminMiddleware, async (req, res) => {
 });
 
 router.post("/team/clients/:clientId/login", adminMiddleware, async (req, res) => {
-  const id = Number(req.params.clientId), password = String(req.body?.password || '');
-  if (!Number.isSafeInteger(id) || id < 1 || password.length < 8 || password.length > 200) return res.status(400).json({ ok: false, error: '客户编号无效或密码少于8位' });
   try {
-    const hash = await bcrypt.hash(password, 10);
-    const result = await POOL.query("UPDATE users SET password_hash=$2, login_enabled=TRUE WHERE id=$1 AND role='client' RETURNING id", [id, hash]);
-    if (!result.rows.length) return res.status(404).json({ ok: false, error: '客户不存在' });
-    res.json({ ok: true, data: { id, login_enabled: true } });
-  } catch { res.status(500).json({ ok: false, error: '客户登录设置失败' }); }
+    const updated = await resetClientPassword(req.params.clientId, req.body?.password);
+    res.json({ ok: true, data: { id: updated.id, login_enabled: true, initial_password: updated.initial_password } });
+  } catch (error) {
+    res.status(400).json({ ok: false, error: error.message || "客户登录设置失败" });
+  }
 });
 
 router.patch("/team/clients/:clientId", adminMiddleware, async (req, res) => {

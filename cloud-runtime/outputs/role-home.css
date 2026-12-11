@@ -474,6 +474,18 @@
 /* 精细线性 SVG 图标基类 */
 .cj-svg-icon { width: 15px; height: 15px; flex: none; display: inline-block; vertical-align: -2px; }
 .home-row-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: nowrap; }
+.home-cred-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-top: 3px; font-size: 12px; color: var(--nc-muted); }
+.home-cred-acc { color: var(--nc-muted); }
+.home-cred-sep { color: #c7c1b4; }
+.home-cred-pwd { padding: 1px 6px; border-radius: 5px; background: #f3f0e8; border: 1px solid var(--nc-border); color: var(--nc-muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; letter-spacing: .04em; }
+.home-cred-pwd.is-visible { background: var(--nc-primary-soft); border-color: #c3dbd1; color: var(--nc-primary); font-weight: 600; user-select: all; }
+.home-cred-none { font-size: 11.5px; color: #9a968b; }
+.home-cred-btn { width: 22px; height: 22px; border: 0; border-radius: 5px; background: transparent; color: var(--nc-muted); cursor: pointer; display: inline-grid; place-items: center; padding: 0; transition: background .14s, color .14s; }
+.home-cred-btn:hover { background: var(--nc-primary-soft); color: var(--nc-primary); }
+.home-cred-btn .cj-svg-icon { width: 13px; height: 13px; }
+.home-cred-link { border: 0; background: transparent; color: var(--nc-bamboo); font-size: 11.5px; font-weight: 600; cursor: pointer; padding: 1px 4px; border-radius: 4px; }
+.home-cred-link:hover { background: var(--nc-primary-soft); color: var(--nc-primary); }
+.cj-reset-pwd-card { width: min(470px, 94vw); }
 
 /* 精装结构化弹窗（新建客户 / 批量新建共用骨架） */
 .cj-modal-card.cj-modal-refined {

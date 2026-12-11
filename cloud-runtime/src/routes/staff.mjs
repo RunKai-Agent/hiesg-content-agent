@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { Router } from "express";
 import POOL from "../db/pool.mjs";
 import { authMiddleware, staffMiddleware } from "../middleware/auth.mjs";
-import { createClientAccount, createClientAccountsBatch, issueClientWorkspaceToken } from "../service/auth-service.mjs";
+import { createClientAccount, createClientAccountsBatch, decryptClientPassword, issueClientWorkspaceToken, resetClientPassword } from "../service/auth-service.mjs";
 import {
   deleteClientFile,
   listClientFiles,
@@ -30,7 +30,7 @@ router.use(authMiddleware, staffMiddleware);
 router.get("/shared-overview", async (_req, res) => {
   try {
     const [clients, reports, filings, inputs, tables, calls, filesCount, templates] = await Promise.all([
-      POOL.query("SELECT id, username, order_label, company_name, account_status, export_unlocked, unlocked_at, trial_generate_used FROM users WHERE role='client' ORDER BY created_at DESC, username, id"),
+      POOL.query("SELECT id, username, order_label, company_name, account_status, export_unlocked, unlocked_at, trial_generate_used, client_password_enc FROM users WHERE role='client' ORDER BY created_at DESC, username, id"),
       POOL.query("SELECT r.id, r.user_id, r.name, r.company_name, r.report_year, r.updated_at FROM reports r JOIN users u ON u.id=r.user_id WHERE u.role='client' AND r.status <> 'archived' ORDER BY r.updated_at DESC"),
       POOL.query("SELECT f.report_id, f.item_id, f.page_index, f.content FROM filing_data f JOIN reports r ON r.id=f.report_id JOIN users u ON u.id=r.user_id WHERE u.role='client' AND r.status <> 'archived'"),
       POOL.query("SELECT i.report_id, i.item_id, i.question_label, i.answer FROM report_inputs i JOIN reports r ON r.id=i.report_id JOIN users u ON u.id=r.user_id WHERE u.role='client' AND r.status <> 'archived'"),
@@ -44,8 +44,10 @@ router.get("/shared-overview", async (_req, res) => {
     const inputsByReport = group(inputs.rows, 'report_id'), tablesByReport = group(tables.rows, 'report_id');
     const callsByUser = new Map(calls.rows.map(row => [String(row.user_id), row.call_count]));
     const filesByUser = new Map((filesCount.rows || []).map(row => [String(row.client_user_id), row.file_count]));
-    const data = clients.rows.map(client => ({
-      ...client, ai_call_count: callsByUser.get(String(client.id)) || 0,
+    const data = clients.rows.map(({ client_password_enc, ...client }) => ({
+      ...client,
+      client_password: decryptClientPassword(client_password_enc),
+      ai_call_count: callsByUser.get(String(client.id)) || 0,
       file_count: filesByUser.get(String(client.id)) || 0,
       reports: (reportByUser.get(String(client.id)) || []).map(report => ({
         ...report, progress: calculateDashboardProgress({ templates, rows: filingByReport.get(String(report.id)) || [], inputs: inputsByReport.get(String(report.id)) || [], tables: tablesByReport.get(String(report.id)) || [] }),
@@ -179,6 +181,15 @@ router.post("/clients/:clientId/unlock", async (req, res) => {
     res.json({ ok: true, data: client });
   } catch (error) {
     res.status(400).json({ ok: false, error: error.message || "解锁操作失败" });
+  }
+});
+
+router.post("/clients/:clientId/password", async (req, res) => {
+  try {
+    const updated = await resetClientPassword(req.params.clientId, req.body?.password);
+    res.json({ ok: true, data: updated });
+  } catch (error) {
+    res.status(400).json({ ok: false, error: error.message || "客户密码设置失败" });
   }
 });
 

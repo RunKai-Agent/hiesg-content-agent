@@ -5,7 +5,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { createClientAccountsBatch, generateInitialClientPassword, parseContactAccountIdentifier } from "../src/service/auth-service.mjs";
+import { createClientAccountsBatch, decryptClientPassword, encryptClientPassword, generateInitialClientPassword, parseContactAccountIdentifier, resetClientPassword } from "../src/service/auth-service.mjs";
 import {
   deleteClientFile,
   resolveClientFileForDownload,
@@ -480,4 +480,46 @@ test("弹窗 UI 重构与侧边栏独立资料页契约：清除 ◇ 简单菱�
   assert.match(roleCss, /\.cf-vault-layout/);
   assert.match(staffSrc, /router\.post\("\/clients\/:clientId\/files"/);
   assert.match(accountSrc, /router\.post\("\/files"/);
+});
+
+test("客户密码加密存档、解密展示与重设：AES-256-GCM 密文隔离、防篡改且仅对员工/管理员开放", async () => {
+  const secret = "unit-test-credential-secret-2026";
+  const enc1 = encryptClientPassword("EsG2026!@#", secret);
+  const enc2 = encryptClientPassword("EsG2026!@#", secret);
+  assert.ok(enc1.startsWith("v1:"));
+  assert.notEqual(enc1, enc2);
+  assert.equal(decryptClientPassword(enc1, secret), "EsG2026!@#");
+  assert.equal(decryptClientPassword(enc1, "wrong-secret"), "");
+  assert.equal(decryptClientPassword(`${enc1.slice(0, -2)}ff`, secret), "");
+
+  const fakeUser = { id: 88, username: "13800138088", company_name: "青松环保有限公司", role: "client", password_hash: "", client_password_enc: "" };
+  const fakePool = {
+    async query(sql, params = []) {
+      if (/UPDATE users/i.test(String(sql)) && Number(params[0]) === fakeUser.id) {
+        fakeUser.password_hash = params[1];
+        fakeUser.client_password_enc = params[2];
+        return { rows: [{ id: fakeUser.id, username: fakeUser.username, company_name: fakeUser.company_name, login_enabled: true }] };
+      }
+      return { rows: [] };
+    },
+  };
+  const updated = await resetClientPassword(88, "NewPass2026", {
+    pool: fakePool,
+    hashPasswordFn: async raw => `hash:${raw}`,
+    secretOverride: secret,
+  });
+  assert.equal(updated.initial_password, "NewPass2026");
+  assert.equal(decryptClientPassword(fakeUser.client_password_enc, secret), "NewPass2026");
+
+  const [staffSrc, adminSrc, appSrc, opsSrc] = await Promise.all([
+    fs.readFile(path.join(ROOT, "src", "routes", "staff.mjs"), "utf8"),
+    fs.readFile(path.join(ROOT, "src", "routes", "admin.mjs"), "utf8"),
+    fs.readFile(path.join(ROOT, "outputs", "app.js"), "utf8"),
+    fs.readFile(path.join(ROOT, "outputs", "ops.js"), "utf8"),
+  ]);
+  assert.match(staffSrc, /router\.post\("\/clients\/:clientId\/password"/);
+  assert.match(staffSrc, /client_password:\s*decryptClientPassword/);
+  assert.match(adminSrc, /client_password:\s*decryptClientPassword/);
+  assert.match(appSrc, /openResetClientPasswordModal/);
+  assert.match(opsSrc, /data-ops-toggle-pwd/);
 });

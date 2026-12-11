@@ -400,6 +400,8 @@
       table: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M9.5 9.5v10"/>',
       paste: '<rect x="7" y="4.5" width="10" height="15" rx="2"/><path d="M9.5 4.5V3.5h5v1M10 10h4M10 13.5h4"/>',
       search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
+      copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
+      key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 8.5-8.5M16 7l2.5 2.5M18.5 4.5 21 7"/>',
     };
     return `<svg class="cj-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.file}</svg>`;
   };
@@ -1136,6 +1138,69 @@
     renderShell();
     await loadFiles();
   }
+  function openResetClientPasswordModal(client, onSaved) {
+    document.querySelector(".cj-reset-pwd-mask")?.remove();
+    const mask = document.createElement("div");
+    mask.className = "cj-modal-mask cj-reset-pwd-mask";
+    mask.innerHTML = `<section class="cj-modal-card cj-modal-refined cj-reset-pwd-card" role="dialog" aria-modal="true" aria-labelledby="cjResetPwdTitle">
+      <header class="cj-modal-head">
+        <div class="cj-modal-title-group">
+          <span class="cj-modal-icon-badge">${uiIcon("key")}</span>
+          <div>
+            <h2 id="cjResetPwdTitle">${client.client_password ? "重设客户登录密码" : "设置客户登录密码"}</h2>
+            <p class="cj-modal-subtitle">${escape(client.company_name || client.username)}（账号：${escape(client.username)}）</p>
+          </div>
+        </div>
+        <button type="button" class="cj-modal-close-btn" aria-label="关闭">×</button>
+      </header>
+      <form id="cjResetPwdForm" class="cj-modal-form-refined">
+        <div class="cj-modal-body">
+          <div id="cjResetPwdErr" class="cj-inline-error" hidden></div>
+          <label class="cj-field">
+            <span>新登录密码（至少 8 位）<em>*</em></span>
+            <div class="cj-pwd-wrap">
+              <input name="password" id="cjResetPwdInput" type="text" required minlength="8" maxlength="200" autocomplete="new-password" placeholder="请输入至少 8 位密码，或点击随机生成">
+              <button type="button" class="cj-pwd-gen" id="cjResetPwdGen">${uiIcon("spark")}<span>随机生成</span></button>
+            </div>
+          </label>
+          <p class="cj-modal-desc" style="margin:10px 0 0">保存后密码将加密存档，所有员工和管理员均可在客户列表中随时查看与复制，客户也可直接用新密码登录。</p>
+        </div>
+        <footer class="cj-modal-footer">
+          <span class="cj-modal-foot-note">同步开启客户直接登录</span>
+          <div class="cj-modal-foot-actions">
+            <button type="button" class="btn ghost" data-rp-close>取消</button>
+            <button type="submit" class="btn primary">保存新密码</button>
+          </div>
+        </footer>
+      </form>
+    </section>`;
+    document.body.append(mask);
+    const close = () => mask.remove();
+    mask.querySelector(".cj-modal-close-btn").onclick = close;
+    mask.querySelector("[data-rp-close]").onclick = close;
+    mask.onclick = e => { if (e.target === mask) close(); };
+    const input = mask.querySelector("#cjResetPwdInput");
+    mask.querySelector("#cjResetPwdGen").onclick = () => { input.value = generateQuickPassword(10); };
+    mask.querySelector("#cjResetPwdForm").onsubmit = async e => {
+      e.preventDefault();
+      const errBox = mask.querySelector("#cjResetPwdErr");
+      errBox.hidden = true;
+      const pwd = input.value.trim();
+      if (pwd.length < 8) { errBox.textContent = "密码长度至少 8 位"; errBox.hidden = false; return; }
+      const btn = e.currentTarget.querySelector("button[type=submit]");
+      btn.disabled = true;
+      try {
+        await staffApi(`/api/staff/clients/${encodeURIComponent(client.id)}/password`, { method: "POST", body: JSON.stringify({ password: pwd }) });
+        toast(`已更新「${client.company_name || client.username}」的登录密码`, "success");
+        close();
+        if (onSaved) await onSaved(pwd);
+      } catch (err) {
+        errBox.textContent = err.message || "保存失败";
+        errBox.hidden = false;
+        btn.disabled = false;
+      }
+    };
+  }
   async function enterClient(clientId) {
     if (state.switchingClient) return;
     state.switchingClient = true;
@@ -1298,9 +1363,10 @@
     const renderProgressCell = p => `<div class="home-progress-cell"><div class="home-mini-bar"><i style="width:${Math.min(100, Number(p.percent || 0))}%"></i></div><span>${p.filled}/${p.total} (${p.percent}%)</span></div>`;
     const rows = clients.flatMap(client => {
       const unlockHtml = renderUnlockCell(client);
-      const clientLabel = client.company_name && client.company_name !== client.username
-        ? `<b>${escape(client.company_name)}</b><small class="home-client-sub">${escape(client.username)}</small>`
-        : `<b>${escape(client.username)}</b>`;
+      const credHtml = client.client_password
+        ? `<div class="home-cred-row"><span class="home-cred-acc">${escape(client.username)}</span><span class="home-cred-sep">·</span><code class="home-cred-pwd" data-pwd-mask="1" data-pwd-val="${escape(client.client_password)}">••••••••</code><button type="button" class="home-cred-btn" data-toggle-pwd title="显示或隐藏密码" aria-label="显示或隐藏密码">${uiIcon("eye")}</button><button type="button" class="home-cred-btn" data-copy-cred="${escape(client.id)}" title="复制账号密码" aria-label="复制账号密码">${uiIcon("copy")}</button><button type="button" class="home-cred-link" data-reset-pwd="${escape(client.id)}">改密</button></div>`
+        : `<div class="home-cred-row"><span class="home-cred-acc">${escape(client.username)}</span><span class="home-cred-sep">·</span><span class="home-cred-none">历史账号未存档密码</span><button type="button" class="home-cred-link" data-reset-pwd="${escape(client.id)}">设置密码</button></div>`;
+      const clientLabel = `<b>${escape(client.company_name || client.username)}</b>${credHtml}`;
       const fileBtn = `<button class="btn sm ghost" type="button" data-client-files="${escape(client.id)}">${uiIcon("folder")}<span>资料${Number(client.file_count || 0) > 0 ? ` (${client.file_count})` : ""}</span></button>`;
       return client.reports.length
         ? client.reports.map((report, idx) => `<tr><td>${idx === 0 ? clientLabel : escape(report.company_name || client.company_name || client.username)}</td><td>${escape(report.name)}</td><td class="num">${escape(report.report_year || '—')}</td><td>${renderProgressCell(report.progress)}</td><td class="num">${client.ai_call_count}</td><td>${idx === 0 ? unlockHtml : '<span class="home-unlock-same">同客户权限</span>'}</td><td style="text-align:right"><div class="home-row-actions">${idx === 0 ? fileBtn : ''}<button class="btn sm secondary" data-client="${client.id}">进入填报</button></div></td></tr>`)
@@ -1396,6 +1462,29 @@
     $('#staffCreateClientBtn')?.addEventListener('click', () => openCreateClientModal(() => showRoleHome(user, 'home')));
     $('#staffBatchCreateBtn')?.addEventListener('click', () => openBatchCreateClientsModal(() => showRoleHome(user, 'home')));
     document.querySelectorAll('[data-client-files]').forEach(button => button.onclick = () => openFilesTab(button.dataset.clientFiles));
+    document.querySelectorAll('[data-toggle-pwd]').forEach(button => button.onclick = () => {
+      const code = button.closest('.home-cred-row')?.querySelector('[data-pwd-val]');
+      if (!code) return;
+      const masked = code.dataset.pwdMask === '1';
+      code.textContent = masked ? code.dataset.pwdVal : '••••••••';
+      code.dataset.pwdMask = masked ? '0' : '1';
+      code.classList.toggle('is-visible', masked);
+    });
+    document.querySelectorAll('[data-copy-cred]').forEach(button => button.onclick = async () => {
+      const c = clients.find(item => String(item.id) === button.dataset.copyCred);
+      if (!c) return;
+      const text = `企业：${c.company_name || c.username}\n账号：${c.username}\n密码：${c.client_password || ''}`;
+      try {
+        await navigator.clipboard.writeText(text);
+        toast(`已复制「${c.company_name || c.username}」的账号和密码`, 'success');
+      } catch {
+        toast('浏览器限制剪贴板访问，请点击眼睛图标查看后手动复制', 'error');
+      }
+    });
+    document.querySelectorAll('[data-reset-pwd]').forEach(button => button.onclick = () => {
+      const c = clients.find(item => String(item.id) === button.dataset.resetPwd);
+      if (c) openResetClientPasswordModal(c, () => showRoleHome(user, 'home'));
+    });
     document.querySelectorAll('[data-client]').forEach(button => button.onclick = () => enterClient(button.dataset.client).catch(error => toast(error.message, 'error')));
     document.querySelectorAll('[data-client-unlock]').forEach(button => button.onclick = async () => {
       const name = button.dataset.clientName || '该客户';

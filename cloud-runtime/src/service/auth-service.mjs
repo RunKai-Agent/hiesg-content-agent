@@ -8,6 +8,40 @@ const JWT_EXPIRE = process.env.JWT_EXPIRE || "24h";
 const SALT_ROUNDS = 10;
 const BATCH_SALT_ROUNDS = 8;
 
+function resolveCredentialKey(secretOverride = "") {
+  const secret = String(secretOverride || process.env.CLIENT_CREDENTIAL_KEY || JWT_SECRET || "").trim();
+  if (!secret) return null;
+  return crypto.createHash("sha256").update(`hiesg-client-cred-v1:${secret}`).digest();
+}
+
+export function encryptClientPassword(plainText, secretOverride = "") {
+  const plain = String(plainText || "");
+  if (!plain) return "";
+  const key = resolveCredentialKey(secretOverride);
+  if (!key) return "";
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const encrypted = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `v1:${iv.toString("hex")}:${tag.toString("hex")}:${encrypted.toString("hex")}`;
+}
+
+export function decryptClientPassword(encoded, secretOverride = "") {
+  const raw = String(encoded || "").trim();
+  if (!raw || !raw.startsWith("v1:")) return "";
+  const key = resolveCredentialKey(secretOverride);
+  if (!key) return "";
+  try {
+    const [, ivHex, tagHex, dataHex] = raw.split(":");
+    if (!ivHex || !tagHex || !dataHex) return "";
+    const decipher = crypto.createDecipheriv("aes-256-gcm", key, Buffer.from(ivHex, "hex"));
+    decipher.setAuthTag(Buffer.from(tagHex, "hex"));
+    return Buffer.concat([decipher.update(Buffer.from(dataHex, "hex")), decipher.final()]).toString("utf8");
+  } catch {
+    return "";
+  }
+}
+
 export async function register(username, password) {
   throw new Error("自助注册已关闭，请联系工作人员创建订单账号");
 }
@@ -83,14 +117,35 @@ export async function createClientAccount({ username, password, managerUserId, t
   if (!Number.isFinite(limit) || limit < 0 || limit > 100000000) throw new Error("计费上限无效");
   const rawPwd = password || crypto.randomBytes(48).toString("hex");
   const hash = hashPasswordFn ? await hashPasswordFn(rawPwd) : await bcrypt.hash(rawPwd, SALT_ROUNDS);
+  const encryptedPwd = password ? encryptClientPassword(password) : "";
   const resolvedCompany = String(companyName || "").trim().slice(0, 160) || contact.normalized;
   const result = await pool.query(
-    `INSERT INTO users (username, password_hash, role, account_status, manager_user_id, login_enabled, token_budget, billing_limit, order_label, company_name, phone, email, export_unlocked, trial_generate_used)
-     VALUES ($1, $2, 'client', 'active', $3, $7, $4, $5, $6, $8, $9, $10, $11, 0)
+    `INSERT INTO users (username, password_hash, role, account_status, manager_user_id, login_enabled, token_budget, billing_limit, order_label, company_name, phone, email, export_unlocked, trial_generate_used, client_password_enc)
+     VALUES ($1, $2, 'client', 'active', $3, $7, $4, $5, $6, $8, $9, $10, $11, 0, $12)
      RETURNING id, username, role, account_status, manager_user_id, token_budget, billing_limit, order_label, company_name, phone, email, export_unlocked, trial_generate_used`,
-    [contact.normalized, hash, managerId, budget, limit, String(orderLabel || "").trim().slice(0, 160), Boolean(password), resolvedCompany, contact.phone, contact.email, Boolean(exportUnlocked)],
+    [contact.normalized, hash, managerId, budget, limit, String(orderLabel || "").trim().slice(0, 160), Boolean(password), resolvedCompany, contact.phone, contact.email, Boolean(exportUnlocked), encryptedPwd],
   );
   return result.rows[0];
+}
+
+export async function resetClientPassword(clientId, newPassword, { pool = POOL, hashPasswordFn = null, secretOverride = "" } = {}) {
+  const id = Number(clientId);
+  const pwd = String(newPassword || "");
+  if (!Number.isSafeInteger(id) || id < 1) throw new Error("客户编号无效");
+  if (pwd.length < 8 || pwd.length > 200) throw new Error("客户登录密码长度需在 8-200 位之间");
+  const hash = hashPasswordFn ? await hashPasswordFn(pwd) : await bcrypt.hash(pwd, SALT_ROUNDS);
+  const encryptedPwd = encryptClientPassword(pwd, secretOverride);
+  const result = await pool.query(
+    `UPDATE users
+        SET password_hash = $2,
+            login_enabled = TRUE,
+            client_password_enc = $3
+      WHERE id = $1 AND role = 'client'
+      RETURNING id, username, company_name, login_enabled`,
+    [id, hash, encryptedPwd],
+  );
+  if (!result.rows[0]) throw new Error("客户账号不存在");
+  return { ...result.rows[0], initial_password: pwd };
 }
 
 export const MAX_BATCH_CLIENT_ACCOUNTS = 100;

@@ -192,5 +192,5 @@
   window.addEventListener("load", () => setTimeout(enhance, 80));
   if (!document.querySelector('link[data-ux-v5]')) { const style = document.createElement("link"); style.rel = "stylesheet"; style.href = "/ux-v5.css?v=20260909-01"; style.dataset.uxV5 = "1"; document.head.append(style); }
   if (!document.querySelector('link[data-ux-v5-overrides]')) { const style = document.createElement("link"); style.rel = "stylesheet"; style.href = "/ux-v5-overrides.css?v=20260914-03"; style.dataset.uxV5Overrides = "1"; document.head.append(style); }
-  if (!document.querySelector('script[data-ux-v5]')) { const script = document.createElement("script"); script.src = "/ux-v5.js?v=20261019-02"; script.defer = true; script.dataset.uxV5 = "1"; document.head.append(script); }
+  if (!document.querySelector('script[data-ux-v5]')) { const script = document.createElement("script"); script.src = "/ux-v5.js?v=20261212-01"; script.defer = true; script.dataset.uxV5 = "1"; document.head.append(script); }
 })();

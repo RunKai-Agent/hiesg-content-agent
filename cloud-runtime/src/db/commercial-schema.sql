@@ -13,6 +13,16 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(160) NOT NULL DEFAULT '
 ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_data TEXT NOT NULL DEFAULT '';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS client_password_enc TEXT NOT NULL DEFAULT '';
 
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'users' AND column_name = 'username' AND COALESCE(character_maximum_length, 0) < 160
+  ) THEN
+    ALTER TABLE users ALTER COLUMN username TYPE VARCHAR(160);
+  END IF;
+END $$;
+
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone_unique ON users (phone) WHERE phone <> '';
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_unique ON users (lower(email)) WHERE email <> '';
 
@@ -85,11 +95,50 @@ CREATE TABLE IF NOT EXISTS client_files (
   storage_rel_path TEXT NOT NULL,
   uploaded_by INT REFERENCES users(id) ON DELETE SET NULL,
   uploaded_by_name VARCHAR(120) NOT NULL DEFAULT '',
+  esg_module VARCHAR(48) NOT NULL DEFAULT 'general',
+  esg_module_label VARCHAR(80) NOT NULL DEFAULT '待归类',
+  matched_topics JSONB NOT NULL DEFAULT '[]'::jsonb,
+  parse_status VARCHAR(24) NOT NULL DEFAULT 'uploaded',
+  parse_engine VARCHAR(40) NOT NULL DEFAULT '',
+  extracted_text TEXT NOT NULL DEFAULT '',
+  extracted_chars INT NOT NULL DEFAULT 0,
+  ai_summary TEXT NOT NULL DEFAULT '',
+  extracted_fields JSONB NOT NULL DEFAULT '{}'::jsonb,
+  parse_error TEXT NOT NULL DEFAULT '',
+  parsed_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE client_files ADD COLUMN IF NOT EXISTS esg_module VARCHAR(48) NOT NULL DEFAULT 'general';
+ALTER TABLE client_files ADD COLUMN IF NOT EXISTS esg_module_label VARCHAR(80) NOT NULL DEFAULT '待归类';
+ALTER TABLE client_files ADD COLUMN IF NOT EXISTS matched_topics JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE client_files ADD COLUMN IF NOT EXISTS parse_status VARCHAR(24) NOT NULL DEFAULT 'uploaded';
+ALTER TABLE client_files ADD COLUMN IF NOT EXISTS parse_engine VARCHAR(40) NOT NULL DEFAULT '';
+ALTER TABLE client_files ADD COLUMN IF NOT EXISTS extracted_text TEXT NOT NULL DEFAULT '';
+ALTER TABLE client_files ADD COLUMN IF NOT EXISTS extracted_chars INT NOT NULL DEFAULT 0;
+ALTER TABLE client_files ADD COLUMN IF NOT EXISTS ai_summary TEXT NOT NULL DEFAULT '';
+ALTER TABLE client_files ADD COLUMN IF NOT EXISTS extracted_fields JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE client_files ADD COLUMN IF NOT EXISTS parse_error TEXT NOT NULL DEFAULT '';
+ALTER TABLE client_files ADD COLUMN IF NOT EXISTS parsed_at TIMESTAMPTZ;
+
 CREATE INDEX IF NOT EXISTS idx_client_files_client_created
   ON client_files (client_user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS client_profiles (
+  client_user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  company_name VARCHAR(200) NOT NULL DEFAULT '',
+  company_address VARCHAR(300) NOT NULL DEFAULT '',
+  company_type VARCHAR(120) NOT NULL DEFAULT '',
+  company_scale VARCHAR(160) NOT NULL DEFAULT '',
+  industry_name VARCHAR(160) NOT NULL DEFAULT '',
+  business_summary TEXT NOT NULL DEFAULT '',
+  case_summary JSONB NOT NULL DEFAULT '[]'::jsonb,
+  awards JSONB NOT NULL DEFAULT '[]'::jsonb,
+  esg_highlights JSONB NOT NULL DEFAULT '[]'::jsonb,
+  source_map JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_by INT REFERENCES users(id) ON DELETE SET NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
 INSERT INTO home_announcements (kind, badge, title, summary, content, pinned, published, sort_order)
 SELECT 'promo', '推荐', '2026 年度 ESG 报告智能填报指南', '上传企业经营资料后，推荐使用“一键批量生成”快速完成 192 项合规初稿撰写与核验。',

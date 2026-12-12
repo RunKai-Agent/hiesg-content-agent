@@ -298,7 +298,9 @@
     border-right: 1px solid #e2dfd6 !important;
     padding: 14px 12px !important;
   }
-  .app .side .ux-report-card { flex: 0 0 auto; max-height: 46%; overflow-y: auto; margin-bottom: 10px !important; background: #fffdf9 !important; border-color: #e2dfd6 !important; }
+  .app .side .ux-report-card { flex: 0 0 auto; max-height: 58% !important; overflow-y: auto !important; overscroll-behavior: contain; margin-bottom: 10px !important; background: #fffdf9 !important; border-color: #e2dfd6 !important; }
+  .app .side .ux-report-card[open] { overflow-y: auto !important; }
+  .app .side .ux-report-card .ux-report-body { padding: 4px 13px 16px !important; }
   .app .side #tree { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 2px; }
   .app #main {
     height: 100% !important;
@@ -371,7 +373,7 @@
 }
 .app .assistant-quick-panel-ready .qf-primary-kicker,
 .app .assistant-quick-panel-ready .eyebrow { color: #2e6f62 !important; }
-.app .assistant-quick-panel-ready > footer {
+.app .assistant-quick-panel-ready footer {
   position: sticky !important;
   bottom: -16px !important;
   z-index: 5;
@@ -380,12 +382,190 @@
   border-top: 1px solid #e6e2d9 !important;
   padding: 12px 16px !important;
 }
-.app .assistant-quick-panel-ready > footer #qfStartButton {
+.app .assistant-quick-panel-ready footer #qfStartButton {
   height: 38px !important;
   min-height: 38px !important;
   padding: 0 22px !important;
   font-size: 14px !important;
 }
+
+/* 7. 手动保存按钮、资料库来源标签与单模块 AI 精修面板 */
+.app .top-save-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 12px !important;
+  border-radius: 8px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  border: 1px solid #c5d9d1 !important;
+  background: #edf5f1 !important;
+  color: #1e4d45 !important;
+  transition: all .15s !important;
+}
+.app .top-save-btn:hover { background: #dfeee7 !important; border-color: #1e4d45 !important; }
+.app .top-save-btn.is-dirty,
+.app .editor-save-btn.is-dirty {
+  background: #1e4d45 !important;
+  border-color: #1e4d45 !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(30, 77, 69, .24) !important;
+}
+.app .top-save-btn .cj-svg-icon,
+.app .editor-save-btn .cj-svg-icon,
+.app #fillFromVaultBtn .cj-svg-icon { width: 14px; height: 14px; flex: none; }
+.app .editor-head-actions { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.app .editor-save-btn,
+.app #fillFromVaultBtn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 11px !important;
+  border-radius: 8px !important;
+  font-size: 12.5px !important;
+}
+.app .vault-src-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 600;
+  color: #1e4d45;
+  background: #e5f1ec;
+  border: 1px solid #c7ddd3;
+}
+.app .report-source-item.is-vault-source { background: #f4faf7 !important; border-color: #cfe0d8 !important; }
+
+/* AI 精修/批量双 Tab 切换器 */
+.app .qf-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin: 10px 14px 4px;
+  border-radius: 10px;
+  background: #f1eee6;
+  border: 1px solid #e3dfd4;
+}
+.app .qf-mode-tab {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #5b6965;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 7px 8px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all .15s;
+}
+.app .qf-mode-tab:hover { color: #1e4d45; }
+.app .qf-mode-tab.is-active {
+  background: #fffdf9;
+  color: #1e4d45;
+  box-shadow: 0 1px 4px rgba(24, 48, 42, .08);
+}
+.app .qf-refine-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 10px 14px 16px;
+}
+.app .qf-refine-pane[hidden],
+.app .qf-batch-pane[hidden] { display: none !important; }
+.app .qf-refine-target {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #f3f8f5;
+  border: 1px solid #cfe0d8;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.app .qf-refine-badge {
+  align-self: flex-start;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #1e4d45;
+  background: #dcece5;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+.app .qf-refine-target b { font-size: 13px; color: #1f2b27; line-height: 1.4; }
+.app .qf-refine-target small { font-size: 11.5px; color: #5b6c67; }
+.app .qf-refine-scope { display: flex; flex-direction: column; gap: 6px; }
+.app .qf-refine-scope label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid #e2dfd6;
+  background: #fffdf9;
+  cursor: pointer;
+  margin: 0 !important;
+}
+.app .qf-refine-scope label:has(input:checked) { border-color: #1e4d45; background: #f2f8f5; }
+.app .qf-refine-scope input { margin-top: 2px; width: auto !important; min-height: auto !important; accent-color: #1e4d45; }
+.app .qf-refine-scope b { display: block; font-size: 12.5px; color: #1f2b27; }
+.app .qf-refine-scope small { display: block; font-size: 11px; color: #677671; margin-top: 1px; }
+.app .qf-refine-label { display: block; font-size: 12px; font-weight: 600; color: #475853; margin-bottom: 6px; }
+.app .qf-preset-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.app .qf-preset-chip {
+  appearance: none;
+  border: 1px solid #d2ddd7;
+  background: #f6faf8;
+  color: #1e4d45;
+  font-size: 11.5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all .14s;
+}
+.app .qf-preset-chip:hover { background: #1e4d45; color: #fff; border-color: #1e4d45; }
+.app .qf-refine-input label { display: block; font-size: 12px; font-weight: 600; color: #475853; margin-bottom: 5px; }
+.app .qf-refine-input textarea {
+  width: 100%;
+  min-height: 76px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  border: 1px solid #d8d4ca;
+  background: #fff;
+  font-size: 12.5px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.app .qf-refine-progress {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #eef5f2;
+  border: 1px solid #c9ddd4;
+  font-size: 12px;
+  color: #1e4d45;
+  font-weight: 600;
+}
+.app .qf-refine-result {
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid #cfe0d8;
+  background: #eff7f3;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.app .qf-refine-result.is-error { border-color: #ecc6bf; background: #fdf1ef; }
+.app .qf-refine-result.is-info { border-color: #dfd9cc; background: #faf7f0; }
+.app .qf-refine-result-copy b { display: block; font-size: 12.5px; color: #1e4d45; }
+.app .qf-refine-result.is-error .qf-refine-result-copy b { color: #a84232; }
+.app .qf-refine-result-copy small { display: block; font-size: 11.5px; color: #54645f; margin-top: 2px; }
+.app .qf-refine-actions { display: flex; gap: 8px; }
+.app .qf-refine-actions .btn.primary { flex: 1; height: 38px !important; }
 
 /* 6. 全站弹窗统一（报告预览、添加数据表、归档列表、新手教程） */
 .report-preview,

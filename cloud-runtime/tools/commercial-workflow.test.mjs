@@ -5,7 +5,14 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { createClientAccountsBatch, decryptClientPassword, encryptClientPassword, generateInitialClientPassword, parseContactAccountIdentifier, resetClientPassword } from "../src/service/auth-service.mjs";
+import { createClientAccountsBatch, decryptClientPassword, deleteClientAccount, deleteStaffUser, encryptClientPassword, generateInitialClientPassword, parseContactAccountIdentifier, resetClientPassword } from "../src/service/auth-service.mjs";
+import {
+  buildProfileSummaryText,
+  deterministicExtractDossier,
+  extractWithMinerU,
+  loadClientVaultSourcesForFiling,
+  upsertClientProfile,
+} from "../src/service/client-dossier-service.mjs";
 import {
   deleteClientFile,
   resolveClientFileForDownload,
@@ -522,4 +529,259 @@ test("客户密码加密存档、解密展示与重设：AES-256-GCM 密文隔�
   assert.match(adminSrc, /client_password:\s*decryptClientPassword/);
   assert.match(appSrc, /openResetClientPasswordModal/);
   assert.match(opsSrc, /data-ops-toggle-pwd/);
+});
+
+test("账号安全删除：测试/未解锁客户允许员工删除并清盘，正式已解锁客户需管理员强制删除，员工可单独删除", async () => {
+  const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), "hiesg-del-client-"));
+  const users = [
+    { id: 301, username: "13800138301", company_name: "测试试用企业", role: "client", export_unlocked: false },
+    { id: 302, username: "13800138302", company_name: "正式已解锁企业", role: "client", export_unlocked: true },
+    { id: 401, username: "13800138401", company_name: "", role: "staff", export_unlocked: true },
+  ];
+  await fs.mkdir(path.join(tmpRoot, "301"), { recursive: true });
+  await fs.writeFile(path.join(tmpRoot, "301", "sample.pdf"), "%PDF-1.7");
+
+  const fakePool = {
+    async query(sql, params = []) {
+      const q = String(sql);
+      if (/SELECT id, username, company_name, role, export_unlocked FROM users/i.test(q)) {
+        const hit = users.find(u => u.id === Number(params[0]));
+        return { rows: hit ? [hit] : [] };
+      }
+      if (/DELETE FROM users WHERE id = \$1 AND role = 'client'/i.test(q)) {
+        const idx = users.findIndex(u => u.id === Number(params[0]) && u.role === "client");
+        if (idx < 0) return { rows: [] };
+        const [removed] = users.splice(idx, 1);
+        return { rows: [removed] };
+      }
+      if (/DELETE FROM users WHERE id = \$1 AND role = 'staff'/i.test(q)) {
+        const idx = users.findIndex(u => u.id === Number(params[0]) && u.role === "staff");
+        if (idx < 0) return { rows: [] };
+        const [removed] = users.splice(idx, 1);
+        return { rows: [removed] };
+      }
+      return { rows: [] };
+    },
+  };
+
+  try {
+    // 员工删除已解锁正式客户被拦截
+    await assert.rejects(
+      () => deleteClientAccount(302, { actorRole: "staff", forceUnlocked: false, pool: fakePool, storageRoot: tmpRoot }),
+      err => err.statusCode === 403,
+    );
+    // 员工可直接删除未解锁测试账号，且磁盘目录同步清理
+    const delTest = await deleteClientAccount(301, { actorRole: "staff", pool: fakePool, storageRoot: tmpRoot });
+    assert.equal(delTest.username, "13800138301");
+    await assert.rejects(() => fs.access(path.join(tmpRoot, "301")));
+    // 管理员带 forceUnlocked 可删除已解锁客户
+    const delFormal = await deleteClientAccount(302, { actorRole: "owner", forceUnlocked: true, pool: fakePool, storageRoot: tmpRoot });
+    assert.equal(delFormal.username, "13800138302");
+    // 删除员工账号
+    const delStaff = await deleteStaffUser(401, { pool: fakePool });
+    assert.equal(delStaff.username, "13800138401");
+  } finally {
+    await fs.rm(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test("企业全息信息抽取、ESG 自动模块归类、增量合并（不覆盖人工编辑）与 ESG 填报直连同步", async () => {
+  const sampleDoc = [
+    "企业名称：北京青山绿水新能源科技有限公司",
+    "企业地址：北京市海淀区中关村环保科技示范园8号楼",
+    "企业类型：民营高新技术企业",
+    "企业规模：中型企业，员工人数 420 人，年营收 3.6 亿元",
+    "所属行业：新能源与环保设备制造",
+    "主营业务：专注分布式光伏储能系统及工业余热回收装置研发与制造。",
+    "案例简介：2025年公司在怀柔生产基地实施屋顶光伏与智慧微电网改造项目，全年清洁电力替代率达 46%，减少二氧化碳排放 1,850 吨。",
+    "获得奖项：2025年荣获“国家级绿色工厂”称号；入选“国家级专精特新小巨人企业”。",
+  ].join("\n");
+
+  const extracted = deterministicExtractDossier(sampleDoc, "青山绿水企业介绍与获奖资料.pdf");
+  assert.equal(extracted.company_name, "北京青山绿水新能源科技有限公司");
+  assert.match(extracted.company_address, /北京市海淀区/);
+  assert.match(extracted.company_type, /民营高新技术企业/);
+  assert.match(extracted.company_scale, /420/);
+  assert.ok(extracted.case_summary.length >= 1);
+  assert.ok(extracted.awards.length >= 1);
+  assert.ok(["awards_cases", "company_profile", "environment"].includes(extracted.esg_module));
+
+  // 测试 upsertClientProfile 增量合并与不覆盖已有字段
+  const profileStore = new Map();
+  const fakePool = {
+    async query(sql, params = []) {
+      const q = String(sql);
+      if (/SELECT id, username, company_name, order_label FROM users/i.test(q)) {
+        return { rows: [{ id: 501, username: "13800138501", company_name: "13800138501", order_label: "" }] };
+      }
+      if (/SELECT \* FROM client_profiles WHERE client_user_id/i.test(q)) {
+        const p = profileStore.get(Number(params[0]));
+        return { rows: p ? [p] : [] };
+      }
+      if (/INSERT INTO client_profiles/i.test(q)) {
+        const row = {
+          client_user_id: params[0],
+          company_name: params[1],
+          company_address: params[2],
+          company_type: params[3],
+          company_scale: params[4],
+          industry_name: params[5],
+          business_summary: params[6],
+          case_summary: JSON.parse(params[7]),
+          awards: JSON.parse(params[8]),
+          esg_highlights: JSON.parse(params[9]),
+          source_map: JSON.parse(params[10]),
+          updated_at: new Date().toISOString(),
+        };
+        profileStore.set(Number(params[0]), row);
+        return { rows: [row] };
+      }
+      if (/FROM client_files/i.test(q)) {
+        return {
+          rows: [{
+            id: 77,
+            file_name: "青山绿水企业介绍与获奖资料.pdf",
+            file_ext: ".pdf",
+            sha256: "a".repeat(64),
+            esg_module: extracted.esg_module,
+            esg_module_label: extracted.esg_module_label,
+            extracted_text: sampleDoc,
+            extracted_chars: sampleDoc.length,
+            ai_summary: extracted.summary,
+            created_at: new Date().toISOString(),
+          }],
+        };
+      }
+      return { rows: [] };
+    },
+  };
+
+  // 第一次自动提取入库（username 占位会被真实企业全称替换）
+  const p1 = await upsertClientProfile(501, extracted, {
+    mergeOnlyEmptyScalars: true,
+    sourceFileName: "资料1.pdf",
+    pool: fakePool,
+  });
+  assert.equal(p1.company_name, "北京青山绿水新能源科技有限公司");
+  assert.equal(p1.source_map.company_name, "资料1.pdf");
+
+  // 第二次自动提取尝试覆盖 company_name：应保留原值，同时增量追加新奖项
+  const p2 = await upsertClientProfile(501, {
+    company_name: "另一家误识别企业有限公司",
+    awards: [{ name: "北京市工业碳中和示范单位", issuer: "北京市经信局", year: "2025", source_file: "资料2.pdf" }],
+  }, {
+    mergeOnlyEmptyScalars: true,
+    sourceFileName: "资料2.pdf",
+    pool: fakePool,
+  });
+  assert.equal(p2.company_name, "北京青山绿水新能源科技有限公司");
+  assert.ok(p2.awards.some(a => a.name.includes("北京市工业碳中和示范单位")));
+
+  // ESG 填报直连同步：自动输出全息档案 + 已解析文件列表
+  const vault = await loadClientVaultSourcesForFiling(501, fakePool);
+  assert.equal(vault.sources.length, 2);
+  assert.equal(vault.sources[0].from_client_vault, true);
+  assert.match(buildProfileSummaryText(vault.profile), /北京青山绿水新能源科技有限公司/);
+});
+
+test("MinerU 云端解析客户端：v4 Token 模式 OSS PUT 无额外请求头、v1 无 Token 轻量模式自动回退", async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "hiesg-mineru-"));
+  const sampleFile = path.join(tmpDir, "scan.pdf");
+  await fs.writeFile(sampleFile, "%PDF-1.7\nhello");
+  const prevToken = process.env.MINERU_API_TOKEN;
+  const prevProvider = process.env.DOC_OCR_PROVIDER;
+
+  try {
+    // 1. 验证无 Token 自动走 v1 Agent 轻量解析接口
+    delete process.env.MINERU_API_TOKEN;
+    delete process.env.DOC_OCR_PROVIDER;
+    const callsV1 = [];
+    const mockFetchV1 = async (url, init = {}) => {
+      callsV1.push({ url: String(url), method: init.method || "GET", headers: init.headers || {} });
+      if (String(url).includes("/api/v1/agent/parse/file")) {
+        return { ok: true, json: async () => ({ code: 0, data: { task_id: "t-v1", file_url: "https://oss.example/upload-v1" } }) };
+      }
+      if (String(url) === "https://oss.example/upload-v1") {
+        assert.equal(init.method, "PUT");
+        assert.equal(Object.keys(init.headers || {}).length, 0);
+        return { ok: true, status: 200 };
+      }
+      if (String(url).includes("/api/v1/agent/parse/t-v1")) {
+        return { ok: true, json: async () => ({ code: 0, data: { state: "done", markdown_url: "https://cdn.example/out.md" } }) };
+      }
+      if (String(url) === "https://cdn.example/out.md") {
+        return { ok: true, text: async () => "# 扫描件标题\n企业名称：测试制造有限公司" };
+      }
+      throw new Error(`unexpected url ${url}`);
+    };
+    const resV1 = await extractWithMinerU(sampleFile, "scan.pdf", { fileSize: 100, fetchImpl: mockFetchV1, pollIntervalMs: 1 });
+    assert.equal(resV1.engine, "mineru_agent_free");
+    assert.match(resV1.text, /测试制造有限公司/);
+    assert.equal(callsV1.length, 4);
+
+    // 2. 验证配置 Token 时走 v4 精准批量接口且 PUT 签名 URL 无多余请求头
+    process.env.MINERU_API_TOKEN = "mock-test-token-placeholder";
+    const mockFetchV4 = async (url, init = {}) => {
+      if (String(url).includes("/api/v4/file-urls/batch")) {
+        assert.equal(init.headers.Authorization, "Bearer mock-test-token-placeholder");
+        return { ok: true, json: async () => ({ code: 0, data: { batch_id: "b-v4", file_urls: ["https://oss.example/upload-v4"] } }) };
+      }
+      if (String(url) === "https://oss.example/upload-v4") {
+        assert.equal(init.method, "PUT");
+        assert.equal(Object.keys(init.headers || {}).length, 0);
+        return { ok: true, status: 200 };
+      }
+      if (String(url).includes("/api/v4/extract-results/batch/b-v4")) {
+        return { ok: true, json: async () => ({ code: 0, data: { extract_result: [{ state: "done", full_zip_url: "https://cdn.example/out.zip" }] } }) };
+      }
+      if (String(url) === "https://cdn.example/out.zip") {
+        // 用 Python 现场打包一个包含 full.md 的最小内存 zip 供测试
+        const { execFileSync } = await import("node:child_process");
+        const b64 = execFileSync("python3", ["-c", "import io,zipfile,base64; b=io.BytesIO(); z=zipfile.ZipFile(b,'w'); z.writestr('full.md','# MinerU v4 解析正文\\n企业地址：上海市浦东新区'); z.close(); print(base64.b64encode(b.getvalue()).decode())"]).toString().trim();
+        const buf = Buffer.from(b64, "base64");
+        return { ok: true, arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) };
+      }
+      throw new Error(`unexpected url ${url}`);
+    };
+    const resV4 = await extractWithMinerU(sampleFile, "scan.pdf", { fileSize: 100, fetchImpl: mockFetchV4, pollIntervalMs: 1 });
+    assert.equal(resV4.engine, "mineru_v4_cloud");
+    assert.match(resV4.text, /上海市浦东新区/);
+  } finally {
+    if (prevToken === undefined) delete process.env.MINERU_API_TOKEN; else process.env.MINERU_API_TOKEN = prevToken;
+    if (prevProvider === undefined) delete process.env.DOC_OCR_PROVIDER; else process.env.DOC_OCR_PROVIDER = prevProvider;
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("前后端完整升级契约：手动保存按钮、单模块 AI 精修、全息资料库、删除确认与扩容沉睡模块文档", async () => {
+  const [appSrc, ux5Src, ux6Src, opsSrc, filingSrc, scalingDoc] = await Promise.all([
+    fs.readFile(path.join(ROOT, "outputs", "app.js"), "utf8"),
+    fs.readFile(path.join(ROOT, "outputs", "ux-v5.js"), "utf8"),
+    fs.readFile(path.join(ROOT, "outputs", "ux-v6.js"), "utf8"),
+    fs.readFile(path.join(ROOT, "outputs", "ops.js"), "utf8"),
+    fs.readFile(path.join(ROOT, "src", "routes", "filing.mjs"), "utf8"),
+    fs.readFile(path.join(ROOT, "SCALING_AND_DORMANT_MODULES.md"), "utf8"),
+  ]);
+
+  // 手动保存 + Ctrl/Cmd+S + 资料库带入按钮
+  assert.match(appSrc, /id="manualSaveBtn"/);
+  assert.match(appSrc, /id="editorSaveBtn"/);
+  assert.match(appSrc, /id="fillFromVaultBtn"/);
+  assert.match(appSrc, /openDeleteClientModal/);
+  assert.match(appSrc, /cf-dossier-card/);
+  // 单项 / 单模块 AI 精修 + 一键撤销
+  assert.match(ux5Src, /id="qfRefinePane"/);
+  assert.match(ux5Src, /async function runScopedRefine/);
+  assert.match(ux5Src, /id="qfRefineUndoBtn"/);
+  // 图1 客户资料库直连标签
+  assert.match(ux6Src, /来自客户资料库/);
+  // /ops 删除员工与删除客户
+  assert.match(opsSrc, /data-staff-delete/);
+  assert.match(opsSrc, /data-client-delete/);
+  // 后端直连资料库与扩容文档
+  assert.match(filingSrc, /hydrateReportFromClientVault/);
+  assert.match(filingSrc, /vault-profile/);
+  assert.match(scalingDoc, /FILE_PARSE_CONCURRENCY/);
+  assert.match(scalingDoc, /DOC_OCR_PROVIDER=mineru_local/);
+  assert.match(scalingDoc, /CLIENT_STORAGE_DRIVER=s3/);
 });

@@ -476,27 +476,291 @@
     }
   }
 
+  let refineAbortController = null;
+  let refineRunning = false;
+  let lastRefineSnapshot = null; // { reportId, scope, label, items: [{ id, prevContent }] }
+
+  const REFINE_PRESETS = [
+    ["结合资料库补全案例与奖项", "请充分结合客户资料库中的企业基础信息、代表案例与获得奖项，自然融入本披露项正文，避免空泛表述。"],
+    ["补充具体措施与执行细节", "请进一步细化本披露项的管理制度、责任部门、执行流程、考核监督与闭环机制，增强专业度与落地感。"],
+    ["精简去套话、更正式", "请删除空泛过渡句和重复套话，改为上市公司 ESG 报告风格的简洁、审慎、专业表述，保留所有真实数据与事实。"],
+    ["突出企业亮点与合规实践", "请突出本企业在本议题下的实际亮点举措、合规管理成效与差异化优势，仅依据已有企业资料不编造数据。"],
+    ["按最新资料库重新生成", "请以当前客户资料库及本项已填写资料为准，重新完整撰写本披露项正文。"],
+  ];
+
+  function moduleItemsOf(item) {
+    if (!item) return [];
+    return allItems().filter(row => row.l1 === item.l1 && row.l2 === item.l2);
+  }
+
+  function syncRefineTarget(mask) {
+    if (!mask) return;
+    const item = currentItem();
+    if (!item) return;
+    const modItems = moduleItemsOf(item);
+    const titleEl = $("#qfRefineItemTitle", mask);
+    const modEl = $("#qfRefineModLabel", mask);
+    const modOptEl = $("#qfRefineModOptText", mask);
+    if (titleEl) titleEl.textContent = `P${item.pageIndex} · ${item.item}`;
+    if (modEl) modEl.textContent = `${item.l1} / ${item.l2}（共 ${modItems.length} 项）`;
+    if (modOptEl) modOptEl.textContent = `完善当前模块「${item.l2}」全部 ${modItems.length} 项`;
+    const scope = $("input[name=qf-refine-scope]:checked", mask)?.value || "item";
+    const startBtn = $("#qfRefineStartBtn", mask);
+    if (startBtn && !refineRunning) {
+      startBtn.textContent = scope === "module" ? `精修当前模块（${modItems.length} 项）` : "精修当前披露项";
+    }
+  }
+
+  function switchAssistantTab(mask, tabName) {
+    if (!mask) return;
+    const next = tabName === "refine" ? "refine" : "batch";
+    mask.dataset.qfTab = next;
+    mask.querySelectorAll("[data-qf-tab]").forEach(btn => {
+      const active = btn.dataset.qfTab === next;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", String(active));
+    });
+    const refinePane = $("#qfRefinePane", mask);
+    const batchPane = $("#qfBatchPane", mask);
+    if (refinePane) refinePane.hidden = next !== "refine";
+    if (batchPane) batchPane.hidden = next !== "batch";
+    if (next === "refine") syncRefineTarget(mask);
+  }
+
+  function renderRefineResult(mask, { tone = "success", title = "", detail = "", canUndo = false } = {}) {
+    const box = $("#qfRefineResult", mask);
+    if (!box) return;
+    box.hidden = false;
+    box.className = `qf-refine-result is-${tone}`;
+    box.innerHTML = `<div class="qf-refine-result-copy"><b>${escape(title)}</b>${detail ? `<small>${escape(detail)}</small>` : ""}</div>${canUndo ? `<button type="button" class="btn sm ghost" id="qfRefineUndoBtn">撤销并恢复上一版</button>` : ""}`;
+    const undoBtn = $("#qfRefineUndoBtn", box);
+    if (undoBtn && lastRefineSnapshot) {
+      undoBtn.onclick = async () => {
+        undoBtn.disabled = true;
+        undoBtn.textContent = "正在恢复…";
+        try {
+          let restored = 0;
+          for (const snap of lastRefineSnapshot.items) {
+            if (typeof window.chengjianRestoreItemContent === "function") {
+              const ok = await window.chengjianRestoreItemContent(snap.id, snap.prevContent);
+              if (ok) restored += 1;
+            }
+          }
+          await Promise.resolve(window.chengjianRefreshCurrent?.()).catch(() => {});
+          lastRefineSnapshot = null;
+          renderRefineResult(mask, { tone: "info", title: `已恢复上一版内容（${restored} 项）`, detail: "原有正文已还原并保存。", canUndo: false });
+          toast("已撤销本次 AI 精修并恢复上一版正文", "success");
+        } catch (err) {
+          toast(`恢复失败：${err.message}`, "error");
+          undoBtn.disabled = false;
+          undoBtn.textContent = "撤销并恢复上一版";
+        }
+      };
+    }
+  }
+
+  async function runScopedRefine(mask) {
+    if (refineRunning || mask.dataset.qfRunning) return toast("当前已有生成任务在运行，请稍候", "info");
+    if (window.ChengjianClientGate?.isLockedClient?.() && window.ChengjianClientGate?.hasUsedTrialGenerate?.()) {
+      window.ChengjianClientGate.showServiceQrModal("generate_limit");
+      return;
+    }
+    const identityGate = $("#identityGate");
+    if (identityGate && !identityGate.classList.contains("is-confirmed")) {
+      return toast("请先在「客户资料库」或顶部「企业资料分析」上传并确认本企业资料后再生成", "info");
+    }
+    const active = currentItem();
+    const report = reportId();
+    if (!active || !report) return toast("请先选择报告与披露项", "error");
+
+    const scope = $("input[name=qf-refine-scope]:checked", mask)?.value || "item";
+    const userNote = ($("#qfRefineInstruction", mask)?.value || "").trim().slice(0, 2000);
+    const targetItems = scope === "module" ? moduleItemsOf(active) : [active];
+    if (!targetItems.length) return toast("当前模块暂无可精修的披露项", "error");
+
+    const startBtn = $("#qfRefineStartBtn", mask);
+    const stopBtn = $("#qfRefineStopBtn", mask);
+    const progressEl = $("#qfRefineProgress", mask);
+    refineRunning = true;
+    refineAbortController = new AbortController();
+    if (startBtn) { startBtn.disabled = true; startBtn.textContent = scope === "module" ? "模块精修中…" : "AI 精修中…"; }
+    if (stopBtn) { stopBtn.hidden = false; stopBtn.disabled = false; stopBtn.textContent = "停止"; }
+    if (progressEl) { progressEl.hidden = false; progressEl.textContent = `准备精修（共 ${targetItems.length} 项）…`; }
+
+    const snapshotItems = [];
+    const batchId = window.ChengjianHarnessTrace?.nextBatchId("refine") || `refine-${Date.now()}`;
+    try {
+      // 读取现有正文做撤销快照
+      const existingRes = await request(`/api/filing/?reportId=${encodeURIComponent(report)}`, { signal: refineAbortController.signal });
+      const existingMap = new Map((existingRes.data || []).map(r => [String(r.item_id), String(r.content || "")]));
+      let updatedCount = 0;
+      let skippedCount = 0;
+      let preservedCount = 0;
+      const errors = [];
+
+      for (let i = 0; i < targetItems.length; i += 1) {
+        if (refineAbortController.signal.aborted) break;
+        const item = targetItems[i];
+        const prevContent = String(item.id) === String(active.id)
+          ? ($("#editor")?.value ?? existingMap.get(String(item.id)) ?? "")
+          : (existingMap.get(String(item.id)) ?? "");
+        if (progressEl) {
+          progressEl.textContent = scope === "module"
+            ? `正在精修 (${i + 1}/${targetItems.length})：P${item.pageIndex} ${item.item}`
+            : `正在深度精修：P${item.pageIndex} ${item.item}…`;
+        }
+        const composedInstruction = [
+          "请围绕当前披露项完善 ESG 报告正式正文，充分结合客户资料库（企业基本信息、案例简介、获得奖项及已上传文档）和本项已填写资料。",
+          prevContent.trim() ? `当前已有正文供在此基础上优化完善（不超过800字摘录）：\n${prevContent.trim().slice(0, 800)}` : "当前披露项尚无正文，请直接生成高质量正式正文。",
+          userNote ? `用户本次定向修改要求（务必重点落实）：${userNote}` : "请增强专业度、具体管理动作与本企业真实案例/事实贴合度，去掉空泛套话。",
+          "严格依据已有企业事实与数据，不得虚构数值，不得出现同行企业名称、标准代码或“待补充/暂未”类占位词；每段首行缩进两个汉字。",
+        ].join("\n\n");
+
+        try {
+          const clientRequestId = window.ChengjianHarnessTrace?.nextClientRequestId("refine-item") || `refine-${item.id}-${Date.now()}`;
+          const generated = await request("/api/filing/generate", {
+            method: "POST",
+            signal: refineAbortController.signal,
+            body: JSON.stringify({
+              reportId: report,
+              itemId: item.id,
+              pageIndex: item.pageIndex,
+              l1: item.l1,
+              l2: item.l2,
+              itemTitle: item.item,
+              guidance: item.guidance,
+              templates: item.templates,
+              instruction: composedInstruction,
+              referenceMode: "reference",
+              mode: scope === "item" ? "deep" : "quick",
+              generationProfile: scope === "item" ? "single_item_review" : "formal_quick_fill",
+              applyMode: "overwrite",
+              batchMode: scope === "module",
+              clientRequestId,
+              batchId,
+            }),
+          });
+          if (window.ChengjianClientGate?.isLockedClient?.()) window.ChengjianClientGate.markTrialUsedLocal();
+          if (generated.skipped) { skippedCount += 1; continue; }
+          if (generated.outcome === "conflict_preserved" || generated.autoAdoptAllowed === false) {
+            preservedCount += 1;
+            continue;
+          }
+          if (!generated.draft?.id) { errors.push(`${item.item}：未返回可用草稿`); continue; }
+          const adopted = await request(`/api/filing/${encodeURIComponent(item.id)}/drafts/${encodeURIComponent(generated.draft.id)}/adopt`, {
+            method: "POST",
+            signal: refineAbortController.signal,
+            body: JSON.stringify({ reportId: report, applyMode: "overwrite", writeMode: "overwrite" }),
+          });
+          snapshotItems.push({ id: item.id, prevContent });
+          updatedCount += 1;
+          if (String(item.id) === String(currentItem()?.id) && $("#editor")) {
+            const nextText = adopted.content || generated.draft.content || "";
+            $("#editor").value = nextText;
+            if ($("#wordCount")) $("#wordCount").textContent = `${nextText.length} 字`;
+          }
+        } catch (err) {
+          if (err?.name === "AbortError") break;
+          if (/免费试用生成次数已用完/.test(String(err?.message || ""))) {
+            window.ChengjianClientGate?.markTrialUsedLocal?.();
+            window.ChengjianClientGate?.showServiceQrModal?.("generate_limit");
+            break;
+          }
+          errors.push(`P${item.pageIndex}：${err.message || "生成失败"}`);
+        }
+      }
+
+      await Promise.resolve(window.chengjianRefreshCurrent?.()).catch(() => {});
+      window.dispatchEvent(new Event("chengjian:filing-saved"));
+      if (snapshotItems.length) {
+        lastRefineSnapshot = { reportId: report, scope, label: scope === "module" ? active.l2 : active.item, items: snapshotItems };
+      }
+      const aborted = refineAbortController.signal.aborted;
+      const summary = [
+        `已更新 ${updatedCount} 项`,
+        skippedCount ? `跳过 ${skippedCount} 项（缺定量数据）` : "",
+        preservedCount ? `保留原稿 ${preservedCount} 项` : "",
+        errors.length ? `失败 ${errors.length} 项` : "",
+      ].filter(Boolean).join(" · ");
+      renderRefineResult(mask, {
+        tone: updatedCount > 0 ? "success" : (errors.length ? "error" : "info"),
+        title: aborted ? "已停止精修" : (updatedCount > 0 ? "AI 精修已完成并自动保存" : "本次未改写正文"),
+        detail: errors.length ? `${summary}（${errors[0]}）` : summary,
+        canUndo: snapshotItems.length > 0,
+      });
+      if (updatedCount > 0) {
+        focusFilingBody();
+        toast(`AI 精修完成：${summary}`, "success");
+      } else if (errors.length) {
+        toast(errors[0], "error");
+      } else {
+        toast(summary || "当前项未产生新改写", "info");
+      }
+    } catch (err) {
+      if (err?.name !== "AbortError") {
+        renderRefineResult(mask, { tone: "error", title: "精修未能完成", detail: err.message || "请求异常", canUndo: snapshotItems.length > 0 });
+        toast(`精修失败：${err.message}`, "error");
+      }
+    } finally {
+      refineRunning = false;
+      refineAbortController = null;
+      if (stopBtn) stopBtn.hidden = true;
+      if (progressEl) progressEl.hidden = true;
+      if (startBtn) startBtn.disabled = false;
+      syncRefineTarget(mask);
+    }
+  }
+
   function openQuickFillDialog() {
     const mask = $("#assistantQuickPanel"); if (!mask) return;
     if (mask.dataset.ready !== "1") {
       const totalItems = allItems().length;
+      const active = currentItem();
+      const modCount = moduleItemsOf(active).length || 1;
       mask.dataset.ready = "1";
+      mask.dataset.qfTab = "batch";
       mask.classList.add("assistant-quick-panel-ready");
       mask.innerHTML = [
-        '<div class="assistant-quick-header"><div><span class="eyebrow">QUICK FILL</span><h3>快速填报</h3><p>整份报告按披露项分组生成，已有正文默认覆盖；生成过程中可随时停止。</p></div><button class="btn ghost qf-collapse-button" type="button" data-qf-collapse aria-expanded="true">收起</button></div>',
-        `<div class="qf-summary" id="qfSummary"><b>正在读取当前报告…</b></div>`,
-        `<section class="qf-primary-action"><div><span class="qf-primary-kicker">正式填报${window.ChengjianClientGate?.isLockedClient?.() && !window.ChengjianClientGate?.hasUsedTrialGenerate?.() ? " · 推荐试用" : ""}</span><b>生成全部披露项</b><small>共 ${totalItems} 项；每组最多 10 项、并行调用轻量模型，完成一项就写入一项。</small></div></section>`,
-        '<section class="qf-profile"><div><b>补充说明（可选）</b><small>企业资料会自动作为生成依据，这里只补充本次报告的业务场景或重点口径。</small></div><textarea id="qfProfile" rows="3" placeholder="例如：报告期内主要服务对象、重点经营场景或希望体现的数据口径。">' + escape(savedQuickProfile()) + '</textarea></section>',
-        '<div class="qf-options"><div class="qf-overwrite-row"><div class="qf-option-copy"><b>已有正文</b><span>快速填报默认覆盖，生成结果直接写入当前报告。</span></div><div class="qf-choice-row"><label><input type="radio" name="qf-overwrite" value="overwrite" checked>覆盖</label></div></div><div class="qf-asset-copy"><b>附属内容</b><span>表格默认开启，流程图按需开启。</span></div><div class="qf-asset-row"><label><input type="checkbox" id="qfTable" checked>表格</label><label><input type="checkbox" id="qfFlow">流程图</label></div></div>',
-        '<div class="qf-progress hidden" id="qfProgress"><div class="qf-progress-head"><div class="qf-progress-label">准备开始…</div><button class="btn qf-stop" type="button" id="qfStopButton" disabled>停止</button></div><div class="qf-progress-track"><i></i></div><div class="qf-progress-log"></div></div>',
-        '<footer><button class="btn primary" type="button" id="qfStartButton" data-qf-one-click>开始生成</button></footer>',
+        '<div class="assistant-quick-header"><div><span class="eyebrow">AI WORKBENCH</span><h3>AI 填报与精修</h3><p>支持单模块定向精修，或整份报告一键批量填报。</p></div><button class="btn ghost qf-collapse-button" type="button" data-qf-collapse aria-expanded="true">收起</button></div>',
+        '<div class="qf-mode-tabs" role="tablist"><button type="button" class="qf-mode-tab" data-qf-tab="refine" role="tab" aria-selected="false">精修当前项/模块</button><button type="button" class="qf-mode-tab is-active" data-qf-tab="batch" role="tab" aria-selected="true">批量一键生成</button></div>',
+        '<div class="qf-refine-pane" id="qfRefinePane" hidden>',
+        `  <div class="qf-refine-target"><span class="qf-refine-badge">当前定位</span><b id="qfRefineItemTitle">${escape(active ? `P${active.pageIndex} · ${active.item}` : "当前披露项")}</b><small id="qfRefineModLabel">${escape(active ? `${active.l1} / ${active.l2}（共 ${modCount} 项）` : "")}</small></div>`,
+        `  <div class="qf-refine-scope"><label><input type="radio" name="qf-refine-scope" value="item" checked><span><b>仅完善当前披露项</b><small>深度精修并保留一键撤销</small></span></label><label><input type="radio" name="qf-refine-scope" value="module"><span><b id="qfRefineModOptText">完善当前模块「${escape(active?.l2 || "")}」全部 ${modCount} 项</b><small>仅重跑本模块，不影响其他章节</small></span></label></div>`,
+        '  <div class="qf-refine-presets"><span class="qf-refine-label">常用优化方向（点击填入）</span><div class="qf-preset-chips">' + REFINE_PRESETS.map(([label, prompt]) => `<button type="button" class="qf-preset-chip" data-refine-preset="${escape(prompt)}">${escape(label)}</button>`).join("") + '</div></div>',
+        '  <div class="qf-refine-input"><label for="qfRefineInstruction">定向修改指令（选填）</label><textarea id="qfRefineInstruction" rows="3" placeholder="例如：把资料库里的代表案例和获奖情况写进去，补充管理流程细节，去掉空泛套话…"></textarea></div>',
+        '  <div class="qf-refine-progress" id="qfRefineProgress" hidden></div>',
+        '  <div class="qf-refine-result" id="qfRefineResult" hidden></div>',
+        '  <div class="qf-refine-actions"><button type="button" class="btn primary" id="qfRefineStartBtn">精修当前披露项</button><button type="button" class="btn ghost" id="qfRefineStopBtn" hidden>停止</button></div>',
+        '</div>',
+        '<div class="qf-batch-pane" id="qfBatchPane">',
+        `  <div class="qf-summary" id="qfSummary"><b>正在读取当前报告…</b></div>`,
+        `  <section class="qf-primary-action"><div><span class="qf-primary-kicker">正式填报${window.ChengjianClientGate?.isLockedClient?.() && !window.ChengjianClientGate?.hasUsedTrialGenerate?.() ? " · 推荐试用" : ""}</span><b>生成全部披露项</b><small>共 ${totalItems} 项；自动调用客户资料库与已上传文件，完成一项即保存一项。</small></div></section>`,
+        '  <section class="qf-profile"><div><b>补充说明（可选）</b><small>客户资料库已自动关联，这里只补充本次报告的业务场景或重点口径。</small></div><textarea id="qfProfile" rows="3" placeholder="例如：报告期内主要服务对象、重点经营场景或希望体现的数据口径。">' + escape(savedQuickProfile()) + '</textarea></section>',
+        '  <div class="qf-options"><div class="qf-overwrite-row"><div class="qf-option-copy"><b>已有正文</b><span>快速填报默认覆盖，生成结果直接写入当前报告。</span></div><div class="qf-choice-row"><label><input type="radio" name="qf-overwrite" value="overwrite" checked>覆盖</label></div></div><div class="qf-asset-copy"><b>附属内容</b><span>表格默认开启，流程图按需开启。</span></div><div class="qf-asset-row"><label><input type="checkbox" id="qfTable" checked>表格</label><label><input type="checkbox" id="qfFlow">流程图</label></div></div>',
+        '  <div class="qf-progress hidden" id="qfProgress"><div class="qf-progress-head"><div class="qf-progress-label">准备开始…</div><button class="btn qf-stop" type="button" id="qfStopButton" disabled>停止</button></div><div class="qf-progress-track"><i></i></div><div class="qf-progress-log"></div></div>',
+        '  <footer><button class="btn primary" type="button" id="qfStartButton" data-qf-one-click>开始生成</button></footer>',
+        '</div>',
       ].join("");
       syncTrialBanner(mask);
       window.addEventListener("chengjian:profile-updated", () => syncTrialBanner(mask));
       $("[data-qf-collapse]", mask).onclick = () => setQuickFillCollapsed(mask, true);
+      mask.querySelectorAll("[data-qf-tab]").forEach(btn => btn.onclick = () => switchAssistantTab(mask, btn.dataset.qfTab));
+      mask.querySelectorAll("input[name=qf-refine-scope]").forEach(r => r.onchange = () => syncRefineTarget(mask));
+      mask.querySelectorAll("[data-refine-preset]").forEach(chip => chip.onclick = () => {
+        const ta = $("#qfRefineInstruction", mask);
+        if (!ta) return;
+        const val = chip.dataset.refinePreset || "";
+        ta.value = ta.value.trim() && !ta.value.includes(val) ? `${ta.value.trim()}\n${val}` : val;
+        ta.focus();
+      });
+      $("#qfRefineStartBtn", mask).onclick = () => runScopedRefine(mask);
+      $("#qfRefineStopBtn", mask).onclick = () => {
+        if (refineAbortController) refineAbortController.abort();
+      };
       $("#qfStartButton", mask).onclick = () => runQuickFillOneClick(mask);
       request(`/api/filing/?reportId=${encodeURIComponent(reportId())}`).then(result => { mask._existing = new Map((result.data || []).map(row => [String(row.item_id), row])); updateQuickSummary(mask, mask._existing); }).catch(() => updateQuickSummary(mask));
     }
+    syncRefineTarget(mask);
     if (mask.dataset.ready === "1") { setQuickFillCollapsed(mask, mask.dataset.qfCollapsed === "1"); return; }
     const active = currentItem(), bounds = pageBounds(active), groups = groupedItems(), totalItems = allItems().length; mask.dataset.ready = "1"; mask.classList.add("assistant-quick-panel-ready");
     const tree = Object.entries(groups).map(([chapter, list]) => `<details class="qf-group" ${chapter === active?.l1 ? "open" : ""}><summary><label><input type="checkbox" data-qf-group="${escape(chapter)}"><span>${escape(chapter)}</span></label><em>${list.length} 项</em></summary><div class="qf-group-items">${list.map(item => `<label class="qf-item" data-qf-label="${escape(`${item.l1} ${item.l2} ${item.item}`.toLowerCase())}"><input type="checkbox" data-qf-item value="${escape(item.id)}" ${String(item.id) === String(active?.id) ? "checked" : ""}><span><b>P${escape(item.pageIndex)}</b>${escape(item.item)}</span></label>`).join("")}</div></details>`).join("");
@@ -804,6 +1068,7 @@
 
   function enhance() {
     ensureAssistantModes();
+    syncRefineTarget($("#assistantQuickPanel"));
     document.querySelectorAll('[data-text-mode="quick"]').forEach(button => { button.textContent = "快速填写"; button.title = "按页码或披露项批量填入报告"; });
     ensureAssetBoard();
     ensureCollapsibleSections();
@@ -843,4 +1108,4 @@
   window.addEventListener("load", () => setTimeout(enhance, 240));
 })();
 if (!document.querySelector('link[data-ux-v6]')) { const style = document.createElement("link"); style.rel = "stylesheet"; style.href = "/ux-v6.css?v=20261019-01"; style.dataset.uxV6 = "1"; document.head.append(style); }
-if (!document.querySelector('script[data-ux-v6]')) { const script = document.createElement("script"); script.src = "/ux-v6.js?v=20261019-02"; script.defer = true; script.dataset.uxV6 = "1"; document.head.append(script); }
+if (!document.querySelector('script[data-ux-v6]')) { const script = document.createElement("script"); script.src = "/ux-v6.js?v=20261212-01"; script.defer = true; script.dataset.uxV6 = "1"; document.head.append(script); }

@@ -7,7 +7,7 @@ import { getClauseCrosswalk, getTemplateItems } from "../templates/chengjian-tem
 import POOL from "../db/pool.mjs";
 import bcrypt from "bcryptjs";
 import { loadQualityTestArchive, qualityTestItem, qualityTestSnapshot } from "../service/quality-test-review.mjs";
-import { createManagedUser, deleteManagedUser, updateManagedUser, createStaffUser, createClientAccount, decryptClientPassword, resetClientPassword, updateClientAccount, convertLegacyClient } from "../service/auth-service.mjs";
+import { createManagedUser, deleteManagedUser, updateManagedUser, createStaffUser, deleteStaffUser, createClientAccount, deleteClientAccount, decryptClientPassword, resetClientPassword, updateClientAccount, convertLegacyClient } from "../service/auth-service.mjs";
 import { createAnnouncement, deleteAnnouncement, getServiceQrConfig, listAnnouncements, notifyUser, saveServiceQrConfig, unlockClientAccount, updateAnnouncement } from "../service/commercial-service.mjs";
 
 const router = Router();
@@ -690,11 +690,32 @@ router.patch("/team/staff/:staffId", adminMiddleware, async (req, res) => {
   } catch { res.status(500).json({ ok: false, error: "员工状态更新失败" }); }
 });
 
+router.delete("/team/staff/:staffId", adminMiddleware, async (req, res) => {
+  try {
+    const deleted = await deleteStaffUser(req.params.staffId);
+    res.json({ ok: true, data: deleted });
+  } catch (error) {
+    res.status(error.statusCode || 400).json({ ok: false, error: error.message || "删除员工失败" });
+  }
+});
+
 router.post("/team/clients", adminMiddleware, async (req, res) => {
   try {
     const client = await createClientAccount(req.body || {});
     res.status(201).json({ ok: true, data: client });
-  } catch (error) { res.status(400).json({ ok: false, error: error.message }); }
+  } catch (error) { res.status(error.statusCode || 400).json({ ok: false, error: error.message }); }
+});
+
+router.delete("/team/clients/:clientId", adminMiddleware, async (req, res) => {
+  try {
+    const deleted = await deleteClientAccount(req.params.clientId, {
+      actorRole: "owner",
+      forceUnlocked: Boolean(req.body?.force || req.query?.force === "1"),
+    });
+    res.json({ ok: true, data: deleted });
+  } catch (error) {
+    res.status(error.statusCode || 400).json({ ok: false, error: error.message || "删除客户失败" });
+  }
 });
 
 router.post("/team/clients/:clientId/login", adminMiddleware, async (req, res) => {

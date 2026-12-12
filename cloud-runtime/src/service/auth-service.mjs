@@ -1,7 +1,10 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import crypto from "node:crypto";
+import fsp from "node:fs/promises";
+import path from "node:path";
 import POOL from "../db/pool.mjs";
+import { DEFAULT_CLIENT_FILES_DIR } from "./client-file-service.mjs";
 
 const JWT_SECRET = process.env.JWT_SECRET || (process.env.NODE_ENV === "production" ? "" : "hiesg-local-development-only");
 const JWT_EXPIRE = process.env.JWT_EXPIRE || "24h";
@@ -119,6 +122,22 @@ export async function createClientAccount({ username, password, managerUserId, t
   const hash = hashPasswordFn ? await hashPasswordFn(rawPwd) : await bcrypt.hash(rawPwd, SALT_ROUNDS);
   const encryptedPwd = password ? encryptClientPassword(password) : "";
   const resolvedCompany = String(companyName || "").trim().slice(0, 160) || contact.normalized;
+  if (pool === POOL) {
+    const dup = await pool.query(
+      `SELECT id, username, company_name, role FROM users
+        WHERE username = $1
+           OR ($2 <> '' AND phone = $2)
+           OR ($3 <> '' AND lower(email) = lower($3))
+        LIMIT 1`,
+      [contact.normalized, contact.phone, contact.email],
+    );
+    if (dup.rows[0]) {
+      const holder = dup.rows[0].company_name || dup.rows[0].username;
+      const err = new Error(`该手机号或邮箱已被「${holder}」占用，请更换账号或先删除对应测试账号`);
+      err.statusCode = 409;
+      throw err;
+    }
+  }
   const result = await pool.query(
     `INSERT INTO users (username, password_hash, role, account_status, manager_user_id, login_enabled, token_budget, billing_limit, order_label, company_name, phone, email, export_unlocked, trial_generate_used, client_password_enc)
      VALUES ($1, $2, 'client', 'active', $3, $7, $4, $5, $6, $8, $9, $10, $11, 0, $12)
@@ -126,6 +145,47 @@ export async function createClientAccount({ username, password, managerUserId, t
     [contact.normalized, hash, managerId, budget, limit, String(orderLabel || "").trim().slice(0, 160), Boolean(password), resolvedCompany, contact.phone, contact.email, Boolean(exportUnlocked), encryptedPwd],
   );
   return result.rows[0];
+}
+
+export async function deleteClientAccount(clientId, { actorRole = "staff", forceUnlocked = false, pool = POOL, storageRoot = DEFAULT_CLIENT_FILES_DIR } = {}) {
+  const id = Number(clientId);
+  if (!Number.isSafeInteger(id) || id < 1) throw Object.assign(new Error("客户编号无效"), { statusCode: 400 });
+  const existing = await pool.query(
+    "SELECT id, username, company_name, role, export_unlocked FROM users WHERE id = $1 AND role = 'client'",
+    [id],
+  );
+  const target = existing.rows[0];
+  if (!target) throw Object.assign(new Error("客户账号不存在"), { statusCode: 404 });
+  if (target.export_unlocked !== false && !(actorRole === "owner" && forceUnlocked)) {
+    throw Object.assign(
+      new Error("该客户为已解锁的正式客户；如需删除，请先由总管理员在 /ops 恢复锁定或勾选强制删除"),
+      { statusCode: 403, code: "UNLOCKED_CLIENT_PROTECTED" },
+    );
+  }
+  const deleted = await pool.query(
+    "DELETE FROM users WHERE id = $1 AND role = 'client' RETURNING id, username, company_name",
+    [id],
+  );
+  if (!deleted.rows[0]) throw Object.assign(new Error("客户账号删除失败"), { statusCode: 404 });
+  if (storageRoot) {
+    const rootResolved = path.resolve(storageRoot);
+    const clientDir = path.resolve(rootResolved, String(id));
+    if (clientDir.startsWith(`${rootResolved}${path.sep}`)) {
+      await fsp.rm(clientDir, { recursive: true, force: true }).catch(() => {});
+    }
+  }
+  return deleted.rows[0];
+}
+
+export async function deleteStaffUser(staffId, { pool = POOL } = {}) {
+  const id = Number(staffId);
+  if (!Number.isSafeInteger(id) || id < 1) throw Object.assign(new Error("员工编号无效"), { statusCode: 400 });
+  const deleted = await pool.query(
+    "DELETE FROM users WHERE id = $1 AND role = 'staff' RETURNING id, username, display_name",
+    [id],
+  );
+  if (!deleted.rows[0]) throw Object.assign(new Error("员工账号不存在或受保护"), { statusCode: 404 });
+  return deleted.rows[0];
 }
 
 export async function resetClientPassword(clientId, newPassword, { pool = POOL, hashPasswordFn = null, secretOverride = "" } = {}) {

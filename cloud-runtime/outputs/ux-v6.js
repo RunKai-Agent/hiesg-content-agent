@@ -114,10 +114,12 @@
         card._analysisPolls += 1;
         card._analysisTimer = setTimeout(() => { if (card.isConnected && reportId() === id) refreshReportSourceLibrary(card, true); }, 3000);
       }
-      library.innerHTML = '<div class="report-source-library-head"><b>报告共享资料</b><span>' + Number(result.count || rows.length) + ' 份 · 所有披露项可用</span></div>' + (rows.length ? '<div class="report-source-list">' + rows.slice(0, 6).map(row => '<div class="report-source-item"><span aria-hidden="true">✓</span><div><b>' + escape(row.fileName || "企业资料") + '</b><small>' + Number(row.extractedChars || 0).toLocaleString() + ' 字 · 已提取到当前报告</small></div></div>').join("") + '</div>' : '<p class="report-source-empty">尚未上传共享资料。上传后，所有披露项的快速填报可引用。</p>');
+      const vaultCount = Number(result.vaultCount || rows.filter(r => r.fromClientVault).length || 0);
+      library.innerHTML = '<div class="report-source-library-head"><b>报告共享资料</b><span>' + Number(result.count || rows.length) + ' 份' + (vaultCount > 0 ? '（含客户资料库 ' + vaultCount + ' 份）' : '') + ' · 所有披露项可用</span></div>' + (rows.length ? '<div class="report-source-list">' + rows.slice(0, 10).map(row => '<div class="report-source-item' + (row.fromClientVault ? ' is-vault-source' : '') + '"><span aria-hidden="true">✓</span><div><b>' + escape(row.fileName || "企业资料") + (row.fromClientVault ? ' <em class="vault-src-badge">来自客户资料库</em>' : '') + '</b><small>' + Number(row.extractedChars || 0).toLocaleString() + ' 字 · ' + (row.fromClientVault ? '已自动同步至当前报告，无需重复上传' : '已提取到当前报告') + '</small></div></div>').join("") + '</div>' : '<p class="report-source-empty">尚未上传共享资料。可在上方上传，或在首页侧边栏「客户资料库」上传文档后自动同步到此。</p>');
       card.dataset.sourceReport = id;
-      rows.slice(0, 6).forEach((row, index) => {
+      rows.slice(0, 10).forEach((row, index) => {
         const node = library.querySelectorAll(".report-source-item")[index]; if (!node) return;
+        if (row.fromClientVault) return;
         const status = document.createElement("small");
         status.textContent = row.analysisStatus === "completed" ? "AI摘要已完成" : row.analysisStatus === "failed" ? "AI摘要失败，已提取资料仍可使用" : row.analysisStatus === "pending" ? "AI摘要处理中；可手动刷新状态" : "文字已提取";
         node.querySelector("div").append(status);

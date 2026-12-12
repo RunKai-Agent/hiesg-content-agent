@@ -9,6 +9,11 @@ import {
   streamUploadClientFile,
 } from "../service/client-file-service.mjs";
 import {
+  enqueueClientFileParsing,
+  getClientDossier,
+  upsertClientProfile,
+} from "../service/client-dossier-service.mjs";
+import {
   getServiceQrConfig,
   getUserProfile,
   listAnnouncements,
@@ -139,9 +144,45 @@ router.post("/files", async (req, res) => {
       uploadedBy: req.actorUserId || req.userId,
       uploadedByName: req.account?.display_name || req.account?.company_name || req.username || "",
     });
-    res.status(201).json({ ok: true, data: uploaded });
+    enqueueClientFileParsing(uploaded.id);
+    res.status(201).json({ ok: true, data: { ...uploaded, parse_status: "queued" } });
   } catch (error) {
     res.status(error.statusCode || 400).json({ ok: false, code: error.code, error: error.message || "文件上传失败" });
+  }
+});
+
+router.post("/files/:fileId/reparse", async (req, res) => {
+  try {
+    const fileId = Number(req.params.fileId);
+    const check = await POOL.query("SELECT id FROM client_files WHERE id = $1 AND client_user_id = $2", [fileId, req.userId]);
+    if (!check.rows[0]) return res.status(404).json({ ok: false, error: "文件不存在" });
+    await POOL.query("UPDATE client_files SET parse_status = 'queued', parse_error = '' WHERE id = $1", [fileId]);
+    enqueueClientFileParsing(fileId, { forceOcr: Boolean(req.body?.forceOcr) });
+    res.json({ ok: true, data: { id: fileId, parse_status: "queued", forceOcr: Boolean(req.body?.forceOcr) } });
+  } catch (error) {
+    res.status(error.statusCode || 400).json({ ok: false, error: error.message || "重新解析提交失败" });
+  }
+});
+
+router.get("/dossier", async (req, res) => {
+  try {
+    const dossier = await getClientDossier(req.userId);
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ ok: true, data: dossier });
+  } catch (error) {
+    res.status(error.statusCode || 400).json({ ok: false, error: error.message || "企业资料库读取失败" });
+  }
+});
+
+router.put("/profile/dossier", async (req, res) => {
+  try {
+    const profile = await upsertClientProfile(req.userId, req.body || {}, {
+      updatedBy: req.actorUserId || req.userId,
+      mergeOnlyEmptyScalars: false,
+    });
+    res.json({ ok: true, data: profile });
+  } catch (error) {
+    res.status(error.statusCode || 400).json({ ok: false, error: error.message || "企业画像保存失败" });
   }
 });
 

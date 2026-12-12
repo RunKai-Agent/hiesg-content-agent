@@ -40,6 +40,7 @@ import { PREPARED_DISCLOSURE_DRAFT_VERSION, buildPreparedDisclosureDraft, buildP
 import { REPORT_COMPILATION_FIELDS, TEMPLATE_ID, TEMPLATE_VERSION, findFlowTemplate, findTemplateItem, getClauseCrosswalk, getMetricDictionary, getQuickTemplateContent, getTemplateItems } from "../templates/chengjian-template.mjs";
 import { cancelUserRuns, executeFilingGeneration, getRunDetails, listActiveRunsForUser } from "../harness/filing-harness-service.mjs";
 import { checkClientExportAccess, consumeClientTrialGenerate } from "../service/commercial-service.mjs";
+import { getClientProfile, loadClientVaultSourcesForFiling } from "../service/client-dossier-service.mjs";
 
 const router = Router();
 router.use(authMiddleware);
@@ -2160,15 +2161,23 @@ const redactReferenceMaterial = value => {
 };
 
 async function getReportSources(reportId, userId, limit = 8) {
-  const result = await POOL.query(
-    `SELECT id, file_name, file_type, extracted_text, analysis, analysis_status, analysis_error, extracted_chars, source_sha256, source_role, is_current, identity_status, created_at
-       FROM report_sources
-       WHERE report_id = $1 AND user_id = $2
-         AND (COALESCE(source_role, 'reference') <> 'enterprise_profile' OR is_current = TRUE OR identity_status = 'pending_confirmation')
-       ORDER BY created_at DESC LIMIT $3`,
-    [reportId, userId, Math.max(1, Math.min(20, Number(limit) || 8))]
-  );
-  return result.rows;
+  const maxRows = Math.max(1, Math.min(20, Number(limit) || 8));
+  const [result, vault] = await Promise.all([
+    POOL.query(
+      `SELECT id, file_name, file_type, extracted_text, analysis, analysis_status, analysis_error, extracted_chars, source_sha256, source_role, is_current, identity_status, created_at
+         FROM report_sources
+         WHERE report_id = $1 AND user_id = $2
+           AND (COALESCE(source_role, 'reference') <> 'enterprise_profile' OR is_current = TRUE OR identity_status = 'pending_confirmation')
+         ORDER BY created_at DESC LIMIT $3`,
+      [reportId, userId, maxRows],
+    ),
+    loadClientVaultSourcesForFiling(userId).catch(() => ({ profile: null, sources: [] })),
+  ]);
+  const localRows = result.rows || [];
+  const vaultRows = vault?.sources || [];
+  const existingHashes = new Set(localRows.map(r => String(r.source_sha256 || "").trim()).filter(Boolean));
+  const mergedVault = vaultRows.filter(v => !v.source_sha256 || !existingHashes.has(v.source_sha256));
+  return [...localRows, ...mergedVault].slice(0, Math.max(maxRows, 16));
 }
 
 function formatReportSourceContext(rows, maxChars = MAX_REPORT_SOURCE_CONTEXT, relevanceQuery = "") {
@@ -3270,17 +3279,68 @@ async function visualDataUrl(result) {
   return `data:${contentType.split(";")[0] || "image/png"};base64,${bytes.toString("base64")}`;
 }
 
+async function hydrateReportFromClientVault(report, userId) {
+  if (!report || !userId) return report;
+  const needsCompany = isUnconfirmedCompanyName(report.company_name) || isUnconfirmedCompanyName(report.company_id);
+  const needsIndustry = !cleanText(report.industry_name, 160);
+  const needsConfirm = report.company_identity_status !== "confirmed" && report.company_identity_status !== "mismatch";
+  if (!needsCompany && !needsIndustry && !needsConfirm) return report;
+  const profile = await getClientProfile(userId).catch(() => null);
+  // Only auto-hydrate & confirm when the client has an actual saved/parsed dossier row (updated_at != null).
+  if (!profile || !profile.updated_at) return report;
+  const candidateCompany = cleanText(profile.company_name, 200);
+  const validCompany = candidateCompany
+    && !isUnconfirmedCompanyName(candidateCompany)
+    && !/^1[3-9]\d{9}$/u.test(candidateCompany)
+    && !candidateCompany.includes("@");
+  const candidateIndustry = cleanText(profile.industry_name, 160);
+  if (!validCompany && !candidateIndustry) return report;
+  const nextCompany = needsCompany && validCompany ? candidateCompany : report.company_name;
+  const nextCompanyId = nextCompany && !isUnconfirmedCompanyName(nextCompany) ? companyIdForIdentity(nextCompany) : (report.company_id || report.company_key || "");
+  const nextIndustry = needsIndustry && candidateIndustry ? candidateIndustry : (report.industry_name || "");
+  const nextIdentityStatus = needsConfirm && validCompany ? "confirmed" : report.company_identity_status;
+  if (
+    nextCompany === report.company_name
+    && nextCompanyId === report.company_id
+    && nextIndustry === report.industry_name
+    && nextIdentityStatus === report.company_identity_status
+  ) {
+    return report;
+  }
+  const updated = await POOL.query(
+    `UPDATE reports
+        SET company_name = $2,
+            company_key = $3,
+            company_id = $3,
+            industry_name = $4,
+            company_identity_status = $5,
+            company_identity_confirmed_at = CASE WHEN $5 = 'confirmed' AND company_identity_confirmed_at IS NULL THEN NOW() ELSE company_identity_confirmed_at END,
+            updated_at = NOW()
+      WHERE id = $1
+      RETURNING id, user_id, name, company_name, company_key, company_id, company_identity_status, company_identity_source_id, company_identity_confirmed_at, industry_code, industry_name, business_activities, organizational_boundary, applicable_frameworks, source_version, style_code, report_year, report_period, template_id, template_version, status, created_at, updated_at`,
+    [report.id, nextCompany, nextCompanyId, nextIndustry, nextIdentityStatus],
+  ).catch(() => ({ rows: [] }));
+  return updated.rows[0] || {
+    ...report,
+    company_name: nextCompany,
+    company_key: nextCompanyId,
+    company_id: nextCompanyId,
+    industry_name: nextIndustry,
+    company_identity_status: nextIdentityStatus,
+  };
+}
+
 async function ensureDefaultReport(userId) {
   const existing = await POOL.query(
     "SELECT id, user_id, name, company_name, company_key, company_id, company_identity_status, company_identity_source_id, company_identity_confirmed_at, industry_code, industry_name, business_activities, organizational_boundary, applicable_frameworks, source_version, style_code, report_year, report_period, template_id, template_version, status, created_at, updated_at FROM reports WHERE user_id = $1 AND status <> 'archived' ORDER BY created_at ASC LIMIT 1",
     [userId]
   );
-  if (existing.rows[0]) return existing.rows[0];
+  if (existing.rows[0]) return hydrateReportFromClientVault(existing.rows[0], userId);
   const result = await POOL.query(
     "INSERT INTO reports (id, user_id, name, template_id, template_version) VALUES ($1, $2, $3, $4, $5) RETURNING id, user_id, name, company_name, company_key, company_id, company_identity_status, company_identity_source_id, company_identity_confirmed_at, industry_code, industry_name, business_activities, organizational_boundary, applicable_frameworks, source_version, style_code, report_year, report_period, template_id, template_version, status, created_at, updated_at",
     [crypto.randomUUID(), userId, `${new Date().getFullYear()} ESG 报告`, TEMPLATE_ID, TEMPLATE_VERSION]
   );
-  return result.rows[0];
+  return hydrateReportFromClientVault(result.rows[0], userId);
 }
 
 async function ownedReport(reportId, userId) {
@@ -3290,7 +3350,7 @@ async function ownedReport(reportId, userId) {
     [reportId, userId]
   );
   if (!result.rows[0]) throw new Error("报告不存在或无访问权限");
-  return result.rows[0];
+  return hydrateReportFromClientVault(result.rows[0], userId);
 }
 
 async function ensureFilingItem(report, userId, raw) {
@@ -4103,20 +4163,42 @@ router.post("/reports/:reportId/items/:itemId/assets/upload", async (req, res) =
   } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
 });
 
+router.get("/reports/:reportId/vault-profile", async (req, res) => {
+  try {
+    await ownedReport(req.params.reportId, req.userId);
+    const profile = await getClientProfile(req.userId);
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ ok: true, data: profile });
+  } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
+});
+
 router.get("/reports/:reportId/sources", async (req, res) => {
   try {
     const report = await ownedReport(req.params.reportId, req.userId);
-    const [rows, total] = await Promise.all([
-      getReportSources(report.id, req.userId, 20),
-      POOL.query(
-        `SELECT COUNT(*)::INT AS count
-           FROM report_sources
-          WHERE report_id = $1 AND user_id = $2
-            AND (COALESCE(source_role, 'reference') <> 'enterprise_profile' OR is_current = TRUE OR identity_status = 'pending_confirmation')`,
-        [report.id, req.userId]
-      ),
-    ]);
-    res.json({ ok: true, count: total.rows[0]?.count || 0, data: rows.map(row => ({ id: row.id, fileName: row.file_name, fileType: row.file_type, sourceSha256: row.source_sha256, sourceRole: row.source_role, isCurrent: row.is_current, identityStatus: row.identity_status, extractedChars: row.extracted_chars, analysisStatus: row.analysis_status, analysisError: row.analysis_error, analysisPreview: cleanText(row.analysis, 600), createdAt: row.created_at })) });
+    const rows = await getReportSources(report.id, req.userId, 20);
+    const vaultCount = rows.filter(r => r.from_client_vault).length;
+    res.json({
+      ok: true,
+      count: rows.length,
+      vaultCount,
+      data: rows.map(row => ({
+        id: row.id,
+        fileName: row.file_name,
+        fileType: row.file_type,
+        sourceSha256: row.source_sha256,
+        sourceRole: row.source_role,
+        isCurrent: row.is_current,
+        identityStatus: row.identity_status,
+        extractedChars: row.extracted_chars,
+        analysisStatus: row.analysis_status,
+        analysisError: row.analysis_error,
+        analysisPreview: cleanText(row.analysis, 600),
+        fromClientVault: Boolean(row.from_client_vault),
+        esgModule: row.esg_module || "",
+        esgModuleLabel: row.esg_module_label || "",
+        createdAt: row.created_at,
+      })),
+    });
   } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
 });
 

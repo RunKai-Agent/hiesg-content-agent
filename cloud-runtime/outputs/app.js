@@ -402,6 +402,12 @@
       search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
       copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
       key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 8.5-8.5M16 7l2.5 2.5M18.5 4.5 21 7"/>',
+      save: '<path d="M5.5 4.5h10.5L19.5 8v11.5h-14Z"/><path d="M8.5 4.5v5h6.5v-5M8.5 19.5v-5.5h7v5.5"/>',
+      building: '<path d="M4.5 20.5h15M6.5 20.5v-15a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v15"/><path d="M15.5 11.5h3a1 1 0 0 1 1 1v8M9.5 8.5h1M12.5 8.5h1M9.5 12h1M12.5 12h1M9.5 15.5h1M12.5 15.5h1"/>',
+      award: '<circle cx="12" cy="9" r="5"/><path d="M9.2 13.5 8 20.5l4-2 4 2-1.2-7"/>',
+      edit: '<path d="M15.5 5.5 18.5 8.5M5 19l1-4 9.5-9.5a2.1 2.1 0 0 1 3 3L9 18Z"/>',
+      refresh: '<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 8A7 7 0 0 1 18 6l2 1M18.5 16A7 7 0 0 1 6 18l-2-1"/>',
+      check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
     };
     return `<svg class="cj-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.file}</svg>`;
   };
@@ -613,8 +619,11 @@
         close();
         if (onCreated) await onCreated(created);
       } catch (error) {
-        errBox.textContent = error.message || "创建客户失败";
+        const msg = error.message || "创建客户失败";
+        errBox.textContent = msg;
         errBox.hidden = false;
+        errBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        toast(msg, "error");
         submitBtn.disabled = false;
         submitBtn.textContent = "确认创建";
       }
@@ -945,12 +954,196 @@
       }
     };
   }
+  function openEditClientProfileModal(profile, { saveUrl, isStaffRole }, onSaved) {
+    document.querySelector(".cj-edit-profile-mask")?.remove();
+    const p = profile || {};
+    const casesText = (Array.isArray(p.case_summary) ? p.case_summary : [])
+      .map(c => `${c.title || "实践案例"}｜${c.module || "企业实践"}｜${c.summary || ""}`).join("\n");
+    const awardsText = (Array.isArray(p.awards) ? p.awards : [])
+      .map(a => `${a.year || ""}｜${a.name || ""}｜${a.issuer || ""}`).join("\n");
+    const mask = document.createElement("div");
+    mask.className = "cj-modal-mask cj-edit-profile-mask";
+    mask.innerHTML = `<section class="cj-modal-card cj-modal-refined cj-edit-profile-card" role="dialog" aria-modal="true" aria-labelledby="cjEditProfileTitle">
+      <header class="cj-modal-head">
+        <div class="cj-modal-title-group">
+          <span class="cj-modal-icon-badge">${uiIcon("building")}</span>
+          <div>
+            <h2 id="cjEditProfileTitle">编辑企业全息档案</h2>
+            <p class="cj-modal-subtitle">此处保存的企业信息将与 ESG 填报工作台实时同步，供 AI 生成直接引用</p>
+          </div>
+        </div>
+        <button type="button" class="cj-modal-close-btn" aria-label="关闭">×</button>
+      </header>
+      <form id="cjEditProfileForm" class="cj-modal-form-refined">
+        <div class="cj-modal-body">
+          <div id="cjEditProfileErr" class="cj-inline-error" hidden></div>
+          <div class="cj-form-section">
+            <div class="cj-form-grid-2">
+              <label class="cj-field"><span>企业名称</span><input name="company_name" maxlength="200" value="${escape(p.company_name || "")}" placeholder="企业工商注册全称"></label>
+              <label class="cj-field"><span>所属行业</span><input name="industry_name" maxlength="160" value="${escape(p.industry_name || "")}" placeholder="例如：智能制造 / 汽车服务 / 环保科技"></label>
+            </div>
+            <label class="cj-field"><span>企业地址</span><input name="company_address" maxlength="300" value="${escape(p.company_address || "")}" placeholder="总部或主要办公/生产基地地址"></label>
+            <div class="cj-form-grid-2">
+              <label class="cj-field"><span>企业类型</span><input name="company_type" maxlength="120" value="${escape(p.company_type || "")}" placeholder="例如：民营高新技术企业 / 国有控股上市公司"></label>
+              <label class="cj-field"><span>企业规模</span><input name="company_scale" maxlength="160" value="${escape(p.company_scale || "")}" placeholder="例如：中型企业 · 员工 320 人 · 年营收 2.8 亿元"></label>
+            </div>
+            <label class="cj-field"><span>主营业务简介</span><textarea name="business_summary" rows="2" maxlength="800" placeholder="核心产品、主营服务及业务布局">${escape(p.business_summary || "")}</textarea></label>
+            <label class="cj-field"><span>案例简介（每行一条，格式：标题｜ESG维度｜简介内容）</span><textarea name="case_summary_text" rows="4" placeholder="绿色产线改造｜环境维度｜2025年完成车间光伏铺设与余热回收改造，年减碳1200吨">${escape(casesText)}</textarea></label>
+            <label class="cj-field"><span>获得奖项与荣誉（每行一条，格式：年份｜奖项名称｜颁发机构）</span><textarea name="awards_text" rows="4" placeholder="2025｜国家级专精特新“小巨人”企业｜工信部">${escape(awardsText)}</textarea></label>
+          </div>
+        </div>
+        <footer class="cj-modal-footer">
+          <span class="cj-modal-foot-note">手动修改后不会再被后续自动提取覆盖</span>
+          <div class="cj-modal-foot-actions">
+            <button type="button" class="btn ghost" data-ep-close>取消</button>
+            <button type="submit" class="btn primary">保存企业档案</button>
+          </div>
+        </footer>
+      </form>
+    </section>`;
+    document.body.append(mask);
+    const close = () => mask.remove();
+    mask.querySelector(".cj-modal-close-btn").onclick = close;
+    mask.querySelector("[data-ep-close]").onclick = close;
+    mask.onclick = e => { if (e.target === mask) close(); };
+    mask.querySelector("#cjEditProfileForm").onsubmit = async e => {
+      e.preventDefault();
+      const errBox = mask.querySelector("#cjEditProfileErr");
+      errBox.hidden = true;
+      const fd = new FormData(e.currentTarget);
+      const parseLines = raw => String(raw || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      const case_summary = parseLines(fd.get("case_summary_text")).map(line => {
+        const parts = line.split(/[｜|]/).map(s => s.trim());
+        if (parts.length >= 3) return { title: parts[0] || "企业实践案例", module: parts[1] || "企业实践", summary: parts.slice(2).join("｜"), source_file: "人工维护" };
+        if (parts.length === 2) return { title: parts[0] || "企业实践案例", module: "企业实践", summary: parts[1], source_file: "人工维护" };
+        return { title: "企业实践案例", module: "企业实践", summary: parts[0], source_file: "人工维护" };
+      }).filter(c => c.summary);
+      const awards = parseLines(fd.get("awards_text")).map(line => {
+        const parts = line.split(/[｜|]/).map(s => s.trim());
+        if (parts.length >= 3) return { year: parts[0], name: parts[1], issuer: parts.slice(2).join("｜"), source_file: "人工维护" };
+        if (parts.length === 2) return /^\d{4}$/.test(parts[0]) ? { year: parts[0], name: parts[1], issuer: "", source_file: "人工维护" } : { year: "", name: parts[0], issuer: parts[1], source_file: "人工维护" };
+        return { year: "", name: parts[0], issuer: "", source_file: "人工维护" };
+      }).filter(a => a.name);
+      const payload = {
+        company_name: String(fd.get("company_name") || "").trim(),
+        industry_name: String(fd.get("industry_name") || "").trim(),
+        company_address: String(fd.get("company_address") || "").trim(),
+        company_type: String(fd.get("company_type") || "").trim(),
+        company_scale: String(fd.get("company_scale") || "").trim(),
+        business_summary: String(fd.get("business_summary") || "").trim(),
+        case_summary,
+        awards,
+      };
+      const btn = e.currentTarget.querySelector("button[type=submit]");
+      btn.disabled = true;
+      btn.textContent = "正在保存…";
+      try {
+        const saved = isStaffRole
+          ? await staffApi(saveUrl, { method: "PUT", body: JSON.stringify(payload) })
+          : await accountApi(saveUrl, { method: "PUT", body: JSON.stringify(payload) });
+        toast("企业全息档案已保存，ESG 填报将自动引用", "success");
+        close();
+        if (onSaved) await onSaved(saved);
+      } catch (err) {
+        errBox.textContent = err.message || "保存失败";
+        errBox.hidden = false;
+        btn.disabled = false;
+        btn.textContent = "保存企业档案";
+      }
+    };
+  }
+  function openDeleteClientModal(client, actorRole, onDeleted) {
+    document.querySelector(".cj-del-client-mask")?.remove();
+    const isUnlocked = client.export_unlocked !== false;
+    const blockedForStaff = isUnlocked && actorRole !== "owner";
+    const expectedConfirm = String(client.username || client.company_name || "").trim();
+    const mask = document.createElement("div");
+    mask.className = "cj-modal-mask cj-del-client-mask";
+    mask.innerHTML = `<section class="cj-modal-card cj-modal-refined cj-del-client-card" role="dialog" aria-modal="true" aria-labelledby="cjDelClientTitle">
+      <header class="cj-modal-head">
+        <div class="cj-modal-title-group">
+          <span class="cj-modal-icon-badge is-danger">${uiIcon("trash")}</span>
+          <div>
+            <h2 id="cjDelClientTitle">删除客户账号</h2>
+            <p class="cj-modal-subtitle">${escape(client.company_name || client.username)}（账号：${escape(client.username)}）</p>
+          </div>
+        </div>
+        <button type="button" class="cj-modal-close-btn" aria-label="关闭">×</button>
+      </header>
+      <form id="cjDelClientForm" class="cj-modal-form-refined">
+        <div class="cj-modal-body">
+          <div id="cjDelClientErr" class="cj-inline-error" hidden></div>
+          <div class="cj-del-warning">
+            <b>不可逆操作提醒</b>
+            <p>删除后将永久清空该客户账号、全部 ESG 报告（${(client.reports || []).length} 份）、已提取企业画像以及资料库文件（${Number(client.file_count || 0)} 份），无法恢复。</p>
+          </div>
+          ${blockedForStaff
+            ? `<div class="cj-inline-error">该客户已解锁为正式客户，员工账号无法直接删除。如需清理，请联系总管理员账号处理。</div>`
+            : `${isUnlocked ? `<label class="cj-del-force-check"><input type="checkbox" id="cjDelForceCheck"><span>我确认该账号为已解锁正式客户，仍要以管理员权限强制永久删除</span></label>` : ""}
+              <label class="cj-field">
+                <span>请输入登录账号 <code>${escape(expectedConfirm)}</code> 确认删除<em>*</em></span>
+                <input id="cjDelConfirmInput" autocomplete="off" placeholder="请输入：${escape(expectedConfirm)}">
+              </label>`}
+        </div>
+        <footer class="cj-modal-footer">
+          <span class="cj-modal-foot-note">${isUnlocked ? "已解锁正式客户保护" : "未解锁测试/试用账号"}</span>
+          <div class="cj-modal-foot-actions">
+            <button type="button" class="btn ghost" data-dc-close>取消</button>
+            ${blockedForStaff ? "" : `<button type="submit" class="btn danger" id="cjDelSubmitBtn" disabled>确认永久删除</button>`}
+          </div>
+        </footer>
+      </form>
+    </section>`;
+    document.body.append(mask);
+    const close = () => mask.remove();
+    mask.querySelector(".cj-modal-close-btn").onclick = close;
+    mask.querySelector("[data-dc-close]").onclick = close;
+    mask.onclick = e => { if (e.target === mask) close(); };
+    if (blockedForStaff) return;
+    const input = mask.querySelector("#cjDelConfirmInput");
+    const forceCheck = mask.querySelector("#cjDelForceCheck");
+    const submitBtn = mask.querySelector("#cjDelSubmitBtn");
+    const syncBtn = () => {
+      const val = String(input.value || "").trim();
+      const matched = val === expectedConfirm || (client.company_name && val === String(client.company_name).trim());
+      const forceOk = !isUnlocked || Boolean(forceCheck?.checked);
+      submitBtn.disabled = !(matched && forceOk);
+    };
+    input.oninput = syncBtn;
+    if (forceCheck) forceCheck.onchange = syncBtn;
+    mask.querySelector("#cjDelClientForm").onsubmit = async e => {
+      e.preventDefault();
+      if (submitBtn.disabled) return;
+      const errBox = mask.querySelector("#cjDelClientErr");
+      errBox.hidden = true;
+      submitBtn.disabled = true;
+      submitBtn.textContent = "正在删除…";
+      try {
+        const forceQuery = isUnlocked && forceCheck?.checked ? "?force=1" : "";
+        await staffApi(`/api/staff/clients/${encodeURIComponent(client.id)}${forceQuery}`, {
+          method: "DELETE",
+          body: JSON.stringify({ force: Boolean(isUnlocked && forceCheck?.checked) }),
+        });
+        toast(`客户「${client.company_name || client.username}」已永久删除`, "success");
+        close();
+        if (onDeleted) await onDeleted();
+      } catch (err) {
+        errBox.textContent = err.message || "删除失败";
+        errBox.hidden = false;
+        submitBtn.disabled = false;
+        submitBtn.textContent = "确认永久删除";
+      }
+    };
+  }
   async function renderClientFilesPage(host, { role, clients = [], initialClientId = null } = {}) {
     const isStaffRole = role === "staff" || role === "owner";
     let selectedClientId = isStaffRole
       ? String(initialClientId || clients[0]?.id || "")
       : "self";
+    let activeModule = "all";
     let uploading = false;
+    let pollTimer = null;
+    const stopPoll = () => { if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; } };
 
     const renderShell = () => {
       if (isStaffRole) {
@@ -959,8 +1152,8 @@
             <div class="cj-modal-title-group">
               <span class="cj-modal-icon-badge">${uiIcon("folder")}</span>
               <div>
-                <h2>客户资料库</h2>
-                <p>每个客户独立存储 .doc / .docx / .pdf 文件，原生流式直传（单文件 ≤ 30 MB），所有员工与对应客户均可查看</p>
+                <h2>客户资料库 · 企业全息档案</h2>
+                <p>上传 .doc / .docx / .pdf 后自动归类至 ESG 模块并抽取企业基础信息、案例与奖项；ESG 报告填报时直连引用，无需重复上传</p>
               </div>
             </div>
           </div>
@@ -979,9 +1172,11 @@
           });
         });
         host.querySelectorAll("[data-cf-client]").forEach(btn => btn.onclick = () => {
+          stopPoll();
           selectedClientId = btn.dataset.cfClient;
+          activeModule = "all";
           host.querySelectorAll("[data-cf-client]").forEach(b => b.classList.toggle("is-active", b === btn));
-          loadFiles();
+          loadDossier();
         });
       } else {
         host.innerHTML = `<section class="home-card cf-vault-card">
@@ -989,8 +1184,8 @@
             <div class="cj-modal-title-group">
               <span class="cj-modal-icon-badge">${uiIcon("folder")}</span>
               <div>
-                <h2>企业资料</h2>
-                <p>管理本企业专属的 .doc / .docx / .pdf 文档资料，支持流式上传（单文件 ≤ 30 MB）、在线预览与下载</p>
+                <h2>企业资料与全息档案</h2>
+                <p>上传 .doc / .docx / .pdf 文档后自动抽取企业信息、案例与奖项并智能归类；ESG 填报工作台自动调用</p>
               </div>
             </div>
           </div>
@@ -999,61 +1194,156 @@
       }
     };
 
-    const loadFiles = async () => {
+    const loadDossier = async ({ silent = false } = {}) => {
+      stopPoll();
       const main = host.querySelector("#cfVaultMain");
-      if (!main) return;
+      if (!main || !main.isConnected) return;
       if (isStaffRole && !selectedClientId) {
         main.innerHTML = '<p class="home-no-data">请先在首页新建客户账号，再上传对应企业资料。</p>';
         return;
       }
       const currentClient = isStaffRole ? clients.find(c => String(c.id) === selectedClientId) : null;
-      const listUrl = isStaffRole ? `/api/staff/clients/${encodeURIComponent(selectedClientId)}/files` : "/api/account/files";
+      const dossierUrl = isStaffRole ? `/api/staff/clients/${encodeURIComponent(selectedClientId)}/dossier` : "/api/account/dossier";
+      const uploadUrl = isStaffRole ? `/api/staff/clients/${encodeURIComponent(selectedClientId)}/files` : "/api/account/files";
+      const profileSaveUrl = isStaffRole ? `/api/staff/clients/${encodeURIComponent(selectedClientId)}/profile` : "/api/account/profile/dossier";
       const token = isStaffRole ? state.staffToken : (state.token || state.staffToken);
-      main.innerHTML = '<p class="home-no-data">正在读取资料列表…</p>';
-      let files = [];
+      if (!silent) main.innerHTML = '<p class="home-no-data">正在读取企业档案与资料列表…</p>';
+      let dossier;
       try {
-        files = isStaffRole ? await staffApi(listUrl) : await accountApi(listUrl);
+        dossier = isStaffRole ? await staffApi(dossierUrl) : await accountApi(dossierUrl);
       } catch (err) {
-        main.innerHTML = `<div class="cj-inline-error">${escape(err.message || "资料读取失败")}</div>`;
+        if (!silent) main.innerHTML = `<div class="cj-inline-error">${escape(err.message || "资料读取失败")}</div>`;
         return;
       }
+      if (!main.isConnected) return;
+      const profile = dossier?.profile || {};
+      const files = Array.isArray(dossier?.files) ? dossier.files : [];
+      const modules = Array.isArray(dossier?.modules) ? dossier.modules : [];
       if (isStaffRole && currentClient) {
         currentClient.file_count = files.length;
         const badge = host.querySelector(`[data-cf-count="${CSS.escape(selectedClientId)}"]`);
         if (badge) badge.textContent = `${files.length} 份`;
       }
       const totalSize = files.reduce((s, f) => s + Number(f.file_size || 0), 0);
+      const parsedCount = files.filter(f => f.parse_status === "parsed").length;
+      const parsingCount = files.filter(f => f.parse_status === "queued" || f.parse_status === "parsing").length;
       const extClass = ext => ext === ".pdf" ? "is-pdf" : ext === ".docx" ? "is-docx" : "is-doc";
       const extText = ext => String(ext || "").replace(/^\./, "").toUpperCase() || "DOC";
+      const engineLabel = eng => {
+        if (!eng) return "本地提取";
+        if (eng.includes("mineru")) return "MinerU 高精度";
+        if (eng.includes("antiword") || eng.includes("catdoc")) return "Word 提取";
+        return "本地提取";
+      };
+      const statusBadge = f => {
+        if (f.parse_status === "queued" || f.parse_status === "parsing") return `<span class="cf-status-pill is-parsing">解析归类中…</span>`;
+        if (f.parse_status === "parsed") return `<span class="cf-status-pill is-parsed">${escape(engineLabel(f.parse_engine))} · ${Number(f.extracted_chars || 0).toLocaleString()} 字</span>`;
+        if (f.parse_status === "failed") return `<span class="cf-status-pill is-failed" title="${escape(f.parse_error || "解析失败")}">解析失败</span>`;
+        return `<span class="cf-status-pill is-pending">待解析</span>`;
+      };
+      const moduleCounts = files.reduce((acc, f) => {
+        const key = f.esg_module || "general";
+        acc[key] = (acc[key] || 0) + 1;
+        return acc;
+      }, {});
+      const visibleFiles = activeModule === "all" ? files : files.filter(f => (f.esg_module || "general") === activeModule);
+      const srcTip = field => profile.source_map?.[field] ? `<em class="cf-src-tip" title="来源：${escape(profile.source_map[field])}">来源：${escape(profile.source_map[field].slice(0, 18))}${profile.source_map[field].length > 18 ? "…" : ""}</em>` : "";
+      const cases = Array.isArray(profile.case_summary) ? profile.case_summary : [];
+      const awards = Array.isArray(profile.awards) ? profile.awards : [];
+      const highlights = Array.isArray(profile.esg_highlights) ? profile.esg_highlights : [];
+
+      const dossierCardHtml = `<section class="cf-dossier-card">
+        <div class="cf-dossier-head">
+          <div class="cf-dossier-title">
+            <span class="cf-dossier-icon">${uiIcon("building")}</span>
+            <div>
+              <h3>${escape(profile.company_name || currentClient?.company_name || currentClient?.username || "企业全息信息卡")}</h3>
+              <small>${parsedCount > 0 ? `已从 ${parsedCount} 份文档自动汇总 · ESG 填报工作台直连同步` : "上传企业介绍、荣誉或年报文档后，AI 将自动抽取并填充此处信息"}${parsingCount > 0 ? ` · ${parsingCount} 份解析中…` : ""}</small>
+            </div>
+          </div>
+          <button type="button" class="btn sm secondary" id="cfEditProfileBtn">${uiIcon("edit")}<span>编辑企业档案</span></button>
+        </div>
+        <div class="cf-info-grid">
+          <div class="cf-info-item"><span>企业名称 ${srcTip("company_name")}</span><b>${escape(profile.company_name || "待补充")}</b></div>
+          <div class="cf-info-item"><span>企业地址 ${srcTip("company_address")}</span><b>${escape(profile.company_address || "待补充")}</b></div>
+          <div class="cf-info-item"><span>企业类型 ${srcTip("company_type")}</span><b>${escape(profile.company_type || "待补充")}</b></div>
+          <div class="cf-info-item"><span>企业规模 ${srcTip("company_scale")}</span><b>${escape(profile.company_scale || "待补充")}</b></div>
+          <div class="cf-info-item"><span>所属行业 ${srcTip("industry_name")}</span><b>${escape(profile.industry_name || "待补充")}</b></div>
+          <div class="cf-info-item"><span>主营业务 ${srcTip("business_summary")}</span><b>${escape(profile.business_summary || "待补充")}</b></div>
+        </div>
+        <div class="cf-dossier-blocks">
+          <div class="cf-dossier-block">
+            <div class="cf-block-head">${uiIcon("spark")}<b>案例简介</b><span>${cases.length} 项</span></div>
+            ${cases.length
+              ? `<div class="cf-case-list">${cases.map(c => `<article class="cf-case-card"><div class="cf-case-top"><strong>${escape(c.title || "企业实践案例")}</strong>${c.module ? `<span class="cf-mod-chip">${escape(c.module)}</span>` : ""}</div><p>${escape(c.summary || "")}</p>${c.source_file ? `<small>来源：${escape(c.source_file)}</small>` : ""}</article>`).join("")}</div>`
+              : `<p class="cf-block-empty">暂无抽取到的代表案例，上传企业介绍或 ESG 案例文档后将自动汇总。</p>`}
+          </div>
+          <div class="cf-dossier-block">
+            <div class="cf-block-head">${uiIcon("award")}<b>获得奖项与荣誉</b><span>${awards.length} 项</span></div>
+            ${awards.length
+              ? `<div class="cf-award-list">${awards.map(a => `<span class="cf-award-pill" title="${escape([a.year && `${a.year}年`, a.name, a.issuer && `颁发：${a.issuer}`, a.source_file && `来源：${a.source_file}`].filter(Boolean).join(" · "))}">${a.year ? `<em>${escape(a.year)}</em>` : ""}<b>${escape(a.name)}</b>${a.issuer ? `<small>${escape(a.issuer)}</small>` : ""}</span>`).join("")}</div>`
+              : `<p class="cf-block-empty">暂无获奖与资质记录，上传企业荣誉/资质文件后自动识别。</p>`}
+          </div>
+        </div>
+        ${highlights.length ? `<div class="cf-highlights"><small>AI 识别的关键 ESG 事实：</small>${highlights.slice(0, 6).map(h => `<span class="cf-hl-chip">${escape(h)}</span>`).join("")}</div>` : ""}
+      </section>`;
+
+      const moduleTabsHtml = `<div class="cf-module-tabs" role="tablist">
+        <button type="button" class="cf-mod-tab ${activeModule === "all" ? "is-active" : ""}" data-cf-mod="all">全部 (${files.length})</button>
+        ${modules.map(m => {
+          const cnt = moduleCounts[m.id] || 0;
+          if (!cnt && activeModule !== m.id) return "";
+          return `<button type="button" class="cf-mod-tab ${activeModule === m.id ? "is-active" : ""}" data-cf-mod="${escape(m.id)}">${escape(m.label)} (${cnt})</button>`;
+        }).join("")}
+      </div>`;
 
       main.innerHTML = `
+        ${dossierCardHtml}
         <div class="cf-main-head">
           <div>
-            <h3>${escape(isStaffRole ? (currentClient?.company_name || currentClient?.username || "客户资料") : "我的企业文档")}</h3>
-            <small>共 ${files.length} 份文件 · 已用 ${formatFileSize(totalSize)}</small>
+            <h3>企业文档库</h3>
+            <small>共 ${files.length} 份文件 · 已解析 ${parsedCount} 份 · 占用 ${formatFileSize(totalSize)}</small>
           </div>
-          <label class="btn primary cf-upload-trigger">
-            <input type="file" id="cfFilePicker" accept=".doc,.docx,.pdf,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden>
-            ${uiIcon("upload")}<span>上传文件</span>
-          </label>
+          <div class="cf-main-head-acts">
+            <button type="button" class="btn sm ghost" id="cfRefreshBtn" title="刷新解析进度">${uiIcon("refresh")}<span>刷新状态</span></button>
+            <label class="btn primary cf-upload-trigger">
+              <input type="file" id="cfFilePicker" accept=".doc,.docx,.pdf,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden>
+              ${uiIcon("upload")}<span>上传并自动分析</span>
+            </label>
+          </div>
         </div>
         <div class="cf-dropzone" id="cfDropzone">
           <span class="cf-drop-icon">${uiIcon("upload")}</span>
-          <div><b>拖拽 .doc / .docx / .pdf 文件到此处上传</b><small>原生流式直传不卡顿 · 单文件上限 30 MB · 多文件自动按队列逐个上传</small></div>
+          <div><b>拖拽 .doc / .docx / .pdf 文件到此处上传</b><small>原生流式直传不卡顿（单文件 ≤ 30 MB）· 上传后后台自动提取文字、判断 ESG 所属模块并回填企业全息档案</small></div>
         </div>
         <div id="cfProgressList" class="cf-progress-list"></div>
-        <div class="cf-file-list">${files.map(f => `<article class="cf-file-card">
+        ${moduleTabsHtml}
+        <div class="cf-file-list">${visibleFiles.map(f => `<article class="cf-file-card">
           <span class="cf-ext-badge ${extClass(f.file_ext)}">${escape(extText(f.file_ext))}</span>
           <div class="cf-file-meta">
-            <b title="${escape(f.file_name)}">${escape(f.file_name)}</b>
+            <div class="cf-file-title-row">
+              <b title="${escape(f.file_name)}">${escape(f.file_name)}</b>
+              <span class="cf-mod-chip">${escape(f.esg_module_label || "待归类")}</span>
+              ${statusBadge(f)}
+            </div>
             <small>${formatFileSize(f.file_size)} · ${f.uploaded_by_name ? `上传人：${escape(f.uploaded_by_name)} · ` : ""}${f.created_at ? new Date(f.created_at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : ""}</small>
+            ${f.ai_summary ? `<p class="cf-file-summary">${escape(f.ai_summary)}</p>` : ""}
+            ${f.parse_status === "failed" && f.parse_error ? `<p class="cf-file-err">${escape(f.parse_error)}</p>` : ""}
           </div>
           <div class="cf-file-actions">
             ${f.file_ext === ".pdf" ? `<button type="button" class="btn sm secondary" data-cf-preview="${escape(f.id)}" data-cf-name="${escape(f.file_name)}">${uiIcon("eye")}<span>预览</span></button>` : ""}
             <button type="button" class="btn sm secondary" data-cf-download="${escape(f.id)}" data-cf-name="${escape(f.file_name)}">${uiIcon("download")}<span>下载</span></button>
+            <button type="button" class="btn sm ghost" data-cf-reparse="${escape(f.id)}" data-force-ocr="${f.parse_status === "failed" ? "1" : "1"}" title="调用 MinerU 高精度 OCR 重新解析扫描件与表格">${uiIcon("spark")}<span>${f.parse_status === "failed" ? "重试/OCR" : "高精度重解"}</span></button>
             <button type="button" class="btn sm danger" data-cf-delete="${escape(f.id)}" data-cf-name="${escape(f.file_name)}">${uiIcon("trash")}<span>删除</span></button>
           </div>
-        </article>`).join("") || '<div class="cf-empty">暂无上传文件，可将企业年报、制度文件或台账文档（doc / docx / pdf）拖拽到上方上传。</div>'}</div>`;
+        </article>`).join("") || '<div class="cf-empty">该分类下暂无文件。可将企业介绍、获奖证书、制度文件或年报（doc / docx / pdf）拖拽到上方上传，系统会自动解析并归类。</div>'}</div>`;
+
+      main.querySelector("#cfEditProfileBtn").onclick = () => openEditClientProfileModal(profile, { saveUrl: profileSaveUrl, isStaffRole }, () => loadDossier());
+      main.querySelector("#cfRefreshBtn").onclick = () => loadDossier();
+      main.querySelectorAll("[data-cf-mod]").forEach(tab => tab.onclick = () => {
+        activeModule = tab.dataset.cfMod;
+        loadDossier({ silent: true });
+      });
 
       const progressList = main.querySelector("#cfProgressList");
       const handleFiles = async fileList => {
@@ -1072,7 +1362,7 @@
             const barEl = row.querySelector("i");
             try {
               await uploadClientFileStream({
-                url: listUrl,
+                url: uploadUrl,
                 token,
                 file,
                 onProgress: pct => {
@@ -1081,7 +1371,7 @@
                 },
               });
               row.classList.add("is-done");
-              pctEl.textContent = "已完成";
+              pctEl.textContent = "已入库 · 解析中";
               okCount += 1;
             } catch (err) {
               row.classList.add("is-err");
@@ -1090,8 +1380,8 @@
             }
           }
           if (okCount > 0) {
-            toast(`已成功上传 ${okCount} 份资料`, "success");
-            await loadFiles();
+            toast(`已上传 ${okCount} 份文档，后台正在自动归类并抽取企业信息…`, "success");
+            await loadDossier();
           }
         } finally {
           uploading = false;
@@ -1120,6 +1410,21 @@
         try { await downloadOrPreviewClientFile({ url: dlUrl, token, fileName: btn.dataset.cfName, inline: false }); }
         catch (err) { toast(err.message, "error"); }
       });
+      main.querySelectorAll("[data-cf-reparse]").forEach(btn => btn.onclick = async () => {
+        btn.disabled = true;
+        const reparseUrl = isStaffRole
+          ? `/api/staff/clients/${encodeURIComponent(selectedClientId)}/files/${encodeURIComponent(btn.dataset.cfReparse)}/reparse`
+          : `/api/account/files/${encodeURIComponent(btn.dataset.cfReparse)}/reparse`;
+        try {
+          if (isStaffRole) await staffApi(reparseUrl, { method: "POST", body: JSON.stringify({ forceOcr: true }) });
+          else await accountApi(reparseUrl, { method: "POST", body: JSON.stringify({ forceOcr: true }) });
+          toast("已提交 MinerU 高精度解析任务，请稍候自动刷新", "info");
+          await loadDossier({ silent: true });
+        } catch (err) {
+          toast(err.message || "重新解析失败", "error");
+          btn.disabled = false;
+        }
+      });
       main.querySelectorAll("[data-cf-delete]").forEach(btn => btn.onclick = async () => {
         const fname = btn.dataset.cfName || "该文件";
         if (!(await confirmDialog({ kicker: "删除资料", title: `确认删除「${fname}」？`, desc: "删除后磁盘文件将同步移除且不可恢复。", confirmText: "确认删除", danger: true }))) return;
@@ -1130,13 +1435,17 @@
           if (isStaffRole) await staffApi(delUrl, { method: "DELETE" });
           else await accountApi(delUrl, { method: "DELETE" });
           toast(`已删除「${fname}」`, "success");
-          await loadFiles();
+          await loadDossier();
         } catch (err) { toast(err.message || "删除失败", "error"); }
       });
+
+      if (parsingCount > 0) {
+        pollTimer = setTimeout(() => loadDossier({ silent: true }), 2800);
+      }
     };
 
     renderShell();
-    await loadFiles();
+    await loadDossier();
   }
   function openResetClientPasswordModal(client, onSaved) {
     document.querySelector(".cj-reset-pwd-mask")?.remove();
@@ -1368,9 +1677,10 @@
         : `<div class="home-cred-row"><span class="home-cred-acc">${escape(client.username)}</span><span class="home-cred-sep">·</span><span class="home-cred-none">历史账号未存档密码</span><button type="button" class="home-cred-link" data-reset-pwd="${escape(client.id)}">设置密码</button></div>`;
       const clientLabel = `<b>${escape(client.company_name || client.username)}</b>${credHtml}`;
       const fileBtn = `<button class="btn sm ghost" type="button" data-client-files="${escape(client.id)}">${uiIcon("folder")}<span>资料${Number(client.file_count || 0) > 0 ? ` (${client.file_count})` : ""}</span></button>`;
+      const delBtn = `<button class="btn sm danger-ghost" type="button" data-client-delete="${escape(client.id)}" title="删除该客户账号">${uiIcon("trash")}</button>`;
       return client.reports.length
-        ? client.reports.map((report, idx) => `<tr><td>${idx === 0 ? clientLabel : escape(report.company_name || client.company_name || client.username)}</td><td>${escape(report.name)}</td><td class="num">${escape(report.report_year || '—')}</td><td>${renderProgressCell(report.progress)}</td><td class="num">${client.ai_call_count}</td><td>${idx === 0 ? unlockHtml : '<span class="home-unlock-same">同客户权限</span>'}</td><td style="text-align:right"><div class="home-row-actions">${idx === 0 ? fileBtn : ''}<button class="btn sm secondary" data-client="${client.id}">进入填报</button></div></td></tr>`)
-        : [`<tr><td>${clientLabel}</td><td colspan="3" class="home-muted-cell">暂无报告</td><td class="num">${client.ai_call_count}</td><td>${unlockHtml}</td><td style="text-align:right"><div class="home-row-actions">${fileBtn}<button class="btn sm secondary" data-client="${client.id}">进入填报</button></div></td></tr>`];
+        ? client.reports.map((report, idx) => `<tr><td>${idx === 0 ? clientLabel : escape(report.company_name || client.company_name || client.username)}</td><td>${escape(report.name)}</td><td class="num">${escape(report.report_year || '—')}</td><td>${renderProgressCell(report.progress)}</td><td class="num">${client.ai_call_count}</td><td>${idx === 0 ? unlockHtml : '<span class="home-unlock-same">同客户权限</span>'}</td><td style="text-align:right"><div class="home-row-actions">${idx === 0 ? fileBtn : ''}<button class="btn sm secondary" data-client="${client.id}">进入填报</button>${idx === 0 ? delBtn : ''}</div></td></tr>`)
+        : [`<tr><td>${clientLabel}</td><td colspan="3" class="home-muted-cell">暂无报告</td><td class="num">${client.ai_call_count}</td><td>${unlockHtml}</td><td style="text-align:right"><div class="home-row-actions">${fileBtn}<button class="btn sm secondary" data-client="${client.id}">进入填报</button>${delBtn}</div></td></tr>`];
     }).join('');
     const totalReports = clients.reduce((sum, c) => sum + (c.reports?.length || 0), 0);
     const lockedCount = clients.filter(c => c.export_unlocked === false).length;
@@ -1484,6 +1794,10 @@
     document.querySelectorAll('[data-reset-pwd]').forEach(button => button.onclick = () => {
       const c = clients.find(item => String(item.id) === button.dataset.resetPwd);
       if (c) openResetClientPasswordModal(c, () => showRoleHome(user, 'home'));
+    });
+    document.querySelectorAll('[data-client-delete]').forEach(button => button.onclick = () => {
+      const c = clients.find(item => String(item.id) === button.dataset.clientDelete);
+      if (c) openDeleteClientModal(c, role, () => showRoleHome(user, 'home'));
     });
     document.querySelectorAll('[data-client]').forEach(button => button.onclick = () => enterClient(button.dataset.client).catch(error => toast(error.message, 'error')));
     document.querySelectorAll('[data-client-unlock]').forEach(button => button.onclick = async () => {
@@ -1718,7 +2032,7 @@
   function shell() {
     bindMetricImportEvents();
     const demoBar = "";
-    $("#app").innerHTML = `<div class="app ${isDemoMode() ? "demo-workspace" : ""}"><header class="top"><div class="brand"><i class="mark"></i><span>金言玉策 ESG <small>ESG REPORTING</small></span></div><button class="header-icon menu-toggle" id="navToggle" aria-label="打开报告导航">☰<span>目录</span></button><div class="report-switch"><label>当前报告</label><select id="reportSelect"></select><button class="btn ${isDemoMode() ? "demo-only-hidden" : ""}" id="createReport">新建报告</button></div><div class="top-actions"><span class="chip" id="saveState">所有修改已保存</span><button class="btn ghost" id="onboardingLaunch" type="button" title="查看新手操作教程">新手教程</button><button class="btn ghost" id="preview">预览与打印</button><button class="btn ghost" id="exportWord">导出 Word</button><button class="btn ghost" id="logout">退出</button></div><button class="header-icon ai-toggle" id="aiToggle" aria-label="打开 AI 填报助手">AI</button></header>${demoBar}<button class="panel-mask" id="panelMask" aria-label="关闭侧栏"></button><div class="workspace"><aside class="side"><div class="side-title"><span>${isDemoMode() ? "演示披露项" : "报告导航"}</span><span id="count">0 / ${activeItems().length}</span></div><section class="report-card"><label class="drawer-report-switch">切换报告<select id="drawerReportSelect"></select></label><label>报告名称</label><input id="reportName" placeholder="例如：2026 年 ESG 报告"><label>企业名称</label><input id="companyName" placeholder="填写企业名称"><label>行业（用于匹配披露场景）</label><input id="industryName" placeholder="例如：制造业、科技、金融、能源、医药"><div class="compact-fields"><label>年度<input id="reportYear" placeholder="2026"></label><label>期间<select id="reportPeriod"><option>年度</option><option>半年度</option><option>第一季度</option><option>第二季度</option><option>第三季度</option><option>第四季度</option></select></label></div><p class="template-tag">${isDemoMode() ? "快速演示 · 6 项代表性披露" : `金言玉策 ESG ${escape(state.report?.report_year || new Date().getFullYear())} 通用填报模板 ${escape(state.report?.template_version || "v0.2")}`}</p><div id="identityGate" class="identity-gate" role="status"></div><div class="progress"><i id="progress"></i></div><button class="btn archive-report" id="archiveReport">归档本报告</button></section><nav id="tree"></nav></aside><main class="main" id="main"></main><aside class="copilot"><div class="copilot-title"><div><h2>AI 填报助手</h2><span>基于当前资料与模板生成</span></div><span class="state online">受控生成</span></div><div class="assistant-note">每项按披露要求独立调用轻量模型；资料不足时写清管理事实和数据口径，不把同行数据当成本企业结果。</div><div class="chat" id="chat"></div><div class="quick"><button data-q="请根据当前资料生成候选正文。">生成候选正文</button><button data-q="请列出本项仍需补充或确认的事实。">检查待补充项</button><button data-q="请将候选内容改写为正式、审慎的报告表述。">正式改写</button></div><div class="prompt"><textarea id="prompt" placeholder="补充说明或告诉 AI 如何处理…"></textarea><div class="prompt-actions"><span class="chip">候选稿生成后进入人工审批</span><button class="btn primary" id="send">生成候选稿</button></div></div></aside></div></div>`;
+    $("#app").innerHTML = `<div class="app ${isDemoMode() ? "demo-workspace" : ""}"><header class="top"><div class="brand"><i class="mark"></i><span>金言玉策 ESG <small>ESG REPORTING</small></span></div><button class="header-icon menu-toggle" id="navToggle" aria-label="打开报告导航">☰<span>目录</span></button><div class="report-switch"><label>当前报告</label><select id="reportSelect"></select><button class="btn ${isDemoMode() ? "demo-only-hidden" : ""}" id="createReport">新建报告</button></div><div class="top-actions"><span class="chip" id="saveState">所有修改已保存</span><button class="btn secondary top-save-btn" id="manualSaveBtn" type="button" title="保存当前披露项（Ctrl/Cmd + S）">${uiIcon("save")}<span>保存</span></button><button class="btn ghost" id="onboardingLaunch" type="button" title="查看新手操作教程">新手教程</button><button class="btn ghost" id="preview">预览与打印</button><button class="btn ghost" id="exportWord">导出 Word</button><button class="btn ghost" id="logout">退出</button></div><button class="header-icon ai-toggle" id="aiToggle" aria-label="打开 AI 填报助手">AI</button></header>${demoBar}<button class="panel-mask" id="panelMask" aria-label="关闭侧栏"></button><div class="workspace"><aside class="side"><div class="side-title"><span>${isDemoMode() ? "演示披露项" : "报告导航"}</span><span id="count">0 / ${activeItems().length}</span></div><section class="report-card"><label class="drawer-report-switch">切换报告<select id="drawerReportSelect"></select></label><label>报告名称</label><input id="reportName" placeholder="例如：2026 年 ESG 报告"><label>企业名称</label><input id="companyName" placeholder="填写企业名称"><label>行业（用于匹配披露场景）</label><input id="industryName" placeholder="例如：制造业、科技、金融、能源、医药"><div class="compact-fields"><label>年度<input id="reportYear" placeholder="2026"></label><label>期间<select id="reportPeriod"><option>年度</option><option>半年度</option><option>第一季度</option><option>第二季度</option><option>第三季度</option><option>第四季度</option></select></label></div><p class="template-tag">${isDemoMode() ? "快速演示 · 6 项代表性披露" : `金言玉策 ESG ${escape(state.report?.report_year || new Date().getFullYear())} 通用填报模板 ${escape(state.report?.template_version || "v0.2")}`}</p><div id="identityGate" class="identity-gate" role="status"></div><div class="progress"><i id="progress"></i></div><button class="btn archive-report" id="archiveReport">归档本报告</button></section><nav id="tree"></nav></aside><main class="main" id="main"></main><aside class="copilot"><div class="copilot-title"><div><h2>AI 填报助手</h2><span>基于当前资料与模板生成</span></div><span class="state online">受控生成</span></div><div class="assistant-note">每项按披露要求独立调用轻量模型；资料不足时写清管理事实和数据口径，不把同行数据当成本企业结果。</div><div class="chat" id="chat"></div><div class="quick"><button data-q="请根据当前资料生成候选正文。">生成候选正文</button><button data-q="请列出本项仍需补充或确认的事实。">检查待补充项</button><button data-q="请将候选内容改写为正式、审慎的报告表述。">正式改写</button></div><div class="prompt"><textarea id="prompt" placeholder="补充说明或告诉 AI 如何处理…"></textarea><div class="prompt-actions"><span class="chip">候选稿生成后进入人工审批</span><button class="btn primary" id="send">生成候选稿</button></div></div></aside></div></div>`;
     $("#reportPeriod").outerHTML = `<select id="reportPeriod"><option>年度</option><option>半年度</option><option>第一季度</option><option>第二季度</option><option>第三季度</option><option>第四季度</option></select>`;
     if ($(".prompt-actions .chip")) $(".prompt-actions .chip").textContent = "生成后自动写入本项正文";
     if ($("#send")) $("#send").textContent = "生成正文";
@@ -1779,6 +2093,23 @@
       button.innerHTML = `${actionIcons[id]}<span>${label}</span>`;
     });
     accountButton.onclick = async () => { if (await ensureSaved()) window.location.href = "/account"; }; $("#onboardingLaunch").onclick = () => openOnboarding(); $("#logout").onclick = () => logout(); $("#preview").onclick = previewReport; $("#exportWord").onclick = exportWord; $("#send").onclick = generate;
+    const triggerManualSave = async () => {
+      const btn = $("#manualSaveBtn"), edBtn = $("#editorSaveBtn");
+      [btn, edBtn].forEach(b => { if (b) b.disabled = true; });
+      try { await persistCurrent(false, true); }
+      finally { [btn, edBtn].forEach(b => { if (b) b.disabled = false; }); }
+    };
+    window.chengjianManualSave = triggerManualSave;
+    $("#manualSaveBtn").onclick = triggerManualSave;
+    if (!window.__cjSaveShortcutBound) {
+      window.__cjSaveShortcutBound = true;
+      document.addEventListener("keydown", e => {
+        if ((e.ctrlKey || e.metaKey) && String(e.key || "").toLowerCase() === "s" && $("#editor")) {
+          e.preventDefault();
+          window.chengjianManualSave?.();
+        }
+      });
+    }
     $("#prompt").onkeydown = event => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") generate(); }; document.querySelectorAll("[data-q]").forEach(button => button.onclick = () => { $("#prompt").value = button.dataset.q; generate(); }); bindPanels();
   }
   function bindPanels() { const side = $(".side"), copilot = $(".copilot"), mask = $("#panelMask"); const toggle = panel => { const opening = !panel.classList.contains("open"); closePanels(); if (opening) { panel.classList.add("open"); mask.classList.add("visible"); } }; $("#navToggle").onclick = () => toggle(side); $("#aiToggle").onclick = () => toggle(copilot); mask.onclick = closePanels; }
@@ -1803,7 +2134,62 @@
     const status = state.statuses.get(item.id) || "draft";
     const answers = Object.fromEntries((state.context?.inputs || []).map(input => [input.question_key, input.answer]));
     const tables = tableCollection(state.context?.table, tableRowsFromItem(item).map(row => ({ ...row })));
-    $("#main").innerHTML = `<div class="breadcrumb">${escape(item.l1)}　/　${escape(item.l2)}　/　P${item.pageIndex}</div><div class="title-row"><div><h1>${escape(item.item)}</h1><p>金言玉策 ESG ${escape(state.report?.report_year || new Date().getFullYear())} 通用填报模板 · 当前披露项</p></div><span class="pill ${status === "pending_review" ? "review" : ""}" id="reviewStatus">${status === "draft" && content ? "已保存" : statusLabel(status)}</span></div><section class="card"><div class="card-head">模板指引 <span class="chip">当前项</span></div><div class="card-body"><div class="guidance">${escape(item.guidance)}</div></div></section><section class="card"><div class="card-head">本项资料 <span class="chip">仅用于本报告本项，不建立企业知识库</span></div><div class="card-body input-grid">${questionsFor(item).map(question => `<label class="input-field"><b>${question.label}</b><textarea class="contextInput" data-key="${question.key}" placeholder="${escape(question.placeholder)}">${escape(answers[question.key] || "")}</textarea></label>`).join("")}</div></section><section class="card" id="tableSection"><div class="card-head"><span>数据表</span><span class="chip">支持多个命名表格</span><button type="button" class="btn metric-import-shortcut" id="metricImportShortcut">导入指标</button></div><div class="card-body data-tables-host">${tables.map((table, index) => tableBlock(table, index, tables.length)).join("")}<p class="table-note">可在“管理模板”中继续添加独立数据表；每个表格都会随当前披露项保存。</p></div><div class="metric-import-bar"><div><b>指标事实台账</b><span>把已核对的数值按指标字典导入，供后续生成和质量检查使用。</span><small>字段：item_id、metric_code、value、unit、期间、组织边界、evidence_ids；缺少证据会保留为待核实。</small></div><div class="metric-import-actions"><button type="button" class="btn" id="metricImportTemplate">下载 CSV 模板</button><button type="button" class="btn primary" id="metricImportTrigger">选择 CSV 导入</button><input type="file" id="metricImportFile" accept=".csv,.tsv,text/csv,text/tab-separated-values" hidden></div></div></section><section class="card"><div class="card-head">填报正文 <span id="wordCount" class="chip">${content.length} 字</span></div><div class="card-body"><textarea class="editor" id="editor" placeholder="可手动撰写，或在右侧生成候选稿后确认写入。">${escape(content)}</textarea></div></section>`;
+    const isCompanyInfoItem = String(item.id) === "0";
+    $("#main").innerHTML = `<div class="breadcrumb">${escape(item.l1)}　/　${escape(item.l2)}　/　P${item.pageIndex}</div><div class="title-row"><div><h1>${escape(item.item)}</h1><p>金言玉策 ESG ${escape(state.report?.report_year || new Date().getFullYear())} 通用填报模板 · 当前披露项</p></div><span class="pill ${status === "pending_review" ? "review" : ""}" id="reviewStatus">${status === "draft" && content ? "已保存" : statusLabel(status)}</span></div><section class="card"><div class="card-head">模板指引 <span class="chip">当前项</span></div><div class="card-body"><div class="guidance">${escape(item.guidance)}</div></div></section><section class="card"><div class="card-head">本项资料 <span class="chip">仅用于本报告本项，不建立企业知识库</span></div><div class="card-body input-grid">${questionsFor(item).map(question => `<label class="input-field"><b>${question.label}</b><textarea class="contextInput" data-key="${question.key}" placeholder="${escape(question.placeholder)}">${escape(answers[question.key] || "")}</textarea></label>`).join("")}</div></section><section class="card" id="tableSection"><div class="card-head"><span>数据表</span><span class="chip">支持多个命名表格</span>${isCompanyInfoItem ? `<button type="button" class="btn sm secondary" id="fillFromVaultBtn">${uiIcon("building")}<span>从资料库带入</span></button>` : ""}<button type="button" class="btn metric-import-shortcut" id="metricImportShortcut">导入指标</button></div><div class="card-body data-tables-host">${tables.map((table, index) => tableBlock(table, index, tables.length)).join("")}<p class="table-note">可在“管理模板”中继续添加独立数据表；每个表格都会随当前披露项保存。</p></div><div class="metric-import-bar"><div><b>指标事实台账</b><span>把已核对的数值按指标字典导入，供后续生成和质量检查使用。</span><small>字段：item_id、metric_code、value、unit、期间、组织边界、evidence_ids；缺少证据会保留为待核实。</small></div><div class="metric-import-actions"><button type="button" class="btn" id="metricImportTemplate">下载 CSV 模板</button><button type="button" class="btn primary" id="metricImportTrigger">选择 CSV 导入</button><input type="file" id="metricImportFile" accept=".csv,.tsv,text/csv,text/tab-separated-values" hidden></div></div></section><section class="card"><div class="card-head"><span>填报正文</span><div class="editor-head-actions"><span id="wordCount" class="chip">${content.length} 字</span><button type="button" class="btn sm primary editor-save-btn" id="editorSaveBtn">${uiIcon("save")}<span>保存本项</span></button></div></div><div class="card-body"><textarea class="editor" id="editor" placeholder="可手动撰写，或在右侧生成候选稿后确认写入。">${escape(content)}</textarea></div></section>`;
+    $("#editorSaveBtn").onclick = () => window.chengjianManualSave?.();
+    if ($("#fillFromVaultBtn")) {
+      $("#fillFromVaultBtn").onclick = async () => {
+        const btn = $("#fillFromVaultBtn");
+        btn.disabled = true;
+        try {
+          const res = await api(`/api/filing/reports/${encodeURIComponent(state.report.id)}/vault-profile`);
+          const p = res.data || {};
+          if (!p.company_name && !p.company_address && !p.company_type && !p.company_scale && !p.business_summary) {
+            return toast("客户资料库中暂无可带入的企业档案，请先在侧边栏「客户资料库」上传文档或编辑企业档案", "info");
+          }
+          const matchValue = metric => {
+            const m = String(metric || "");
+            if (/公司名称|企业名称|组织名称|法定名称/u.test(m)) return p.company_name || "";
+            if (/地址|总部|所在地|注册地/u.test(m)) return p.company_address || "";
+            if (/性质|法律形式|所有权|企业类型|类型/u.test(m)) return p.company_type || "";
+            if (/规模|员工|人数|营收/u.test(m)) return p.company_scale || "";
+            if (/行业|业务|主营|产品|服务/u.test(m)) return p.business_summary || p.industry_name || "";
+            return "";
+          };
+          let filledCells = 0;
+          document.querySelectorAll(".data-table-block .table-rows tr").forEach(tr => {
+            const metricInput = tr.querySelector('input[data-column="metric"]') || tr.querySelector("input");
+            const valInput = tr.querySelector('input[data-column="value"]') || tr.querySelectorAll("input")[1];
+            if (!metricInput || !valInput || valInput.value.trim()) return;
+            const v = matchValue(metricInput.value);
+            if (v) { valInput.value = v; filledCells += 1; }
+          });
+          const firstCtx = document.querySelector(".contextInput");
+          if (firstCtx && !firstCtx.value.trim()) {
+            const summaryLines = [
+              p.company_name && `企业名称：${p.company_name}`,
+              p.company_address && `企业地址：${p.company_address}`,
+              p.company_type && `企业类型：${p.company_type}`,
+              p.company_scale && `企业规模：${p.company_scale}`,
+              p.industry_name && `所属行业：${p.industry_name}`,
+              p.business_summary && `主营业务：${p.business_summary}`,
+              (p.awards || []).length ? `主要荣誉：${p.awards.slice(0, 6).map(a => a.name).join("、")}` : "",
+            ].filter(Boolean);
+            if (summaryLines.length) { firstCtx.value = summaryLines.join("\n"); filledCells += 1; }
+          }
+          if (filledCells > 0) {
+            scheduleSave();
+            toast(`已从资料库自动带入 ${filledCells} 处企业基础信息（未覆盖已有内容）`, "success");
+          } else {
+            toast("当前表格和资料栏已有内容，未覆盖原有填写", "info");
+          }
+        } catch (err) {
+          toast(err.message || "从资料库带入失败", "error");
+        } finally {
+          btn.disabled = false;
+        }
+      };
+    }
     $("#editor").oninput = event => { state.contents.set(item.id, event.target.value); state.statuses.set(item.id, "draft"); $("#wordCount").textContent = `${event.target.value.length} 字`; $("#reviewStatus").textContent = "填写中"; scheduleSave(); updateProgress(); };
     $("#editor").placeholder = "可手动撰写，或使用右侧 AI 生成后直接修改。";
     $("#reviewStatus")?.classList.remove("review");
@@ -1872,7 +2258,11 @@
     const filled = visible.filter(item => { const row = filledRows.get(String(item.id)); return Boolean(String(state.contents.get(item.id) || "").trim()) || row?.has_user_input || row?.has_table_value; }).length;
     if ($("#count")) $("#count").textContent = `已填写 ${filled} / ${visible.length}`;
     if ($("#progress")) $("#progress").style.width = `${Math.round(filled / Math.max(visible.length, 1) * 100)}%`;
-    if ($("#saveState")) $("#saveState").textContent = state.saving === "error" ? "保存失败，请重新编辑重试" : state.saving ? "正在保存…" : state.dirty ? "等待保存…" : "所有修改已保存";
+    if ($("#saveState")) $("#saveState").textContent = state.saving === "error" ? "保存失败，请点击保存重试" : state.saving ? "正在保存…" : state.dirty ? "有未保存修改" : (state.lastSavedAt ? `已保存 ${state.lastSavedAt}` : "所有修改已保存");
+    ["#manualSaveBtn", "#editorSaveBtn"].forEach(sel => {
+      const b = $(sel);
+      if (b) b.classList.toggle("is-dirty", Boolean(state.dirty || state.saving === "error"));
+    });
   }
   async function ensureSaved() { const saved = await persistCurrent(true); if (!saved.ok) { toast(`保存失败，未执行后续操作：${saved.error}`); return false; } return true; }
   async function select(index) { if (index === state.index) return; const saved = await persistCurrent(true); if (!saved.ok) { toast(`保存失败，未切换当前项：${saved.error}`); return; } state.index = index; await loadContext(); renderMain(); $("#main")?.scrollTo({ top: 0, behavior: "smooth" }); requestAnimationFrame(() => document.querySelector(`.tree-item[data-id="${current().id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" })); }
@@ -1889,12 +2279,12 @@
   function tablePayload(tables) { const safe = tables.length ? tables : tableCollection([], []); return { tables: safe, columns: safe[0].columns, rows: safe[0].rows }; }
   function collectContext() { const inputs = questionsFor(current()).map(question => ({ questionKey: question.key, questionLabel: question.label, answer: $(`.contextInput[data-key="${question.key}"]`)?.value.trim() || "" })); return { inputs, table: tablePayload(collectTablesFromEditor()) }; }
   function scheduleSave() { clearTimeout(state.autosave); state.changeVersion += 1; state.dirty = true; state.saving = true; backUpEditor(); updateProgress(); state.autosave = setTimeout(() => persistCurrent(true), 900); }
-  async function persistCurrent(quiet = false) {
+  async function persistCurrent(quiet = false, force = false) {
     if (!state.report || !current()) return { ok: true };
-    if (!state.dirty && !state.saving) return { ok: true };
+    if (!force && !state.dirty && !state.saving) return { ok: true };
     if (state.savePromise) {
       const previous = await state.savePromise;
-      if (!previous.ok || !state.dirty) return previous;
+      if (!force && (!previous.ok || !state.dirty)) return previous;
     }
     clearTimeout(state.autosave);
     state.autosave = null;
@@ -1917,11 +2307,12 @@
         filledRows.set(String(item.id), { item_id: item.id, content, has_user_input: detail.inputs.some(input => input.answer.trim()), has_table_value: hasTableValue });
         state.dirty = state.changeVersion !== versionAtStart;
         state.saving = false;
+        state.lastSavedAt = new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
         if (!state.dirty) { try { localStorage.removeItem(recoveryKey()); } catch { /* storage may be unavailable */ } }
         updateProgress();
         window.dispatchEvent(new Event("chengjian:filing-saved"));
         if (!state.dirty && $("#reviewStatus")) $("#reviewStatus").textContent = content ? "已保存" : "未填写";
-        if (!quiet) toast("当前项已保存");
+        if (!quiet) toast(`当前项已保存（${state.lastSavedAt}）`, "success");
         return { ok: true };
       } catch (error) {
         state.saving = "error";
@@ -1936,6 +2327,25 @@
     state.savePromise = task;
     return task;
   }
+  window.chengjianRestoreItemContent = async (itemId, previousContent) => {
+    if (!state.report) return false;
+    const item = activeItems().find(row => String(row.id) === String(itemId));
+    if (!item) return false;
+    await api("/api/filing/", {
+      method: "POST",
+      body: JSON.stringify({
+        reportId: state.report.id,
+        items: [{ itemId: item.id, pageIndex: item.pageIndex, l1: item.l1, l2: item.l2, itemTitle: item.item, guidance: item.guidance, content: previousContent, reviewStatus: "draft" }],
+      }),
+    });
+    state.contents.set(item.id, previousContent);
+    if (String(current()?.id) === String(item.id) && $("#editor")) {
+      $("#editor").value = previousContent;
+      if ($("#wordCount")) $("#wordCount").textContent = `${previousContent.length} 字`;
+    }
+    window.dispatchEvent(new Event("chengjian:filing-saved"));
+    return true;
+  };
   function validMeta(year, period) { if (!/^(19|20)\d{2}$/.test(year)) return toast("年度需为 4 位数字，例如 2026"), false; if (!["年度", "半年度", "第一季度", "第二季度", "第三季度", "第四季度"].includes(period)) return toast("请选择规范的报告期间"), false; return true; }
   async function saveReport() { const year = $("#reportYear").value.trim(), period = $("#reportPeriod").value; if (!validMeta(year, period)) return; try { const result = await api(`/api/filing/reports/${state.report.id}`, { method: "PATCH", body: JSON.stringify({ name: $("#reportName").value.trim(), companyName: $("#companyName").value.trim(), industryName: $("#industryName").value.trim(), reportYear: year, reportPeriod: period }) }); state.report = result.data; state.reports = state.reports.map(report => report.id === state.report.id ? state.report : report); renderReportSelect(); toast("报告信息已保存"); } catch (error) { toast(error.message, "error"); } }
   async function createReport() { if (!(await ensureSaved())) return; const modal = document.createElement("div"); modal.className = "modal-mask"; modal.innerHTML = `<form class="report-modal"><h2>新建报告</h2><p>先确定报告主体，创建后上传该企业资料，系统会按披露项逐条生成。</p><label>报告名称<input name="name" required maxlength="200" placeholder="例如：2026 年 ESG 报告"></label><label>企业名称<input name="companyName" required maxlength="200" placeholder="填写报告主体全称"></label><label>所属行业<input name="industryName" required maxlength="120" placeholder="例如：软件与信息服务、制造业、金融业"></label><div class="modal-fields"><label>年度<input name="year" required inputmode="numeric" maxlength="4" pattern="(19|20)\\d{2}" value="${new Date().getFullYear()}"></label><label>期间<select name="period"><option>年度</option><option>半年度</option><option>第一季度</option><option>第二季度</option><option>第三季度</option><option>第四季度</option></select></label></div><div class="modal-actions"><button class="btn" type="button">取消</button><button class="btn primary" type="submit">创建并上传资料</button></div></form>`; document.body.append(modal); const form = $("form", modal); $("button[type=button]", modal).onclick = () => modal.remove(); modal.onclick = event => { if (event.target === modal) modal.remove(); }; form.onsubmit = async event => { event.preventDefault(); const fields = new FormData(form), name = String(fields.get("name") || "").trim(), companyName = String(fields.get("companyName") || "").trim(), industryName = String(fields.get("industryName") || "").trim(), year = String(fields.get("year") || "").trim(), period = String(fields.get("period") || ""); if (!name || !companyName || !industryName) return toast("请完整填写报告名称、企业名称和所属行业"); if (!validMeta(year, period)) return; try { const submit = form.querySelector("[type=submit]"); if (submit.disabled) return; submit.disabled = true; const candidate = state.reports.length === 1 && !state.report.company_name && /^20\d{2} ESG 报告$/.test(state.report.name) ? state.report : null; const snapshot = candidate ? (await api(`/api/filing/reports/${candidate.id}/preview`)).data : null; const reusable = snapshot && !snapshot.rows.length && !snapshot.compilation.length && !snapshot.report_sources.length; const result = await api(reusable ? `/api/filing/reports/${candidate.id}` : "/api/filing/reports", { method: reusable ? "PATCH" : "POST", body: JSON.stringify({ name, companyName, industryName, reportYear: year, reportPeriod: period }) }); if (reusable) state.reports = [result.data]; else state.reports.unshift(result.data); state.report = result.data; notifyTrainingContext(); state.contents.clear(); state.statuses.clear(); filledRows.clear(); state.index = 0; await loadContext(); renderReportSelect(); renderMain(); modal.remove(); window.dispatchEvent(new Event("chengjian:open-upload")); toast("报告已创建，请上传该企业资料后开始逐项生成"); } catch (error) { form.querySelector("[type=submit]").disabled = false; toast(error.message, "error"); } }; $("input[name=name]", modal).focus(); }

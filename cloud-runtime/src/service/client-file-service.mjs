@@ -193,7 +193,18 @@ export async function listClientFiles(clientUserId, pool = POOL) {
   const cid = Number(clientUserId);
   if (!Number.isInteger(cid) || cid < 1) throw makeError("客户编号无效", 400, "INVALID_CLIENT_ID");
   const res = await pool.query(
-    `SELECT id, client_user_id, file_name, file_ext, mime_type, file_size, sha256, uploaded_by, uploaded_by_name, created_at
+    `SELECT id, client_user_id, file_name, file_ext, mime_type, file_size, sha256,
+            uploaded_by, uploaded_by_name,
+            COALESCE(esg_module, 'general') AS esg_module,
+            COALESCE(esg_module_label, '待归类') AS esg_module_label,
+            COALESCE(matched_topics, '[]'::jsonb) AS matched_topics,
+            COALESCE(parse_status, 'uploaded') AS parse_status,
+            COALESCE(parse_engine, '') AS parse_engine,
+            COALESCE(extracted_chars, 0) AS extracted_chars,
+            COALESCE(ai_summary, '') AS ai_summary,
+            COALESCE(extracted_fields, '{}'::jsonb) AS extracted_fields,
+            COALESCE(parse_error, '') AS parse_error,
+            parsed_at, created_at
        FROM client_files
       WHERE client_user_id = $1
       ORDER BY created_at DESC, id DESC`,

@@ -92,11 +92,48 @@
     else sessionStorage.removeItem("chengjian_tutorial_pending");
   }
   const onboardingSteps = [
-    { title: "选择或新建一份报告", target: ".report-switch", body: "在顶部选择当前报告。没有报告时，点“新建报告”，按实际企业主体创建；不同公司的资料请分别放入各自的报告。" },
-    { title: "核对企业与报告信息", target: ".report-card", body: "确认企业全称、所属行业、报告年度和期间。主体或期间不正确，会影响后续披露内容的适用范围。" },
-    { title: "上传本企业资料", target: "#fileAnalysisCard", body: "打开顶部“企业资料分析”，上传本企业的制度、经营资料和已核实数据。同行案例和标准可作写法参考，不能当作本企业事实。" },
-    { title: "按需快速生成", target: "#assistantQuickPanel", body: "在右侧 AI 填报助手使用“快速填报”。系统逐项生成并写入报告，已有正文默认覆盖；生成中可随时停止。生成依据应以本企业资料为准。" },
-    { title: "逐项查看并导出", target: ".top-actions", body: "生成完成后可在左侧逐项查看正文和数据表，必要时直接修改；系统会自动保存已完成内容。最后使用“预览与打印”或“导出 Word”。" },
+    {
+      title: "随时返回首页与客户资料库",
+      target: "#backToHomeBtn",
+      side: "bottom",
+      tip: "资料库自动提取并直连填报台",
+      body: "点击顶栏「返回首页」可随时切换回主页；在侧边栏「客户资料库」上传企业简介、年报或荣誉证书后，系统将自动抽取企业档案并按 ESG 模块归类，无需重复上传。",
+    },
+    {
+      title: "切换客户与当前 ESG 报告",
+      target: ".report-switch",
+      side: "bottom",
+      tip: "不同企业与年度分别独立成稿",
+      body: "在顶栏快速切换当前服务的客户与报告；如需为新年度或新主体新建报告，直接点击「+ 新建」即可创建独立工作区。",
+    },
+    {
+      title: "查看企业资料分析与同步",
+      target: "#fileAnalysisCard > summary",
+      side: "bottom",
+      tip: "支持本企业事实与同行结构参考",
+      body: "点击「企业资料分析」可查看已从客户资料库自动同步的全部文档，也可临时补充本企业原始资料或上传同行报告作为写法与结构参考。",
+    },
+    {
+      title: "核对企业主体与章节目录",
+      target: ".side .report-card",
+      side: "right",
+      tip: "192 项披露树形导航，进度实时统计",
+      body: "左侧顶部可核对企业名称、所属行业、报告年度与期间；下方目录按 ESG 一级/二级议题展开，随时点击切换任意披露项。",
+    },
+    {
+      title: "编辑正文、带入档案与随时保存",
+      target: "#manualSaveBtn",
+      side: "bottom",
+      tip: "支持顶栏/正文区按钮与 Ctrl+S 快捷键",
+      body: "中间区可编辑本项资料、数据表（第 1 项「公司信息」支持一键从资料库带入）和正文；除自动保存外，可随时点击「保存」按钮或按 Ctrl/Cmd + S 立即存盘。",
+    },
+    {
+      title: "AI 精修模块、批量生成与报告导出",
+      target: "#assistantQuickPanel",
+      side: "left",
+      tip: "支持单模块精修撤销与 Word/PDF 导出",
+      body: "右侧 AI 助手支持「精修当前项/模块」（不满意可一键撤销恢复上一版）和「批量一键生成」；核对完成后点击顶栏「预览与打印」或「导出 Word」即可交付。",
+    },
   ];
   let onboardingStep = 0;
   let onboardingReturnFocus = null;
@@ -105,6 +142,52 @@
   const onboardingCompact = window.matchMedia("(max-width: 900px)");
   const onboardingAssistantDrawer = window.matchMedia("(max-width: 1250px)");
   let onboardingSaving = false;
+  function followOnboardingTargetBuiltin(mask, resolveTarget, preferred = "bottom") {
+    const dialog = mask.querySelector(".cj-onboarding-dialog");
+    if (!dialog) return () => {};
+    const clamp = (v, min, max) => Math.min(Math.max(v, min), Math.max(min, max));
+    let target = null, raf = 0, stopped = false;
+    const position = () => {
+      raf = 0;
+      if (stopped || !mask.isConnected) return;
+      const next = resolveTarget();
+      if (next !== target) {
+        target?.classList.remove("cj-onboarding-target");
+        target = next;
+        target?.classList.add("cj-onboarding-target");
+      }
+      const vw = window.innerWidth, vh = window.innerHeight;
+      const w = dialog.offsetWidth || 360, h = dialog.offsetHeight || 220;
+      const margin = 14, gap = 16;
+      const rect = target?.getClientRects?.().length ? target.getBoundingClientRect() : null;
+      const visible = rect && rect.width > 4 && rect.height > 4 && rect.bottom > 0 && rect.top < vh && rect.right > 0 && rect.left < vw;
+      let x = (vw - w) / 2, y = Math.max(margin, (vh - h) / 2), side = "center";
+      if (visible) {
+        const room = { top: rect.top - gap - margin, bottom: vh - rect.bottom - gap - margin, left: rect.left - gap - margin, right: vw - rect.right - gap - margin };
+        const order = [...new Set([preferred, "bottom", "left", "right", "top"])];
+        side = order.find(s => room[s] >= (s === "left" || s === "right" ? w : h)) || "center";
+        if (side === "bottom") { x = (rect.left + rect.right - w) / 2; y = rect.bottom + gap; }
+        else if (side === "top") { x = (rect.left + rect.right - w) / 2; y = rect.top - gap - h; }
+        else if (side === "left") { x = rect.left - gap - w; y = (rect.top + rect.bottom - h) / 2; }
+        else if (side === "right") { x = rect.right + gap; y = (rect.top + rect.bottom - h) / 2; }
+      }
+      dialog.style.left = `${Math.round(clamp(x, margin, vw - margin - w))}px`;
+      dialog.style.top = `${Math.round(clamp(y, margin, vh - margin - h))}px`;
+      dialog.dataset.placement = side;
+      mask.dataset.positioned = "true";
+    };
+    const schedule = () => { if (!stopped && !raf) raf = requestAnimationFrame(position); };
+    window.addEventListener("resize", schedule, { passive: true });
+    window.addEventListener("scroll", schedule, { capture: true, passive: true });
+    schedule();
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("scroll", schedule, true);
+      target?.classList.remove("cj-onboarding-target");
+    };
+  }
   async function finishOnboarding() {
     if (onboardingSaving) return;
     if (state.staffToken && state.onboardingPending) {
@@ -142,6 +225,8 @@
     const mask = document.querySelector(".cj-onboarding-mask");
     if (!mask) return;
     if (event.key === "Escape") { event.preventDefault(); finishOnboarding(); return; }
+    if (event.key === "ArrowRight") { event.preventDefault(); if (onboardingStep < onboardingSteps.length - 1) { onboardingStep += 1; renderOnboardingStep(); } return; }
+    if (event.key === "ArrowLeft") { event.preventDefault(); if (onboardingStep > 0) { onboardingStep -= 1; renderOnboardingStep(); } return; }
     if (event.key === "Tab") {
       const controls = [...mask.querySelectorAll("button:not(:disabled)")];
       if (!controls.length) return;
@@ -158,41 +243,64 @@
     onboardingStopFollowing?.();
     mask.removeAttribute("data-positioned");
     document.querySelector(".cj-onboarding-target")?.classList.remove("cj-onboarding-target");
+    const moreMenu = $("#topMoreMenu");
+    if (moreMenu?.open) moreMenu.open = false;
     const compact = onboardingCompact.matches;
     const reportCard = $(".report-card");
-    if (onboardingStep === 1 && reportCard?.tagName === "DETAILS") reportCard.open = true;
-    if (onboardingStep === 3 && $("#assistantQuickPanel")?.dataset.qfCollapsed === "1") $("#quickFillReopen")?.click();
-    const sideOpen = compact && onboardingStep === 1;
-    const assistantOpen = onboardingAssistantDrawer.matches && onboardingStep === 3;
+    if (onboardingStep === 3 && reportCard?.tagName === "DETAILS") reportCard.open = true;
+    if (onboardingStep === 5 && $("#assistantQuickPanel")?.dataset.qfCollapsed === "1") $("#quickFillReopen")?.click();
+    const sideOpen = compact && onboardingStep === 3;
+    const assistantOpen = onboardingAssistantDrawer.matches && onboardingStep === 5;
     $(".side")?.classList.toggle("open", sideOpen || (!compact && onboardingPanels?.side));
     $(".copilot")?.classList.toggle("open", assistantOpen || (!onboardingAssistantDrawer.matches && onboardingPanels?.copilot));
     $("#panelMask")?.classList.toggle("visible", sideOpen || assistantOpen);
-    const desktopTargets = [".report-switch", ".report-card", "#fileAnalysisCard > summary", "#assistantQuickPanel [data-qf-one-click]", "#exportWord"];
-    const compactTargets = ["#navToggle", "#companyName", "#mobileActionToggle", "#assistantQuickPanel [data-qf-one-click]", "#mobileActionToggle"];
-    const selector = (compact ? compactTargets : desktopTargets)[onboardingStep];
-    const resolveTarget = () => [selector, onboardingStep === 3 ? "#assistantQuickPanel .assistant-quick-header" : null, compact ? "#navToggle" : step.target, "#onboardingLaunch"].filter(Boolean).map(value => document.querySelector(value)).find(node => node?.getClientRects().length && node.getBoundingClientRect().width > 0);
+    const fallbackChain = [
+      step.target,
+      onboardingStep === 0 ? ".top .brand" : null,
+      onboardingStep === 4 ? "#editorSaveBtn" : null,
+      onboardingStep === 5 ? ".copilot" : null,
+      compact ? "#mobileActionToggle" : ".top",
+    ].filter(Boolean);
+    const resolveTarget = () => fallbackChain
+      .map(sel => document.querySelector(sel))
+      .find(node => node?.isConnected && node.getClientRects().length && node.getBoundingClientRect().width > 4 && node.getBoundingClientRect().height > 4) || null;
     const target = resolveTarget();
-    target?.classList.add("cj-onboarding-target");
     target?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "nearest", inline: "nearest" });
-    const body = compact && onboardingStep === 0
-      ? "点左上角“目录”可切换报告；没有报告时，点右上角“⋯”并选择“新建报告”，按实际企业主体创建。不同公司的资料请分别放入各自的报告。"
-      : compact && onboardingStep === 2
-        ? "点右上角“⋯”并选择“企业资料分析”，上传本企业的制度、经营资料和已核实数据。同行案例和标准可作写法参考，不能当作本企业事实。"
-        : compact && onboardingStep === 4
-          ? "生成完成后可在左侧目录逐项查看正文和数据表，必要时直接修改；已完成内容会自动保存。右上角“⋯”中可打开预览或导出 Word。"
-          : step.body;
-    mask.innerHTML = `<section class="cj-onboarding-dialog" role="dialog" aria-modal="true" aria-labelledby="cjOnboardingTitle" aria-describedby="cjOnboardingBody"><div class="cj-onboarding-kicker">新手操作教程 <span>第 ${onboardingStep + 1} / ${onboardingSteps.length} 步</span></div><h2 id="cjOnboardingTitle">${step.title}</h2><p id="cjOnboardingBody">${body}</p><div class="cj-onboarding-progress" aria-hidden="true"><i style="width:${((onboardingStep + 1) / onboardingSteps.length) * 100}%"></i></div><div class="cj-onboarding-actions"><button class="btn ghost" type="button" data-tutorial-skip>跳过教程</button><span><button class="btn" type="button" data-tutorial-prev ${onboardingStep === 0 ? "disabled" : ""}>上一步</button><button class="btn primary" type="button" data-tutorial-next>${onboardingStep === onboardingSteps.length - 1 ? "完成" : "下一步"}</button></span></div></section>`;
+    const dotsHtml = onboardingSteps.map((_, idx) => `<button type="button" class="cj-ob-dot ${idx === onboardingStep ? "is-active" : idx < onboardingStep ? "is-done" : ""}" data-tutorial-goto="${idx}" aria-label="跳至第 ${idx + 1} 步"></button>`).join("");
+    mask.innerHTML = `<section class="cj-onboarding-dialog cj-onboarding-v2" role="dialog" aria-modal="true" aria-labelledby="cjOnboardingTitle" aria-describedby="cjOnboardingBody">
+      <div class="cj-onboarding-kicker">
+        <span>新版工作台引导</span>
+        <b>第 ${onboardingStep + 1} / ${onboardingSteps.length} 步</b>
+        <button type="button" class="cj-ob-close" data-tutorial-close aria-label="关闭教程">×</button>
+      </div>
+      <h2 id="cjOnboardingTitle">${escape(step.title)}</h2>
+      <p id="cjOnboardingBody">${escape(step.body)}</p>
+      ${step.tip ? `<div class="cj-ob-tip">${escape(step.tip)}</div>` : ""}
+      <div class="cj-onboarding-progress" aria-hidden="true"><i style="width:${((onboardingStep + 1) / onboardingSteps.length) * 100}%"></i></div>
+      <div class="cj-ob-dots" role="tablist" aria-label="教程步骤">${dotsHtml}</div>
+      <div class="cj-onboarding-actions">
+        <button class="btn ghost" type="button" data-tutorial-skip>跳过教程</button>
+        <span>
+          <button class="btn" type="button" data-tutorial-prev ${onboardingStep === 0 ? "disabled" : ""}>上一步</button>
+          <button class="btn primary" type="button" data-tutorial-next>${onboardingStep === onboardingSteps.length - 1 ? "完成引导" : "下一步"}</button>
+        </span>
+      </div>
+    </section>`;
     mask.querySelector("[data-tutorial-skip]").onclick = finishOnboarding;
+    mask.querySelector("[data-tutorial-close]").onclick = finishOnboarding;
     mask.querySelector("[data-tutorial-prev]").onclick = () => { if (onboardingStep > 0) { onboardingStep -= 1; renderOnboardingStep(); } };
     mask.querySelector("[data-tutorial-next]").onclick = () => { if (onboardingStep < onboardingSteps.length - 1) { onboardingStep += 1; renderOnboardingStep(); } else finishOnboarding(); };
-    onboardingStopFollowing = window.CJOnboarding?.follow(mask, resolveTarget, ["bottom", "right", "bottom", "left", "bottom"][onboardingStep]);
+    mask.querySelectorAll("[data-tutorial-goto]").forEach(btn => btn.onclick = () => { onboardingStep = Number(btn.dataset.tutorialGoto) || 0; renderOnboardingStep(); });
+    const follower = typeof window.CJOnboarding?.follow === "function" ? window.CJOnboarding.follow : followOnboardingTargetBuiltin;
+    onboardingStopFollowing = follower(mask, resolveTarget, step.side || "bottom");
     mask.querySelector("[data-tutorial-next]")?.focus({ preventScroll: true });
   }
   function openOnboarding({ automatic = false } = {}) {
     if (automatic && !state.onboardingPending) return;
     if (!document.querySelector(".app")) return;
-    if (!window.CJOnboarding?.follow) { if (!automatic) toast("教程加载未完成，请刷新后重试"); return; }
     if (document.querySelector(".cj-onboarding-mask")) return;
+    const moreMenu = $("#topMoreMenu");
+    if (moreMenu?.open) moreMenu.open = false;
     onboardingReturnFocus = document.activeElement;
     onboardingPanels = { side: $(".side")?.classList.contains("open") || false, copilot: $(".copilot")?.classList.contains("open") || false, reportOpen: $(".report-card")?.open || false, quickCollapsed: $("#assistantQuickPanel")?.dataset.qfCollapsed === "1" };
     onboardingStep = 0;
@@ -1286,7 +1394,7 @@
           </div>
         </div>
         ${highlights.length ? `<div class="cf-highlights"><small>AI 识别的关键 ESG 事实：</small>${highlights.slice(0, 6).map(h => `<span class="cf-hl-chip">${escape(h)}</span>`).join("")}</div>` : ""}
-        <div class="cf-ai-disclaimer" role="note"><b>AI 免责声明：</b>以上企业基础信息、案例简介、获得奖项及文档 ESG 模块归类由人工智能（含 OCR 解析）自动抽取汇总，可能存在识别偏差或遗漏，仅供参考；正式披露前请核对原件，如有误差请点击「编辑企业档案」手动修正。</div>
+        <div class="cf-ai-disclaimer" role="note"><b>注意事项：</b>以上企业基础信息、案例简介、获得奖项及文档 ESG 模块归类由人工智能（含 OCR 解析）自动抽取汇总，可能存在识别偏差或遗漏，仅供参考；正式披露前请核对原件，如有误差请点击「编辑企业档案」手动修正。</div>
       </section>`;
 
       const moduleTabsHtml = `<div class="cf-module-tabs" role="tablist">
@@ -2042,8 +2150,17 @@
     $("#reportSelect").onchange = event => switchReport(event.target.value); $("#drawerReportSelect").onchange = event => switchReport(event.target.value); $("#createReport").onclick = createReport; $("#archiveReport").onclick = archiveReport;
     ["reportName", "companyName", "reportYear", "reportPeriod"].forEach(id => $("#" + id).addEventListener("change", saveReport)); $("#industryName").addEventListener("change", saveIndustry);
     const accountButton = document.createElement("button"); accountButton.className = "btn ghost"; accountButton.type = "button"; accountButton.textContent = "账号与用量"; accountButton.id = "accountCenter"; if (isPureClient()) accountButton.hidden = true;
-    const homeButton = document.createElement('button'); homeButton.className='btn ghost'; homeButton.type='button'; homeButton.id='backToHomeBtn'; homeButton.textContent='返回首页';
+    const homeButton = document.createElement('button'); homeButton.className='btn top-home-btn'; homeButton.type='button'; homeButton.id='backToHomeBtn'; homeButton.innerHTML = `<svg class="cj-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.2 12 4l9 7.2"/><path d="M5.5 10v9h13v-9M9.5 19v-6h5v6"/></svg><span>返回首页</span>`;
     homeButton.onclick = async () => { if (!(await ensureSaved())) return; const user=JSON.parse(sessionStorage.getItem('cj_home_user') || 'null'); if (user) await showRoleHome(user); };
+    if (sessionStorage.getItem('cj_home_user')) {
+      const brand = $(".top .brand");
+      if (brand) {
+        brand.style.cursor = "pointer";
+        brand.title = "点击返回首页";
+        brand.onclick = () => homeButton.click();
+        brand.after(homeButton);
+      }
+    }
     if (state.staffToken) {
       accountButton.textContent = `我的客户 · ${state.staffClients.length}`;
       const chooser = document.createElement("label");
@@ -2061,17 +2178,12 @@
         finally { if (event.target.isConnected) event.target.disabled = false; }
       };
     }
-    // 顶栏瘦身：保留高频核心按钮（预览与打印、导出 Word），将低频操作收纳进「更多」下拉菜单，保持原有 DOM ID 兼容
+    // 顶栏瘦身：返回首页直出顶栏，保留高频核心按钮，将低频操作（账号中心、新手教程、退出）收纳进「更多」下拉菜单
     const moreWrap = document.createElement("details");
     moreWrap.className = "top-more-menu";
     moreWrap.id = "topMoreMenu";
-    moreWrap.innerHTML = `<summary class="btn ghost top-more-trigger" aria-label="更多操作"><span>更多</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></summary><div class="top-more-dropdown"></div>`;
+    moreWrap.innerHTML = `<summary class="btn top-more-trigger" aria-label="更多操作"><span>更多</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></summary><div class="top-more-dropdown"></div>`;
     const moreBody = moreWrap.querySelector(".top-more-dropdown");
-    if (sessionStorage.getItem('cj_home_user')) {
-      moreBody.append(homeButton);
-      const brand = $(".top .brand");
-      if (brand) { brand.style.cursor = "pointer"; brand.title = "点击返回首页"; brand.onclick = () => homeButton.click(); }
-    }
     if (!isPureClient()) moreBody.append(accountButton);
     else $(".top-actions").append(accountButton);
     moreBody.append($("#onboardingLaunch"), $("#logout"));
@@ -2079,6 +2191,8 @@
     document.addEventListener("pointerdown", event => { if (moreWrap.open && !moreWrap.contains(event.target)) moreWrap.open = false; });
     const exportBtn = $("#exportWord");
     if (exportBtn) { exportBtn.classList.remove("ghost"); exportBtn.classList.add("primary"); }
+    const previewBtn = $("#preview");
+    if (previewBtn) { previewBtn.classList.remove("ghost"); }
     const createBtn = $("#createReport");
     if (createBtn) createBtn.textContent = "+ 新建";
     const actionIcons = {
@@ -2093,7 +2207,7 @@
       const label = button.textContent.trim(); button.dataset.iconReady = "1"; button.classList.add("top-action-button");
       button.innerHTML = `${actionIcons[id]}<span>${label}</span>`;
     });
-    accountButton.onclick = async () => { if (await ensureSaved()) window.location.href = "/account"; }; $("#onboardingLaunch").onclick = () => openOnboarding(); $("#logout").onclick = () => logout(); $("#preview").onclick = previewReport; $("#exportWord").onclick = exportWord; $("#send").onclick = generate;
+    accountButton.onclick = async () => { if (await ensureSaved()) window.location.href = "/account"; }; $("#onboardingLaunch").onclick = () => { moreWrap.open = false; openOnboarding(); }; $("#logout").onclick = () => logout(); $("#preview").onclick = previewReport; $("#exportWord").onclick = exportWord; $("#send").onclick = generate;
     const triggerManualSave = async () => {
       const btn = $("#manualSaveBtn"), edBtn = $("#editorSaveBtn");
       [btn, edBtn].forEach(b => { if (b) b.disabled = true; });

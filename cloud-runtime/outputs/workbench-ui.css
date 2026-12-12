@@ -607,6 +607,421 @@
   color: #6f5522;
 }
 
+/* ==========================================================================
+   9. 高权重覆盖层（彻底压制后加载的 ux-v5.css / ux-v6.css / choice-select.css）
+      - 消除右侧 AI 面板底部空白圆框与双重滚动遮挡
+      - 顶栏所有按钮/下拉统一 34px 高度、8px 圆角、紧致不留白、返回首页直出
+      - 全面加深点击/悬浮按压反馈 + 新版新手教程视觉样式
+   ========================================================================== */
+
+/* 9.1 修复右侧 AI 面板隐藏框显示 Bug 与双重滚动截断 */
+html body .app .qf-refine-result[hidden],
+html body .app .qf-refine-progress[hidden],
+html body .app #qfRefineStopBtn[hidden],
+html body .app .qf-refine-pane[hidden],
+html body .app .qf-batch-pane[hidden] {
+  display: none !important;
+}
+html body .app .assistant-quick-panel-ready {
+  display: block !important;
+  max-height: none !important;
+  min-height: auto !important;
+  overflow: visible !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: #fffdf9 !important;
+  border: 1px solid #d5dfd9 !important;
+  border-radius: 12px !important;
+}
+html body .app .assistant-quick-panel-ready .assistant-quick-header {
+  position: static !important;
+  margin: 0 !important;
+  padding: 13px 14px 11px !important;
+  border-radius: 11px 11px 0 0 !important;
+  background: #faf8f3 !important;
+  border-bottom: 1px solid #e6e2d9 !important;
+}
+html body .app .qf-batch-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 14px 14px;
+}
+html body .app .assistant-quick-panel-ready .qf-batch-pane footer {
+  position: sticky !important;
+  bottom: 0 !important;
+  margin: 4px -14px -14px !important;
+  padding: 10px 14px !important;
+  border-radius: 0 0 11px 11px !important;
+  background: rgba(255, 253, 249, .96) !important;
+  border-top: 1px solid #e6e2d9 !important;
+}
+html body .app .qf-refine-pane {
+  padding: 10px 14px 14px !important;
+  gap: 10px !important;
+}
+html body .app .qf-refine-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  padding: 10px 0 2px;
+  margin-top: 2px;
+  background: rgba(255, 253, 249, .96);
+  border-top: 1px solid #ebe7dd;
+}
+html body .app .qf-preset-chip {
+  transition: background .14s ease, border-color .14s ease, color .14s ease, transform .1s ease, box-shadow .14s ease !important;
+}
+html body .app .qf-preset-chip:hover {
+  background: #1e4d45 !important;
+  color: #fff !important;
+  border-color: #1e4d45 !important;
+  box-shadow: 0 2px 6px rgba(30, 77, 69, .18) !important;
+}
+html body .app .qf-preset-chip:active {
+  transform: translateY(1px) scale(0.97) !important;
+  background: #13352f !important;
+}
+
+/* 9.2 顶栏全部按钮 & 下拉控件统一风格 + 紧致按字体自适应（彻底消灭大半白框） */
+html body .app .top {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  height: 58px !important;
+  min-height: 58px !important;
+  padding: 0 16px !important;
+  background: rgba(255, 253, 249, .97) !important;
+  border-bottom: 1px solid #e2dfd6 !important;
+}
+html body .app .top .brand {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  margin: 0 2px 0 0 !important;
+}
+html body .app .top .brand-logo {
+  width: 38px !important;
+  height: 38px !important;
+  max-width: 38px !important;
+}
+html body .app .top .staff-client-switch {
+  margin: 0 !important;
+  gap: 6px !important;
+}
+html body .app .top .report-switch {
+  margin: 0 !important;
+  gap: 6px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+}
+html body .app .top .report-switch > label,
+html body .app .top .staff-client-switch > span {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: #5c6a65 !important;
+  white-space: nowrap !important;
+  margin: 0 !important;
+}
+html body .app .top .report-switch > label::after {
+  content: none !important;
+  display: none !important;
+}
+html body .app .top .staff-client-switch .cji-select {
+  width: clamp(96px, 9.2vw, 138px) !important;
+  min-width: 92px !important;
+}
+html body .app .top .report-switch > .cji-select {
+  width: clamp(128px, 11.5vw, 170px) !important;
+  min-width: 120px !important;
+}
+html body .app .top .cji-select-trigger,
+html body .app .top .staff-client-switch select,
+html body .app .top .report-switch select {
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 10px !important;
+  border-radius: 8px !important;
+  border: 1px solid #cfc9bc !important;
+  background: #fffdf9 !important;
+  color: #22302c !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  box-shadow: 0 1px 2px rgba(24, 48, 42, .04) !important;
+  transition: background .14s ease, border-color .14s ease, box-shadow .14s ease, transform .1s ease !important;
+}
+html body .app .top .cji-select-trigger:hover {
+  border-color: #2e6f62 !important;
+  background: #f2f8f5 !important;
+}
+html body .app .top .cji-select-trigger:active {
+  transform: translateY(1px) scale(0.985) !important;
+  background: #e1efe9 !important;
+}
+
+/* 顶栏统一按钮尺寸与风格（返回首页 / + 新建 / 企业资料分析 / 报告总览 / 保存 / 预览与打印 / 导出 Word / 更多） */
+html body .app .top .btn,
+html body .app .top #createReport,
+html body .app .top #backToHomeBtn,
+html body .app .top #professionalOverview,
+html body .app .top #manualSaveBtn,
+html body .app .top #preview,
+html body .app .top #exportWord,
+html body .app .top #topMoreMenu > summary,
+html body .app .top #fileAnalysisCard > summary {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  width: auto !important;
+  min-width: auto !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 11px !important;
+  margin: 0 !important;
+  border-radius: 8px !important;
+  border: 1px solid #cfc9bc !important;
+  background: #fffdf9 !important;
+  color: #22302c !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+  box-shadow: 0 1px 2px rgba(24, 48, 42, .04) !important;
+  transition: background .14s ease, border-color .14s ease, color .14s ease, transform .1s ease, box-shadow .14s ease !important;
+}
+html body .app .top #fileAnalysisCard {
+  margin: 0 !important;
+  flex: 0 0 auto !important;
+}
+html body .app .top #fileAnalysisCard > summary::before {
+  content: none !important;
+  display: none !important;
+}
+html body .app .top #fileAnalysisCard > summary span,
+html body .app .top .top-actions .btn span,
+html body .app .top #backToHomeBtn span,
+html body .app .top #professionalOverview span {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+}
+html body .app .top .btn svg,
+html body .app .top #topMoreMenu > summary svg {
+  width: 14px !important;
+  height: 14px !important;
+  flex: none !important;
+}
+/* 重点次按钮（企业资料分析、保存）：清雅松绿底 */
+html body .app .top #fileAnalysisCard > summary,
+html body .app .top #manualSaveBtn {
+  border-color: #b7d2c7 !important;
+  background: #edf6f2 !important;
+  color: #1e4d45 !important;
+}
+/* 主按钮（导出 Word、未保存状态下的保存按钮）：深松柏青 */
+html body .app .top #exportWord,
+html body .app .top #manualSaveBtn.is-dirty {
+  border-color: #1e4d45 !important;
+  background: linear-gradient(180deg, #255d53 0%, #1c4941 100%) !important;
+  color: #fffdf9 !important;
+  box-shadow: 0 2px 6px rgba(24, 66, 58, .22) !important;
+}
+html body .app .top .top-actions {
+  margin-left: auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+html body .app .top .top-more-dropdown .btn {
+  width: 100% !important;
+  justify-content: flex-start !important;
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* 9.3 深刻清晰的悬浮 / 按压点击反馈（覆盖全工作台与 /ops 按钮） */
+html body .app .btn:hover,
+html body .app .top #fileAnalysisCard > summary:hover,
+html body .app .top #topMoreMenu > summary:hover,
+html body .ops-page .btn:hover {
+  border-color: #1e4d45 !important;
+  background: #e4f0eb !important;
+  color: #153a34 !important;
+  transform: translateY(-0.5px);
+  box-shadow: 0 3px 10px rgba(24, 62, 54, .14) !important;
+}
+html body .app .btn:active,
+html body .app .top #fileAnalysisCard > summary:active,
+html body .app .top #topMoreMenu > summary:active,
+html body .ops-page .btn:active {
+  transform: translateY(1px) scale(0.97) !important;
+  border-color: #153a34 !important;
+  background: #cde2d9 !important;
+  color: #0f2c27 !important;
+  box-shadow: inset 0 2px 6px rgba(15, 42, 36, .24) !important;
+}
+html body .app .btn.primary:hover,
+html body .app .top #exportWord:hover,
+html body .app .top #manualSaveBtn.is-dirty:hover,
+html body .ops-page .btn.primary:hover {
+  border-color: #12332d !important;
+  background: linear-gradient(180deg, #1b4a41 0%, #133630 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(18, 51, 45, .28) !important;
+}
+html body .app .btn.primary:active,
+html body .app .top #exportWord:active,
+html body .app .top #manualSaveBtn.is-dirty:active,
+html body .ops-page .btn.primary:active {
+  transform: translateY(1px) scale(0.97) !important;
+  background: #0d2823 !important;
+  border-color: #0d2823 !important;
+  color: #ffffff !important;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, .34) !important;
+}
+html body .app .btn:focus-visible,
+html body .app .top #fileAnalysisCard > summary:focus-visible,
+html body .app .top #topMoreMenu > summary:focus-visible {
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(30, 77, 69, .24) !important;
+}
+@media (max-width: 1460px) {
+  html body .app .top { gap: 6px !important; padding: 0 12px !important; }
+  html body .app .top .btn,
+  html body .app .top #fileAnalysisCard > summary,
+  html body .app .top #topMoreMenu > summary { padding: 0 9px !important; font-size: 12.5px !important; }
+  html body .app .top .top-actions .btn span,
+  html body .app .top #fileAnalysisCard > summary span { font-size: 12.5px !important; }
+  html body .app .top .report-switch > label,
+  html body .app .top .staff-client-switch > span { display: none !important; }
+}
+@media (max-width: 900px) {
+  html body .app .top #backToHomeBtn span { display: none !important; }
+  html body .app .top #backToHomeBtn { padding: 0 8px !important; }
+}
+
+/* 9.4 全新重做的新手引导弹窗样式 */
+.cj-onboarding-mask {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 900 !important;
+  background: rgba(18, 36, 32, .42) !important;
+  backdrop-filter: blur(2px);
+}
+.cj-onboarding-target {
+  position: relative !important;
+  z-index: 905 !important;
+  box-shadow: 0 0 0 3px #1e4d45, 0 0 0 7px rgba(30, 77, 69, .26) !important;
+  border-radius: 9px !important;
+}
+.cj-onboarding-dialog.cj-onboarding-v2 {
+  position: fixed !important;
+  z-index: 910 !important;
+  width: min(390px, calc(100vw - 28px)) !important;
+  padding: 18px 20px !important;
+  border-radius: 14px !important;
+  background: #fffdf9 !important;
+  border: 1px solid #cfe0d8 !important;
+  box-shadow: 0 22px 54px rgba(15, 38, 33, .26) !important;
+  color: #222b28 !important;
+}
+.cj-onboarding-v2 .cj-onboarding-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #2e6f62;
+  margin-bottom: 8px;
+}
+.cj-onboarding-v2 .cj-onboarding-kicker b {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e9f3ee;
+  color: #1e4d45;
+  font-weight: 700;
+}
+.cj-onboarding-v2 .cj-ob-close {
+  margin-left: auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #6b7974;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.cj-onboarding-v2 .cj-ob-close:hover { background: #efece4; color: #1e4d45; }
+.cj-onboarding-v2 h2 {
+  margin: 0 0 8px;
+  font-family: "Songti SC", "Noto Serif SC", serif;
+  font-size: 18px;
+  color: #183d36;
+}
+.cj-onboarding-v2 p {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #42504b;
+}
+.cj-onboarding-v2 .cj-ob-tip {
+  padding: 6px 10px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  background: #f2f8f5;
+  border: 1px solid #d2e4dc;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1e4d45;
+}
+.cj-onboarding-v2 .cj-onboarding-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: #ebe7dd;
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+.cj-onboarding-v2 .cj-onboarding-progress i {
+  display: block;
+  height: 100%;
+  background: #1e4d45;
+  transition: width .2s ease;
+}
+.cj-onboarding-v2 .cj-ob-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.cj-onboarding-v2 .cj-ob-dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #d8d3c8;
+  cursor: pointer;
+  transition: all .18s ease;
+}
+.cj-onboarding-v2 .cj-ob-dot.is-done { background: #8bb5a8; }
+.cj-onboarding-v2 .cj-ob-dot.is-active { width: 22px; background: #1e4d45; }
+.cj-onboarding-v2 .cj-onboarding-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cj-onboarding-v2 .cj-onboarding-actions > span {
+  display: inline-flex;
+  gap: 6px;
+}
+
 /* 6. 全站弹窗统一（报告预览、添加数据表、归档列表、新手教程） */
 .report-preview,
 .table-builder-modal,

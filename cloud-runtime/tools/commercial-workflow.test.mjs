@@ -788,6 +788,9 @@ test("前后端完整升级契约：手动保存按钮、单模块 AI 精修、�
   assert.match(ux5Src, /AI 免责声明/);
   assert.match(ux6Src, /AI 免责声明/);
   assert.match(appSrc, /cf-ai-disclaimer/);
+  assert.match(appSrc, /注意事项：/);
+  assert.match(appSrc, /brand\.after\(homeButton\)/);
+  assert.match(appSrc, /cj-onboarding-v2/);
   assert.match(appSrc, /editor-ai-disclaimer/);
   assert.match(appSrc, /report-preview-ai-disclaimer/);
 });

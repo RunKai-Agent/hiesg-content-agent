@@ -784,4 +784,10 @@ test("前后端完整升级契约：手动保存按钮、单模块 AI 精修、�
   assert.match(scalingDoc, /FILE_PARSE_CONCURRENCY/);
   assert.match(scalingDoc, /DOC_OCR_PROVIDER=mineru_local/);
   assert.match(scalingDoc, /CLIENT_STORAGE_DRIVER=s3/);
+  // 全站 AI 区域免责声明覆盖
+  assert.match(ux5Src, /AI 免责声明/);
+  assert.match(ux6Src, /AI 免责声明/);
+  assert.match(appSrc, /cf-ai-disclaimer/);
+  assert.match(appSrc, /editor-ai-disclaimer/);
+  assert.match(appSrc, /report-preview-ai-disclaimer/);
 });

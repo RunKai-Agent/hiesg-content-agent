@@ -723,6 +723,7 @@
       mask.innerHTML = [
         '<div class="assistant-quick-header"><div><span class="eyebrow">AI WORKBENCH</span><h3>AI 填报与精修</h3><p>支持单模块定向精修，或整份报告一键批量填报。</p></div><button class="btn ghost qf-collapse-button" type="button" data-qf-collapse aria-expanded="true">收起</button></div>',
         '<div class="qf-mode-tabs" role="tablist"><button type="button" class="qf-mode-tab" data-qf-tab="refine" role="tab" aria-selected="false">精修当前项/模块</button><button type="button" class="qf-mode-tab is-active" data-qf-tab="batch" role="tab" aria-selected="true">批量一键生成</button></div>',
+        '<div class="ai-disclaimer-bar" role="note" aria-label="AI 免责声明"><b>AI 免责声明</b><span>以下生成与精修内容由人工智能辅助产出，仅供参考与起草提效，不构成专业 ESG 鉴证、审计或法律意见；对外披露前请务必人工核验全部事实、数据与合规口径。</span></div>',
         '<div class="qf-refine-pane" id="qfRefinePane" hidden>',
         `  <div class="qf-refine-target"><span class="qf-refine-badge">当前定位</span><b id="qfRefineItemTitle">${escape(active ? `P${active.pageIndex} · ${active.item}` : "当前披露项")}</b><small id="qfRefineModLabel">${escape(active ? `${active.l1} / ${active.l2}（共 ${modCount} 项）` : "")}</small></div>`,
         `  <div class="qf-refine-scope"><label><input type="radio" name="qf-refine-scope" value="item" checked><span><b>仅完善当前披露项</b><small>深度精修并保留一键撤销</small></span></label><label><input type="radio" name="qf-refine-scope" value="module"><span><b id="qfRefineModOptText">完善当前模块「${escape(active?.l2 || "")}」全部 ${modCount} 项</b><small>仅重跑本模块，不影响其他章节</small></span></label></div>`,
@@ -1108,4 +1109,4 @@
   window.addEventListener("load", () => setTimeout(enhance, 240));
 })();
 if (!document.querySelector('link[data-ux-v6]')) { const style = document.createElement("link"); style.rel = "stylesheet"; style.href = "/ux-v6.css?v=20261019-01"; style.dataset.uxV6 = "1"; document.head.append(style); }
-if (!document.querySelector('script[data-ux-v6]')) { const script = document.createElement("script"); script.src = "/ux-v6.js?v=20261212-01"; script.defer = true; script.dataset.uxV6 = "1"; document.head.append(script); }
+if (!document.querySelector('script[data-ux-v6]')) { const script = document.createElement("script"); script.src = "/ux-v6.js?v=20261212-02"; script.defer = true; script.dataset.uxV6 = "1"; document.head.append(script); }

@@ -567,6 +567,46 @@
 .app .qf-refine-actions { display: flex; gap: 8px; }
 .app .qf-refine-actions .btn.primary { flex: 1; height: 38px !important; }
 
+/* 8. AI 免责声明统一样式（柔和宣纸琥珀边，清晰但不抢主体） */
+.app .ai-disclaimer-bar {
+  margin: 6px 14px 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fbf7ec;
+  border: 1px solid #e7d9b6;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #6f5522;
+}
+.app .ai-disclaimer-bar b {
+  display: inline-block;
+  margin-right: 6px;
+  font-weight: 700;
+  color: #8a6216;
+}
+.app .ai-disclaimer-inline,
+.app .editor-ai-disclaimer {
+  margin: 8px 0 0;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #fbf7ec;
+  border: 1px solid #eadec2;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #745b2a;
+}
+.app .ai-disclaimer-inline b { color: #8a6216; font-weight: 700; }
+.report-preview-ai-disclaimer {
+  margin: 8px 0 0;
+  padding: 7px 11px;
+  border-radius: 8px;
+  background: #fbf7ec;
+  border: 1px solid #e7d9b6;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #6f5522;
+}
+
 /* 6. 全站弹窗统一（报告预览、添加数据表、归档列表、新手教程） */
 .report-preview,
 .table-builder-modal,

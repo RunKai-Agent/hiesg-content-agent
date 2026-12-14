@@ -627,10 +627,14 @@ test("企业全息信息抽取、ESG 自动模块归类、增量合并（不覆�
           company_scale: params[4],
           industry_name: params[5],
           business_summary: params[6],
-          case_summary: JSON.parse(params[7]),
-          awards: JSON.parse(params[8]),
-          esg_highlights: JSON.parse(params[9]),
-          source_map: JSON.parse(params[10]),
+          established_years: params[7],
+          is_listed: params[8],
+          qualifications: JSON.parse(params[9]),
+          case_summary: JSON.parse(params[10]),
+          awards: JSON.parse(params[11]),
+          performance_metrics: JSON.parse(params[12]),
+          esg_highlights: JSON.parse(params[13]),
+          source_map: JSON.parse(params[14]),
           updated_at: new Date().toISOString(),
         };
         profileStore.set(Number(params[0]), row);
@@ -793,4 +797,53 @@ test("前后端完整升级契约：手动保存按钮、单模块 AI 精修、�
   assert.match(appSrc, /cj-onboarding-v2/);
   assert.match(appSrc, /editor-ai-disclaimer/);
   assert.match(appSrc, /report-preview-ai-disclaimer/);
+});
+
+test("《2025年北京市企业社会责任优秀案例申报书》专项提取：表格别名、勾选框资质/规模/年限与27项双年度绩效指标", () => {
+  const filledDeclaration = [
+    "附件1 2025年北京市企业社会责任优秀案例申报书",
+    "| 案例名称 | 绿色智造与社区共建双碳实践 |",
+    "| 申报单位名称 | 北京京城智造环保科技有限公司 |",
+    "| 申报单位地址 | 北京市大兴区亦庄经济技术开发区荣华中路18号 |",
+    "| 单位类型（注1） | 民营 |",
+    "| 所处行业（注2） | 制造业 |",
+    "| 成立年限 | ○3年以内 ○3-5年 ○5-10年 ●10-20年 ○20-30年 ○30年以上 |",
+    "| 企业资质 | ●国高新 ●专精特新 ○市级小巨人 ☑国家小巨人 ○隐形冠军 ○单项冠军 ○独角兽 ○其他（ ） |",
+    "| 是否上市 | ○是 ●否 |",
+    "| 企业规模（注3） | □大型企业 ☑中型企业 □小微企业 |",
+    "| 案例简介（500字以内） | 2024年公司投入环保改造资金480万元，建成屋顶分布式光伏并实现中水回用，年减少二氧化碳排放1600吨，同时组织员工开展12次社区环保公益行动。 |",
+    "| 案例获得奖项 | 2024年北京市绿色工厂示范企业；2025年中国工业碳达峰领跑者企业 |",
+    "申报企业主要经济指标及社会责任绩效表",
+    "| 1 | 销售（营业）收入 | 万元 | 28500 | 24100 | 含主营设备销售 |",
+    "| 7 | 万元产值能耗 | 吨标煤 | 0.12 | 0.15 | |",
+    "| 9 | 员工总数 | 人 | 360 | 328 | |",
+    "| 15 | 培训覆盖率 | % | 98.5 | 95.0 | |",
+    "| 19 | 环保投入 | 万元 | 480 | 310 | |",
+    "| 20 | 能源消耗总量 | 万吨 | / | / | 非高耗能企业 |",
+    "| 23 | 创新研发投入 | 万元 | 1950 | 1620 | |",
+    "| 27 | 公益慈善专项总额 | 万元 | 65 | 48 | |",
+  ].join("\n");
+
+  const extracted = deterministicExtractDossier(filledDeclaration, "2025年北京市企业社会责任优秀案例申报书.docx");
+  assert.equal(extracted.company_name, "北京京城智造环保科技有限公司");
+  assert.equal(extracted.company_address, "北京市大兴区亦庄经济技术开发区荣华中路18号");
+  assert.equal(extracted.company_type, "民营");
+  assert.equal(extracted.industry_name, "制造业");
+  assert.equal(extracted.established_years, "10-20年");
+  assert.equal(extracted.is_listed, "否");
+  assert.equal(extracted.company_scale, "中型企业");
+  assert.deepEqual(extracted.qualifications, ["国高新", "专精特新", "国家小巨人"]);
+  assert.equal(extracted.case_summary.length, 1);
+  assert.equal(extracted.case_summary[0].title, "绿色智造与社区共建双碳实践");
+  assert.match(extracted.case_summary[0].summary, /480万元/);
+  assert.equal(extracted.awards.length, 2);
+  // 能源消耗总量填了 "/" 应自动过滤，其余 7 项定量指标完整提取
+  assert.equal(extracted.performance_metrics.length, 7);
+  const envRow = extracted.performance_metrics.find(m => m.name === "环保投入");
+  assert.equal(envRow.year_2024, "480");
+  assert.equal(envRow.year_2023, "310");
+  assert.equal(envRow.dimension, "环境");
+  const summaryText = buildProfileSummaryText(extracted);
+  assert.match(summaryText, /企业资质：国高新、专精特新、国家小巨人/);
+  assert.match(summaryText, /环保投入：2024年 480万元；2023年 310万元/);
 });

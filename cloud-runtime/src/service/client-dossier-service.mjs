@@ -104,12 +104,35 @@ def norm_lines(items):
 
 if ext == ".docx":
     with zipfile.ZipFile(io.BytesIO(data)) as zf:
+        def p_text(p_el):
+            return "".join(t.text or "" for t in p_el.iter() if t.tag.endswith("}t")).strip()
         for name in sorted(zf.namelist()):
-            if name in ("word/document.xml",) or (name.startswith("word/header") or name.startswith("word/footer")) and name.endswith(".xml"):
+            if name == "word/document.xml":
+                root = ET.fromstring(zf.read(name))
+                body = next((el for el in root if el.tag.endswith("}body")), root)
+                for child in body:
+                    if child.tag.endswith("}p"):
+                        line = p_text(child)
+                        if line:
+                            parts.append(line)
+                    elif child.tag.endswith("}tbl"):
+                        for tr in child:
+                            if not tr.tag.endswith("}tr"):
+                                continue
+                            cells = []
+                            for tc in tr:
+                                if not tc.tag.endswith("}tc"):
+                                    continue
+                                cell_lines = [p_text(p) for p in tc.iter() if p.tag.endswith("}p")]
+                                cell_txt = " ".join(x for x in cell_lines if x).replace("|", "｜").strip()
+                                cells.append(cell_txt)
+                            if any(cells):
+                                parts.append("| " + " | ".join(cells) + " |")
+            elif (name.startswith("word/header") or name.startswith("word/footer")) and name.endswith(".xml"):
                 root = ET.fromstring(zf.read(name))
                 for p in root.iter():
                     if p.tag.endswith("}p"):
-                        line = "".join(t.text or "" for t in p.iter() if t.tag.endswith("}t")).strip()
+                        line = p_text(p)
                         if line:
                             parts.append(line)
 elif ext == ".pdf":
@@ -281,19 +304,126 @@ export async function extractWithMinerU(absPath, fileName, { fileSize = 0, env =
   return null;
 }
 
+const CSR_PERFORMANCE_METRICS = Object.freeze([
+  { index: 1, name: "销售（营业）收入", aliases: ["销售（营业）收入", "销售(营业)收入", "营业收入"], unit: "万元", dimension: "经济治理" },
+  { index: 2, name: "利润总额", aliases: ["利润总额"], unit: "万元", dimension: "经济治理" },
+  { index: 3, name: "净资产收益率", aliases: ["净资产收益率"], unit: "%", dimension: "经济治理" },
+  { index: 4, name: "总资产报酬率", aliases: ["总资产报酬率"], unit: "%", dimension: "经济治理" },
+  { index: 5, name: "全员劳动生产率", aliases: ["全员劳动生产率"], unit: "万元/人·年", dimension: "经济治理" },
+  { index: 6, name: "资产负债率", aliases: ["资产负债率"], unit: "%", dimension: "经济治理" },
+  { index: 7, name: "万元产值能耗", aliases: ["万元产值能耗"], unit: "吨标煤", dimension: "环境" },
+  { index: 8, name: "缴纳税金", aliases: ["缴纳税金"], unit: "万元", dimension: "经济治理" },
+  { index: 9, name: "员工总数", aliases: ["员工总数"], unit: "人", dimension: "社会" },
+  { index: 10, name: "劳动合同签订率", aliases: ["劳动合同签订率"], unit: "%", dimension: "社会" },
+  { index: 11, name: "合同履约率", aliases: ["合同履约率"], unit: "%", dimension: "经济治理" },
+  { index: 12, name: "参保员工占比", aliases: ["参保员工占比"], unit: "%", dimension: "社会" },
+  { index: 13, name: "员工体检覆盖率", aliases: ["员工体检覆盖率"], unit: "%", dimension: "社会" },
+  { index: 14, name: "工会入会率", aliases: ["工会入会率"], unit: "%", dimension: "社会" },
+  { index: 15, name: "培训覆盖率", aliases: ["培训覆盖率"], unit: "%", dimension: "社会" },
+  { index: 16, name: "培训投入金额", aliases: ["培训投入金额"], unit: "万元", dimension: "社会" },
+  { index: 17, name: "员工福利投入", aliases: ["员工福利投入"], unit: "万元", dimension: "社会" },
+  { index: 18, name: "困难员工帮扶投入", aliases: ["困难员工帮扶投入"], unit: "万元", dimension: "社会" },
+  { index: 19, name: "环保投入", aliases: ["环保投入"], unit: "万元", dimension: "环境" },
+  { index: 20, name: "能源消耗总量", aliases: ["能源消耗总量"], unit: "万吨", dimension: "环境" },
+  { index: 21, name: "用水总量", aliases: ["用水总量"], unit: "吨", dimension: "环境" },
+  { index: 22, name: "废弃物排放总量", aliases: ["废弃物排放总量"], unit: "吨", dimension: "环境" },
+  { index: 23, name: "创新研发投入", aliases: ["创新研发投入"], unit: "万元", dimension: "创新公益" },
+  { index: 24, name: "R&D（研究与试验性发展）人数", aliases: ["R&D（研究与试验性发展）人数", "R&D(研究与试验性发展)人数", "研发人数", "R&D"], unit: "人", dimension: "创新公益" },
+  { index: 25, name: "员工志愿者人数", aliases: ["员工志愿者人数"], unit: "人", dimension: "创新公益" },
+  { index: 26, name: "员工志愿服务小时数", aliases: ["员工志愿服务小时数"], unit: "小时", dimension: "创新公益" },
+  { index: 27, name: "公益慈善专项总额", aliases: ["公益慈善专项总额"], unit: "万元", dimension: "创新公益" },
+]);
+
+const cleanMetricVal = val => {
+  const v = String(val ?? "").replace(/\s+/gu, "").trim();
+  if (!v || /^[/\\\-—–]+$/u.test(v) || /^(无|暂无|不适用|N\/A)$/iu.test(v)) return "";
+  return v.slice(0, 60);
+};
+
+function extractPerformanceMetricsFromText(source) {
+  const lines = String(source || "").split(/\n+/u);
+  const found = [];
+  const seen = new Set();
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line || line.length < 4) continue;
+    const isPipe = line.includes("|");
+    const cells = isPipe
+      ? line.split("|").map(c => c.trim()).filter((_, idx, arr) => !(idx === 0 && arr[0] === "") && !(idx === arr.length - 1 && arr[arr.length - 1] === ""))
+      : null;
+    for (const def of CSR_PERFORMANCE_METRICS) {
+      if (seen.has(def.name)) continue;
+      const matchedAlias = def.aliases.find(a => line.includes(a));
+      if (!matchedAlias) continue;
+      let y2024 = "";
+      let y2023 = "";
+      let note = "";
+      let unit = def.unit;
+      if (cells && cells.length >= 4) {
+        const nameIdx = cells.findIndex(c => def.aliases.some(a => c.includes(a)));
+        if (nameIdx >= 0) {
+          const maybeUnit = cells[nameIdx + 1] || "";
+          const offset = /万元|吨标煤|万吨|吨|人|小时|%/u.test(maybeUnit) ? 1 : 0;
+          if (offset === 1 && maybeUnit) unit = maybeUnit.slice(0, 24);
+          y2024 = cleanMetricVal(cells[nameIdx + 1 + offset]);
+          y2023 = cleanMetricVal(cells[nameIdx + 2 + offset]);
+          note = clean(cells[nameIdx + 3 + offset] || "", 120);
+        }
+      } else {
+        const tail = line.slice(line.indexOf(matchedAlias) + matchedAlias.length);
+        const nums = [...tail.matchAll(/(?:\/|\d[\d,.]*(?:\s*[%％])?)/gu)].map(m => m[0]);
+        if (nums.length >= 1) y2024 = cleanMetricVal(nums[0]);
+        if (nums.length >= 2) y2023 = cleanMetricVal(nums[1]);
+      }
+      if (y2024 || y2023) {
+        seen.add(def.name);
+        found.push({ index: def.index, name: def.name, unit, year_2024: y2024, year_2023: y2023, note, dimension: def.dimension });
+      }
+    }
+  }
+  return found.sort((a, b) => a.index - b.index);
+}
+
+function pickTableCellValue(source, labelRegex) {
+  for (const rawLine of String(source || "").split(/\n+/u)) {
+    const line = rawLine.trim();
+    if (!line.includes("|")) continue;
+    const cells = line.split("|").map(c => c.trim()).filter((_, i, arr) => !(i === 0 && arr[0] === "") && !(i === arr.length - 1 && arr[arr.length - 1] === ""));
+    for (let i = 0; i < cells.length - 1; i += 1) {
+      if (labelRegex.test(cells[i])) {
+        const val = cells.slice(i + 1).find(c => c && !/^[（(]?(?:简要介绍案例|申报单位可提供)/u.test(c));
+        if (val) return val.trim();
+      }
+    }
+  }
+  return "";
+}
+
+function extractCheckedOptions(segment, options) {
+  const s = String(segment || "");
+  const hits = [];
+  for (const opt of options) {
+    const escaped = opt.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const checkedBefore = new RegExp(`(?:[☑●■√✓✔]|\\[\\s*[xX√✓]\\s*\\]|【\\s*[√✓]\\s*】)\\s*${escaped}`, "u");
+    const checkedAfter = new RegExp(`${escaped}\\s*(?:\\(\\s*[√✓]\\s*\\)|（\\s*[√✓]\\s*）)`, "u");
+    if (checkedBefore.test(s) || checkedAfter.test(s)) hits.push(opt);
+  }
+  return hits;
+}
+
 /**
- * 确定性规则基线：自动判定文档所属 ESG 模块 + 抓取 6 大企业字段（离线、零费用、可单测兜底）
+ * 确定性规则基线：自动判定文档所属 ESG 模块 + 抓取申报书/企业文档全量字段（离线、零费用、可单测兜底）
  */
 export function deterministicExtractDossier(text = "", fileName = "") {
   const source = clean(text, 120000);
   const combined = `${fileName}\n${source}`;
 
   const moduleRules = [
-    { id: "awards_cases", re: /获奖|奖项|荣誉|资质|认证|示范|标杆|典型案例|优秀案例|案例简介|项目案例|专精特新|高新技术企业/gu },
-    { id: "company_profile", re: /企业简介|公司简介|公司概况|企业名称|注册地址|总部地址|企业地址|企业类型|企业规模|主营业务|法定代表人|成立时间|统一社会信用代码/gu },
-    { id: "environment", re: /碳排放|温室气体|范围一|范围二|能耗|能源|节水|污染物|危废|固废|环保|绿色工厂|双碳|气候变化/gu },
-    { id: "social", re: /员工人数|员工培训|职业健康|安全生产|工伤|供应链|客户满意|乡村振兴|公益|志愿服务|研发投入|专利/gu },
-    { id: "governance", re: /董事会|监事会|公司治理|内部控制|反商业贿赂|反贪污|廉洁|数据安全|隐私保护|信息安全|合规管理/gu },
+    { id: "awards_cases", re: /获奖|奖项|荣誉|资质|认证|示范|标杆|典型案例|优秀案例|案例简介|案例名称|项目案例|专精特新|高新技术企业|社会责任优秀案例/gu },
+    { id: "company_profile", re: /企业简介|公司简介|公司概况|企业名称|申报单位名称|注册地址|总部地址|企业地址|申报单位地址|企业类型|单位类型|企业规模|主营业务|法定代表人|成立年限|统一社会信用代码/gu },
+    { id: "environment", re: /碳排放|温室气体|范围一|范围二|能耗|能源|节水|污染物|危废|固废|环保|绿色工厂|双碳|气候变化|万元产值能耗|用水总量|废弃物排放总量/gu },
+    { id: "social", re: /员工人数|员工总数|员工培训|培训覆盖率|职业健康|安全生产|工伤|供应链|客户满意|乡村振兴|公益|志愿服务|研发投入|专利/gu },
+    { id: "governance", re: /董事会|监事会|公司治理|内部控制|反商业贿赂|反贪污|廉洁|数据安全|隐私保护|信息安全|合规管理|合同履约率/gu },
   ];
   const scores = moduleRules.map(rule => ({
     id: rule.id,
@@ -312,37 +442,63 @@ export function deterministicExtractDossier(text = "", fileName = "") {
     for (const re of patterns) {
       const m = source.match(re);
       if (m?.[1]) {
-        const val = m[1].replace(/[。；;，,\s]+$/u, "").trim();
-        if (val.length >= 2 && val.length <= 240) return val;
+        const val = m[1].replace(/[。；;，,\s|]+$/u, "").trim();
+        if (val.length >= 2 && val.length <= 240 && !/^(?:盖章|注\d|年\s*月\s*日)/u.test(val)) return val;
       }
     }
     return "";
   };
 
-  const companyName = pickField([
-    /(?:企业名称|公司名称|单位名称|公司全称|申报单位)\s*[:：]\s*([^\n]{2,120})/u,
+  const tableCompany = pickTableCellValue(source, /^(?:申报单位名称|企业名称|公司名称|单位名称)$/u);
+  const companyName = tableCompany || pickField([
+    /(?:申报单位名称|企业名称|公司名称|单位名称|公司全称|申报单位(?:\s*[（(]盖章[）)])?)\s*[:：]\s*([^\n|]{2,120})/u,
     /([\u4e00-\u9fffA-Za-z0-9（）()]{3,60}(?:股份有限公司|有限责任公司|有限公司|集团有限公司))/u,
   ]);
-  const companyAddress = pickField([
-    /(?:企业地址|公司地址|注册地址|总部地址|办公地址|详细地址|联系地址|住所)\s*[:：]\s*([^\n]{4,200})/u,
+  const tableAddress = pickTableCellValue(source, /^(?:申报单位地址|企业地址|公司地址|总部地址)$/u);
+  const companyAddress = tableAddress || pickField([
+    /(?:申报单位地址|企业地址|公司地址|注册地址|总部地址|办公地址|详细地址|联系地址|住所)\s*[:：]\s*([^\n|]{4,200})/u,
   ]);
-  const companyType = pickField([
-    /(?:企业类型|公司类型|企业性质|所有权性质|组织形式|机构类型)\s*[:：]\s*([^\n]{2,100})/u,
+  const tableType = pickTableCellValue(source, /^(?:单位类型|企业类型|公司类型|企业性质)/u);
+  const companyType = tableType || pickField([
+    /(?:单位类型|企业类型|公司类型|企业性质|所有权性质|组织形式|机构类型)(?:\s*[（(]注\d[）)])?\s*[:：]\s*([^\n|]{2,100})/u,
   ]);
-  const companyScale = pickField([
-    /(?:企业规模|公司规模|人员规模|员工规模|资产规模|营收规模)\s*[:：]\s*([^\n]{2,120})/u,
-    /(?:现有员工|从业人员|员工总人数|在职员工)\s*(?:约|共|达)?\s*(\d[\d,.]*(?:\s*余)?\s*(?:人|名)[^\n。；;]{0,40})/u,
-  ]);
-  const industryName = pickField([
-    /(?:所属行业|行业类别|主营行业|所处行业)\s*[:：]\s*([^\n]{2,80})/u,
+  const tableIndustry = pickTableCellValue(source, /^(?:所处行业|所属行业|行业类别)/u);
+  const industryName = tableIndustry || pickField([
+    /(?:所处行业|所属行业|行业类别|主营行业)(?:\s*[（(]注\d[）)])?\s*[:：]\s*([^\n|]{2,80})/u,
   ]);
 
+  // 申报书勾选框字段：成立年限、企业资质、是否上市、企业规模
+  const estRow = pickTableCellValue(source, /^成立年限/u) || (source.match(/成立年限[^\n]{0,160}/u)?.[0] || "");
+  const establishedYears = extractCheckedOptions(estRow, ["3年以内", "3-5年", "5-10年", "10-20年", "20-30年", "30年以上"])[0]
+    || pickField([/成立年限\s*[:：]\s*([^\n|○□]{2,30})/u]);
+
+  const qualRow = pickTableCellValue(source, /^企业资质/u) || (source.match(/企业资质[^\n]{0,220}/u)?.[0] || "");
+  const qualifications = extractCheckedOptions(qualRow, ["国高新", "专精特新", "市级小巨人", "国家小巨人", "隐形冠军", "单项冠军", "独角兽"]);
+  const otherQualMatch = qualRow.match(/其他\s*[（(]\s*([^）)]{2,60})\s*[）)]/u);
+  if (otherQualMatch?.[1] && !/^[_\s]+$/u.test(otherQualMatch[1])) qualifications.push(otherQualMatch[1].trim());
+
+  const listedRow = pickTableCellValue(source, /^是否上市/u) || (source.match(/是否上市[^\n]{0,60}/u)?.[0] || "");
+  const isListed = extractCheckedOptions(listedRow, ["是", "否"])[0] || "";
+
+  const scaleRow = pickTableCellValue(source, /^企业规模/u) || (source.match(/企业规模[^\n]{0,120}/u)?.[0] || "");
+  const checkedScale = extractCheckedOptions(scaleRow, ["大型企业", "中型企业", "小微企业"])[0] || "";
+  const companyScale = checkedScale || pickField([
+    /(?:企业规模|公司规模|人员规模|员工规模|资产规模|营收规模)(?:\s*[（(]注\d[）)])?\s*[:：]\s*([^\n|□○]{2,120})/u,
+    /(?:现有员工|从业人员|员工总人数|在职员工)\s*(?:约|共|达)?\s*(\d[\d,.]*(?:\s*余)?\s*(?:人|名)[^\n。；;]{0,40})/u,
+  ]);
+
+  const caseName = pickTableCellValue(source, /^案例名称$/u) || pickField([/案例名称\s*[:：]\s*([^\n|]{2,120})/u]);
+
   const awards = [];
-  const awardLines = source.split(/\n+/u).filter(line => /(?:获得|荣获|评为|入选|授予|认定为|奖项|荣誉|称号|奖$|证书|认证)/u.test(line));
-  for (const line of awardLines) {
-    const cleanedLine = line.replace(/^[•·\-*\d.、\s]+/u, "").trim();
-    if (cleanedLine.length < 4 || cleanedLine.length > 180) continue;
-    if (/^(?:获得奖项|荣誉资质|主要奖项|获奖情况)[:：]?$/u.test(cleanedLine)) continue;
+  const tableAwardCell = pickTableCellValue(source, /^(?:案例获得奖项|获得奖项|主要荣誉|荣誉资质)/u);
+  const awardSourceLines = tableAwardCell
+    ? tableAwardCell.split(/[；;\n]+/u)
+    : source.split(/\n+/u).filter(line => /(?:获得|荣获|评为|入选|授予|认定为|奖项|荣誉|称号|奖$|证书|认证)/u.test(line));
+  for (const line of awardSourceLines) {
+    const cleanedLine = line.replace(/^[•·\-*\d.、\s|]+/u, "").replace(/\|+$/u, "").trim();
+    if (cleanedLine.length < 3 || cleanedLine.length > 180) continue;
+    if (/^(?:案例获得奖项|获得奖项|荣誉资质|主要奖项|获奖情况)[:：]?$/u.test(cleanedLine)) continue;
+    if (/申报单位可提供与案例相关的获奖证书|扫描件可附在电子版案例后|复印件可随纸质版案例邮寄/u.test(cleanedLine)) continue;
     const yearMatch = cleanedLine.match(/(20\d{2}|19\d{2})\s*年?/u);
     const quoteMatches = [...cleanedLine.matchAll(/[“《「]([^”》」]{3,60})[”》」]/gu)].map(m => m[1].trim());
     if (quoteMatches.length) {
@@ -351,44 +507,61 @@ export function deterministicExtractDossier(text = "", fileName = "") {
           awards.push({ name, issuer: "", year: yearMatch ? yearMatch[1] : "", source_file: fileName });
         }
       }
-    } else if (/^(?:获得奖项|奖项|荣誉|资质)\s*[:：]/u.test(cleanedLine)) {
-      const body = cleanedLine.replace(/^(?:获得奖项|主要奖项|荣誉资质|奖项|荣誉|资质)\s*[:：]\s*/u, "");
+    } else if (/^(?:案例获得奖项|获得奖项|奖项|荣誉|资质)\s*[:：]/u.test(cleanedLine)) {
+      const body = cleanedLine.replace(/^(?:案例获得奖项|获得奖项|主要奖项|荣誉资质|奖项|荣誉|资质)\s*[:：]\s*/u, "");
       for (const part of body.split(/[、；;，,]+/u).map(s => s.trim()).filter(s => s.length >= 3)) {
         if (!awards.some(a => a.name === part)) {
           awards.push({ name: part, issuer: "", year: yearMatch ? yearMatch[1] : "", source_file: fileName });
         }
       }
-    } else if (awards.length < 12 && /(?:获|奖|示范|标杆|高新技术|专精特新|ISO|AAA)/u.test(cleanedLine)) {
+    } else if (tableAwardCell || (awards.length < 12 && /(?:获|奖|示范|标杆|高新技术|专精特新|ISO|AAA)/u.test(cleanedLine))) {
       if (!awards.some(a => a.name === cleanedLine)) {
-        awards.push({ name: cleanedLine.slice(0, 100), issuer: "", year: yearMatch ? yearMatch[1] : "", source_file: fileName });
+        awards.push({ name: cleanedLine.slice(0, 120), issuer: "", year: yearMatch ? yearMatch[1] : "", source_file: fileName });
       }
     }
     if (awards.length >= 15) break;
   }
 
   const caseSummary = [];
-  const caseSectionMatch = source.match(/(?:案例简介|典型案例|代表案例|项目案例|实践案例|优秀案例)\s*[:：]?\s*([\s\S]{15,1500}?)(?=\n(?:获得奖项|主要荣誉|荣誉资质|企业地址|企业规模|联系方式|$))/u);
-  if (caseSectionMatch?.[1]) {
-    const body = caseSectionMatch[1].trim();
-    const paras = body.split(/\n+/u).map(s => s.trim()).filter(s => s.length >= 12);
-    for (const p of paras.slice(0, 5)) {
-      const titleMatch = p.match(/^([^：:。]{3,40})[：:]\s*(.+)$/u);
-      caseSummary.push({
-        title: titleMatch ? titleMatch[1].replace(/^[•·\-*\d.、\s]+/u, "").trim() : `${fileName.replace(/\.[^.]+$/u, "")} 案例`,
-        summary: (titleMatch ? titleMatch[2] : p).slice(0, 500),
-        module: moduleMeta(esgModule).label,
-        source_file: fileName,
-      });
+  const tableCaseCell = pickTableCellValue(source, /^案例简介/u);
+  if (tableCaseCell && tableCaseCell.length >= 12 && !/简要介绍案例的实施时间/u.test(tableCaseCell)) {
+    caseSummary.push({
+      title: caseName || `${fileName.replace(/\.[^.]+$/u, "")} 案例`,
+      summary: tableCaseCell.slice(0, 600),
+      module: moduleMeta(esgModule).label,
+      source_file: fileName,
+    });
+  } else {
+    const caseSectionMatch = source.match(/(?:案例简介(?:\s*[（(]500\s*字以?内[）)])?|典型案例|代表案例|项目案例|实践案例|优秀案例)\s*[:：]?\s*([\s\S]{15,1500}?)(?=\n(?:案例获得奖项|获得奖项|主要荣誉|荣誉资质|企业地址|企业规模|联系方式|注\s*[:：]|$))/u);
+    if (caseSectionMatch?.[1]) {
+      const body = caseSectionMatch[1].replace(/[（(]简要介绍案例的实施时间[^）)]*[）)]/gu, "").trim();
+      const paras = body.split(/\n+/u).map(s => s.trim()).filter(s => s.length >= 12);
+      for (const p of paras.slice(0, 5)) {
+        const titleMatch = p.match(/^([^：:。]{3,40})[：:]\s*(.+)$/u);
+        caseSummary.push({
+          title: titleMatch ? titleMatch[1].replace(/^[•·\-*\d.、\s]+/u, "").trim() : (caseName || `${fileName.replace(/\.[^.]+$/u, "")} 案例`),
+          summary: (titleMatch ? titleMatch[2] : p).slice(0, 600),
+          module: moduleMeta(esgModule).label,
+          source_file: fileName,
+        });
+      }
     }
   }
+
+  const performanceMetrics = extractPerformanceMetricsFromText(source);
+  const esgHighlights = performanceMetrics.slice(0, 10).map(m =>
+    `${m.name}：${[m.year_2024 && `2024年 ${m.year_2024}${m.unit}`, m.year_2023 && `2023年 ${m.year_2023}${m.unit}`].filter(Boolean).join(" / ")}`
+  );
 
   const meta = moduleMeta(esgModule);
   const summaryParts = [];
   if (companyName) summaryParts.push(`企业：${companyName}`);
   if (companyType) summaryParts.push(`类型：${companyType}`);
   if (companyScale) summaryParts.push(`规模：${companyScale}`);
-  if (awards.length) summaryParts.push(`识别奖项 ${awards.length} 项`);
-  if (caseSummary.length) summaryParts.push(`识别案例 ${caseSummary.length} 条`);
+  if (qualifications.length) summaryParts.push(`资质：${qualifications.join("、")}`);
+  if (awards.length) summaryParts.push(`奖项 ${awards.length} 项`);
+  if (caseSummary.length) summaryParts.push(`案例 ${caseSummary.length} 条`);
+  if (performanceMetrics.length) summaryParts.push(`绩效指标 ${performanceMetrics.length} 项`);
 
   return {
     esg_module: meta.id,
@@ -401,9 +574,13 @@ export function deterministicExtractDossier(text = "", fileName = "") {
     company_scale: companyScale,
     industry_name: industryName,
     business_summary: "",
+    established_years: establishedYears,
+    is_listed: isListed,
+    qualifications,
     case_summary: caseSummary,
     awards,
-    esg_highlights: [],
+    performance_metrics: performanceMetrics,
+    esg_highlights: esgHighlights,
   };
 }
 
@@ -442,14 +619,18 @@ export async function extractDossierWithAi(text, fileName, { generateFn = genera
         `  "esg_module": "从以下枚举中选最匹配的一个：${allowedModuleText}",`,
         `  "matched_topics": ["最多3个最相关的ESG报告章节名称"],`,
         `  "summary": "一句话总结该文档的核心内容（不超过80字）",`,
-        `  "company_name": "企业全称，未提及留空字符串",`,
-        `  "company_address": "企业注册地址或总部地址，未提及留空字符串",`,
-        `  "company_type": "企业类型/性质（如民营有限责任公司、高新技术企业、上市公司等），未提及留空字符串",`,
-        `  "company_scale": "企业规模（如大型/中型/小型、员工人数、营收或资产规模等原文信息），未提及留空字符串",`,
-        `  "industry_name": "所属行业，未提及留空字符串",`,
+        `  "company_name": "企业全称（对应申报单位名称/企业名称），未提及留空字符串",`,
+        `  "company_address": "企业注册地址或总部地址（对应申报单位地址/企业地址），未提及留空字符串",`,
+        `  "company_type": "企业类型/性质（如国有及国有控股、民营、外商投资、高新技术企业等），未提及留空字符串",`,
+        `  "company_scale": "企业规模（如大型企业/中型企业/小微企业、员工人数、营收等原文已勾选或填写的信息），未提及留空字符串",`,
+        `  "industry_name": "所属行业（对应所处行业/所属行业），未提及留空字符串",`,
         `  "business_summary": "主营业务简要概括（不超过150字），未提及留空字符串",`,
-        `  "case_summary": [{"title":"案例标题","summary":"案例简介（不超过260字）","module":"对应ESG维度"}],`,
-        `  "awards": [{"name":"奖项或荣誉/资质名称","issuer":"颁发机构（未提留空）","year":"年份（未提留空）"}],`,
+        `  "established_years": "成立年限（仅提取已勾选或明确写明的，如 10-20年），未提及留空",`,
+        `  "is_listed": "是否上市（是/否），未提及留空",`,
+        `  "qualifications": ["仅提取已勾选或明确拥有的企业资质，如 国高新、专精特新、国家小巨人、独角兽 等"],`,
+        `  "case_summary": [{"title":"案例名称或标题","summary":"案例简介（忽略表单括号内的填写提示语，不超过320字）","module":"对应ESG维度"}],`,
+        `  "awards": [{"name":"奖项或荣誉/资质名称（忽略表单括号内提示语）","issuer":"颁发机构（未提留空）","year":"年份（未提留空）"}],`,
+        `  "performance_metrics": [{"name":"经济或社会责任定量指标名称（如销售收入、环保投入、能源消耗总量、员工总数、培训投入金额等）","unit":"单位","year_2024":"2024年数值（为空或填/则留空）","year_2023":"2023年数值（为空或填/则留空）","dimension":"经济治理/环境/社会/创新公益"}],`,
         `  "esg_highlights": ["文档中涉及环保/员工/安全/治理的关键事实或量化指标，每条不超过100字，最多8条"]`,
         `}`,
         "",
@@ -480,6 +661,22 @@ export async function extractDossierWithAi(text, fileName, { generateFn = genera
       .map(h => clean(h, 200))
       .filter(h => h.length >= 4)
       .slice(0, 10);
+    const normQuals = (Array.isArray(parsed.qualifications) ? parsed.qualifications : [])
+      .map(q => clean(q, 60))
+      .filter(q => q.length >= 2)
+      .slice(0, 12);
+    const normMetrics = (Array.isArray(parsed.performance_metrics) ? parsed.performance_metrics : [])
+      .map(m => ({
+        index: Number(m?.index || 99),
+        name: clean(m?.name, 80),
+        unit: clean(m?.unit, 30),
+        year_2024: cleanMetricVal(m?.year_2024),
+        year_2023: cleanMetricVal(m?.year_2023),
+        note: clean(m?.note, 120),
+        dimension: clean(m?.dimension, 30) || "综合",
+      }))
+      .filter(m => m.name && (m.year_2024 || m.year_2023))
+      .slice(0, 40);
 
     return {
       esg_module: mod.id,
@@ -494,9 +691,13 @@ export async function extractDossierWithAi(text, fileName, { generateFn = genera
       company_scale: clean(parsed.company_scale, 160) || baseline.company_scale,
       industry_name: clean(parsed.industry_name, 160) || baseline.industry_name,
       business_summary: clean(parsed.business_summary, 500) || baseline.business_summary,
+      established_years: clean(parsed.established_years, 60) || baseline.established_years,
+      is_listed: clean(parsed.is_listed, 20) || baseline.is_listed,
+      qualifications: normQuals.length ? normQuals : baseline.qualifications,
       case_summary: normCases.length ? normCases : baseline.case_summary,
       awards: normAwards.length ? normAwards : baseline.awards,
-      esg_highlights: normHighlights,
+      performance_metrics: normMetrics.length ? normMetrics : baseline.performance_metrics,
+      esg_highlights: normHighlights.length ? normHighlights : baseline.esg_highlights,
     };
   } catch {
     return baseline;
@@ -535,8 +736,12 @@ export async function getClientProfile(clientUserId, pool = POOL) {
     company_scale: p.company_scale || "",
     industry_name: p.industry_name || "",
     business_summary: p.business_summary || "",
+    established_years: p.established_years || "",
+    is_listed: p.is_listed || "",
+    qualifications: Array.isArray(p.qualifications) ? p.qualifications : [],
     case_summary: Array.isArray(p.case_summary) ? p.case_summary : [],
     awards: Array.isArray(p.awards) ? p.awards : [],
+    performance_metrics: Array.isArray(p.performance_metrics) ? p.performance_metrics : [],
     esg_highlights: Array.isArray(p.esg_highlights) ? p.esg_highlights : [],
     source_map: p.source_map && typeof p.source_map === "object" ? p.source_map : {},
     updated_at: p.updated_at || null,
@@ -547,7 +752,8 @@ export async function upsertClientProfile(clientUserId, patch = {}, { updatedBy 
   const current = (await getClientProfile(clientUserId, pool)) || {
     client_user_id: Number(clientUserId),
     company_name: "", company_address: "", company_type: "", company_scale: "",
-    industry_name: "", business_summary: "", case_summary: [], awards: [], esg_highlights: [], source_map: {},
+    industry_name: "", business_summary: "", established_years: "", is_listed: "",
+    qualifications: [], case_summary: [], awards: [], performance_metrics: [], esg_highlights: [], source_map: {},
   };
   const nextSourceMap = { ...(current.source_map || {}) };
   const pickScalar = (field, max) => {
@@ -571,6 +777,13 @@ export async function upsertClientProfile(clientUserId, patch = {}, { updatedBy 
     company_scale: pickScalar("company_scale", 160),
     industry_name: pickScalar("industry_name", 160),
     business_summary: pickScalar("business_summary", 800),
+    established_years: pickScalar("established_years", 60),
+    is_listed: pickScalar("is_listed", 20),
+    qualifications: Array.isArray(patch.qualifications)
+      ? (mergeOnlyEmptyScalars
+        ? dedupeByKey(current.qualifications, patch.qualifications, q => q).slice(0, 20)
+        : patch.qualifications.slice(0, 20))
+      : current.qualifications,
     case_summary: Array.isArray(patch.case_summary)
       ? (mergeOnlyEmptyScalars
         ? dedupeByKey(current.case_summary, patch.case_summary, c => `${c.title || ""}|${(c.summary || "").slice(0, 40)}`).slice(0, 30)
@@ -581,6 +794,11 @@ export async function upsertClientProfile(clientUserId, patch = {}, { updatedBy 
         ? dedupeByKey(current.awards, patch.awards, a => a.name || "").slice(0, 50)
         : patch.awards.slice(0, 50))
       : current.awards,
+    performance_metrics: Array.isArray(patch.performance_metrics)
+      ? (mergeOnlyEmptyScalars
+        ? dedupeByKey(current.performance_metrics, patch.performance_metrics, m => m.name || "").slice(0, 60)
+        : patch.performance_metrics.slice(0, 60))
+      : current.performance_metrics,
     esg_highlights: Array.isArray(patch.esg_highlights)
       ? (mergeOnlyEmptyScalars
         ? dedupeByKey(current.esg_highlights, patch.esg_highlights, h => h).slice(0, 30)
@@ -592,8 +810,9 @@ export async function upsertClientProfile(clientUserId, patch = {}, { updatedBy 
   await pool.query(
     `INSERT INTO client_profiles (
        client_user_id, company_name, company_address, company_type, company_scale,
-       industry_name, business_summary, case_summary, awards, esg_highlights, source_map, updated_by, updated_at
-     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9::jsonb,$10::jsonb,$11::jsonb,$12,NOW())
+       industry_name, business_summary, established_years, is_listed, qualifications,
+       case_summary, awards, performance_metrics, esg_highlights, source_map, updated_by, updated_at
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11::jsonb,$12::jsonb,$13::jsonb,$14::jsonb,$15::jsonb,$16,NOW())
      ON CONFLICT (client_user_id) DO UPDATE SET
        company_name = EXCLUDED.company_name,
        company_address = EXCLUDED.company_address,
@@ -601,8 +820,12 @@ export async function upsertClientProfile(clientUserId, patch = {}, { updatedBy 
        company_scale = EXCLUDED.company_scale,
        industry_name = EXCLUDED.industry_name,
        business_summary = EXCLUDED.business_summary,
+       established_years = EXCLUDED.established_years,
+       is_listed = EXCLUDED.is_listed,
+       qualifications = EXCLUDED.qualifications,
        case_summary = EXCLUDED.case_summary,
        awards = EXCLUDED.awards,
+       performance_metrics = EXCLUDED.performance_metrics,
        esg_highlights = EXCLUDED.esg_highlights,
        source_map = EXCLUDED.source_map,
        updated_by = COALESCE(EXCLUDED.updated_by, client_profiles.updated_by),
@@ -615,8 +838,12 @@ export async function upsertClientProfile(clientUserId, patch = {}, { updatedBy 
       next.company_scale,
       next.industry_name,
       next.business_summary,
+      next.established_years,
+      next.is_listed,
+      JSON.stringify(next.qualifications),
       JSON.stringify(next.case_summary),
       JSON.stringify(next.awards),
+      JSON.stringify(next.performance_metrics),
       JSON.stringify(next.esg_highlights),
       JSON.stringify(next.source_map),
       updatedBy || null,
@@ -781,6 +1008,11 @@ export function buildProfileSummaryText(profile) {
   if (profile.company_type) lines.push(`企业类型：${profile.company_type}`);
   if (profile.company_scale) lines.push(`企业规模：${profile.company_scale}`);
   if (profile.industry_name) lines.push(`所属行业：${profile.industry_name}`);
+  if (profile.established_years) lines.push(`成立年限：${profile.established_years}`);
+  if (profile.is_listed) lines.push(`是否上市：${profile.is_listed}`);
+  if (Array.isArray(profile.qualifications) && profile.qualifications.length) {
+    lines.push(`企业资质：${profile.qualifications.join("、")}`);
+  }
   if (profile.business_summary) lines.push(`主营业务：${profile.business_summary}`);
   if (Array.isArray(profile.case_summary) && profile.case_summary.length) {
     lines.push("代表案例简介：");
@@ -792,6 +1024,13 @@ export function buildProfileSummaryText(profile) {
     lines.push("获得奖项与荣誉资质：");
     for (const a of profile.awards.slice(0, 20)) {
       lines.push(`- ${a.year ? `${a.year}年 ` : ""}${a.name}${a.issuer ? `（颁发机构：${a.issuer}）` : ""}`);
+    }
+  }
+  if (Array.isArray(profile.performance_metrics) && profile.performance_metrics.length) {
+    lines.push("主要经济指标及社会责任绩效表（本企业真实定量数据）：");
+    for (const m of profile.performance_metrics.slice(0, 40)) {
+      const vals = [m.year_2024 && `2024年 ${m.year_2024}${m.unit || ""}`, m.year_2023 && `2023年 ${m.year_2023}${m.unit || ""}`].filter(Boolean).join("；");
+      if (vals) lines.push(`- [${m.dimension || "综合"}] ${m.name}：${vals}${m.note ? `（备注：${m.note}）` : ""}`);
     }
   }
   if (Array.isArray(profile.esg_highlights) && profile.esg_highlights.length) {

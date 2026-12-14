@@ -135,10 +135,19 @@ CREATE TABLE IF NOT EXISTS client_profiles (
   case_summary JSONB NOT NULL DEFAULT '[]'::jsonb,
   awards JSONB NOT NULL DEFAULT '[]'::jsonb,
   esg_highlights JSONB NOT NULL DEFAULT '[]'::jsonb,
+  established_years VARCHAR(60) NOT NULL DEFAULT '',
+  is_listed VARCHAR(20) NOT NULL DEFAULT '',
+  qualifications JSONB NOT NULL DEFAULT '[]'::jsonb,
+  performance_metrics JSONB NOT NULL DEFAULT '[]'::jsonb,
   source_map JSONB NOT NULL DEFAULT '{}'::jsonb,
   updated_by INT REFERENCES users(id) ON DELETE SET NULL,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE client_profiles ADD COLUMN IF NOT EXISTS established_years VARCHAR(60) NOT NULL DEFAULT '';
+ALTER TABLE client_profiles ADD COLUMN IF NOT EXISTS is_listed VARCHAR(20) NOT NULL DEFAULT '';
+ALTER TABLE client_profiles ADD COLUMN IF NOT EXISTS qualifications JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE client_profiles ADD COLUMN IF NOT EXISTS performance_metrics JSONB NOT NULL DEFAULT '[]'::jsonb;
 
 INSERT INTO home_announcements (kind, badge, title, summary, content, pinned, published, sort_order)
 SELECT 'promo', '推荐', '2026 年度 ESG 报告智能填报指南', '上传企业经营资料后，推荐使用“一键批量生成”快速完成 192 项合规初稿撰写与核验。',

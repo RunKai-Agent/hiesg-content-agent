@@ -1092,9 +1092,14 @@
             </div>
             <label class="cj-field"><span>企业地址</span><input name="company_address" maxlength="300" value="${escape(p.company_address || "")}" placeholder="总部或主要办公/生产基地地址"></label>
             <div class="cj-form-grid-2">
-              <label class="cj-field"><span>企业类型</span><input name="company_type" maxlength="120" value="${escape(p.company_type || "")}" placeholder="例如：民营高新技术企业 / 国有控股上市公司"></label>
-              <label class="cj-field"><span>企业规模</span><input name="company_scale" maxlength="160" value="${escape(p.company_scale || "")}" placeholder="例如：中型企业 · 员工 320 人 · 年营收 2.8 亿元"></label>
+              <label class="cj-field"><span>企业类型</span><input name="company_type" maxlength="120" value="${escape(p.company_type || "")}" placeholder="例如：民营 / 国有及国有控股 / 外商投资"></label>
+              <label class="cj-field"><span>企业规模</span><input name="company_scale" maxlength="160" value="${escape(p.company_scale || "")}" placeholder="例如：大型企业 / 中型企业 / 小微企业"></label>
             </div>
+            <div class="cj-form-grid-2">
+              <label class="cj-field"><span>成立年限</span><input name="established_years" maxlength="60" value="${escape(p.established_years || "")}" placeholder="例如：10-20年"></label>
+              <label class="cj-field"><span>是否上市</span><input name="is_listed" maxlength="20" value="${escape(p.is_listed || "")}" placeholder="是 / 否"></label>
+            </div>
+            <label class="cj-field"><span>企业资质（用顿号或逗号分隔）</span><input name="qualifications_text" maxlength="300" value="${escape((Array.isArray(p.qualifications) ? p.qualifications : []).join("、"))}" placeholder="例如：国高新、专精特新、国家小巨人"></label>
             <label class="cj-field"><span>主营业务简介</span><textarea name="business_summary" rows="2" maxlength="800" placeholder="核心产品、主营服务及业务布局">${escape(p.business_summary || "")}</textarea></label>
             <label class="cj-field"><span>案例简介（每行一条，格式：标题｜ESG维度｜简介内容）</span><textarea name="case_summary_text" rows="4" placeholder="绿色产线改造｜环境维度｜2025年完成车间光伏铺设与余热回收改造，年减碳1200吨">${escape(casesText)}</textarea></label>
             <label class="cj-field"><span>获得奖项与荣誉（每行一条，格式：年份｜奖项名称｜颁发机构）</span><textarea name="awards_text" rows="4" placeholder="2025｜国家级专精特新“小巨人”企业｜工信部">${escape(awardsText)}</textarea></label>
@@ -1132,12 +1137,17 @@
         if (parts.length === 2) return /^\d{4}$/.test(parts[0]) ? { year: parts[0], name: parts[1], issuer: "", source_file: "人工维护" } : { year: "", name: parts[0], issuer: parts[1], source_file: "人工维护" };
         return { year: "", name: parts[0], issuer: "", source_file: "人工维护" };
       }).filter(a => a.name);
+      const qualifications = String(fd.get("qualifications_text") || "")
+        .split(/[、,，;；]+/u).map(s => s.trim()).filter(Boolean).slice(0, 20);
       const payload = {
         company_name: String(fd.get("company_name") || "").trim(),
         industry_name: String(fd.get("industry_name") || "").trim(),
         company_address: String(fd.get("company_address") || "").trim(),
         company_type: String(fd.get("company_type") || "").trim(),
         company_scale: String(fd.get("company_scale") || "").trim(),
+        established_years: String(fd.get("established_years") || "").trim(),
+        is_listed: String(fd.get("is_listed") || "").trim(),
+        qualifications,
         business_summary: String(fd.get("business_summary") || "").trim(),
         case_summary,
         awards,
@@ -1358,7 +1368,24 @@
       const srcTip = field => profile.source_map?.[field] ? `<em class="cf-src-tip" title="来源：${escape(profile.source_map[field])}">来源：${escape(profile.source_map[field].slice(0, 18))}${profile.source_map[field].length > 18 ? "…" : ""}</em>` : "";
       const cases = Array.isArray(profile.case_summary) ? profile.case_summary : [];
       const awards = Array.isArray(profile.awards) ? profile.awards : [];
+      const qualifications = Array.isArray(profile.qualifications) ? profile.qualifications : [];
+      const metrics = Array.isArray(profile.performance_metrics) ? profile.performance_metrics : [];
       const highlights = Array.isArray(profile.esg_highlights) ? profile.esg_highlights : [];
+      const metaBadges = [
+        profile.established_years ? `成立 ${profile.established_years}` : "",
+        profile.is_listed ? `上市：${profile.is_listed}` : "",
+        ...qualifications,
+      ].filter(Boolean);
+
+      const metricsBlockHtml = metrics.length ? `<details class="cf-metrics-details" open>
+        <summary><span>${uiIcon("table")}<b>主要经济指标及社会责任绩效表</b></span><em>已提取 ${metrics.length} 项双年度指标（ESG 填报直连引用）</em></summary>
+        <div class="cf-metrics-wrap">
+          <table class="cf-metrics-table">
+            <thead><tr><th>维度</th><th>指标名称</th><th>单位</th><th>2024 年</th><th>2023 年</th><th>备注</th></tr></thead>
+            <tbody>${metrics.map(m => `<tr><td><span class="cf-dim-tag">${escape(m.dimension || "综合")}</span></td><td><b>${escape(m.name)}</b></td><td>${escape(m.unit || "—")}</td><td class="num">${escape(m.year_2024 || "—")}</td><td class="num">${escape(m.year_2023 || "—")}</td><td>${escape(m.note || "")}</td></tr>`).join("")}</tbody>
+          </table>
+        </div>
+      </details>` : "";
 
       const dossierCardHtml = `<section class="cf-dossier-card">
         <div class="cf-dossier-head">
@@ -1366,11 +1393,12 @@
             <span class="cf-dossier-icon">${uiIcon("building")}</span>
             <div>
               <h3>${escape(profile.company_name || currentClient?.company_name || currentClient?.username || "企业全息信息卡")}</h3>
-              <small>${parsedCount > 0 ? `已从 ${parsedCount} 份文档自动汇总 · ESG 填报工作台直连同步` : "上传企业介绍、荣誉或年报文档后，AI 将自动抽取并填充此处信息"}${parsingCount > 0 ? ` · ${parsingCount} 份解析中…` : ""}</small>
+              <small>${parsedCount > 0 ? `已从 ${parsedCount} 份文档自动汇总 · ESG 填报工作台直连同步` : "上传企业介绍、申报书、荣誉或年报文档后，AI 将自动抽取并填充此处信息"}${parsingCount > 0 ? ` · ${parsingCount} 份解析中…` : ""}</small>
             </div>
           </div>
           <button type="button" class="btn sm secondary" id="cfEditProfileBtn">${uiIcon("edit")}<span>编辑企业档案</span></button>
         </div>
+        ${metaBadges.length ? `<div class="cf-qual-row">${metaBadges.map(tag => `<span class="cf-qual-pill">${escape(tag)}</span>`).join("")}</div>` : ""}
         <div class="cf-info-grid">
           <div class="cf-info-item"><span>企业名称 ${srcTip("company_name")}</span><b>${escape(profile.company_name || "待补充")}</b></div>
           <div class="cf-info-item"><span>企业地址 ${srcTip("company_address")}</span><b>${escape(profile.company_address || "待补充")}</b></div>
@@ -1384,7 +1412,7 @@
             <div class="cf-block-head">${uiIcon("spark")}<b>案例简介</b><span>${cases.length} 项</span></div>
             ${cases.length
               ? `<div class="cf-case-list">${cases.map(c => `<article class="cf-case-card"><div class="cf-case-top"><strong>${escape(c.title || "企业实践案例")}</strong>${c.module ? `<span class="cf-mod-chip">${escape(c.module)}</span>` : ""}</div><p>${escape(c.summary || "")}</p>${c.source_file ? `<small>来源：${escape(c.source_file)}</small>` : ""}</article>`).join("")}</div>`
-              : `<p class="cf-block-empty">暂无抽取到的代表案例，上传企业介绍或 ESG 案例文档后将自动汇总。</p>`}
+              : `<p class="cf-block-empty">暂无抽取到的代表案例，上传企业介绍或 ESG 案例申报书后将自动汇总。</p>`}
           </div>
           <div class="cf-dossier-block">
             <div class="cf-block-head">${uiIcon("award")}<b>获得奖项与荣誉</b><span>${awards.length} 项</span></div>
@@ -1393,7 +1421,8 @@
               : `<p class="cf-block-empty">暂无获奖与资质记录，上传企业荣誉/资质文件后自动识别。</p>`}
           </div>
         </div>
-        ${highlights.length ? `<div class="cf-highlights"><small>AI 识别的关键 ESG 事实：</small>${highlights.slice(0, 6).map(h => `<span class="cf-hl-chip">${escape(h)}</span>`).join("")}</div>` : ""}
+        ${metricsBlockHtml}
+        ${highlights.length && !metrics.length ? `<div class="cf-highlights"><small>AI 识别的关键 ESG 事实：</small>${highlights.slice(0, 6).map(h => `<span class="cf-hl-chip">${escape(h)}</span>`).join("")}</div>` : ""}
         <div class="cf-ai-disclaimer" role="note"><b>注意事项：</b>以上企业基础信息、案例简介、获得奖项及文档 ESG 模块归类由人工智能（含 OCR 解析）自动抽取汇总，可能存在识别偏差或遗漏，仅供参考；正式披露前请核对原件，如有误差请点击「编辑企业档案」手动修正。</div>
       </section>`;
 

@@ -23,8 +23,10 @@ BEGIN
   END IF;
 END $$;
 
-CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone_unique ON users (phone) WHERE phone <> '';
-CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_unique ON users (lower(email)) WHERE email <> '';
+DROP INDEX IF EXISTS idx_users_phone_unique;
+DROP INDEX IF EXISTS idx_users_email_unique;
+CREATE INDEX IF NOT EXISTS idx_users_phone_lookup ON users (phone) WHERE phone <> '';
+CREATE INDEX IF NOT EXISTS idx_users_email_lookup ON users (lower(email)) WHERE email <> '';
 
 CREATE TABLE IF NOT EXISTS auth_verification_codes (
   id BIGSERIAL PRIMARY KEY,

@@ -996,6 +996,35 @@
 .cf-metrics-table thead th { position: sticky; top: 0; background: #faf8f3; color: #54645f; font-weight: 600; border-top: 0; }
 .cf-metrics-table td.num { font-variant-numeric: tabular-nums; font-weight: 600; color: #1e4d45; }
 .cf-dim-tag { display: inline-block; padding: 1px 6px; border-radius: 999px; background: #edf5f1; color: #1e4d45; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.cj-batch-shared-grid { margin-bottom: 10px; }
+.cj-login-account-picker {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid #cfe0d8;
+  background: #f5faf7;
+}
+.cj-lap-head { font-size: 12.5px; color: #1e4d45; margin-bottom: 8px; }
+.cj-lap-list { display: flex; flex-direction: column; gap: 6px; max-height: 200px; overflow-y: auto; }
+.cj-lap-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 11px;
+  border-radius: 8px;
+  border: 1px solid #d5e2dc;
+  background: #fffdf9;
+  color: #222b28;
+  cursor: pointer;
+  text-align: left;
+  transition: all .14s ease;
+}
+.cj-lap-item:hover { border-color: #1e4d45; background: #e8f3ee; }
+.cj-lap-item:active { transform: translateY(1px) scale(0.985); }
+.cj-lap-item b { font-size: 13px; color: #183d36; }
+.cj-lap-item small { font-size: 11.5px; color: #61716b; }
 
 /* 首页与资料库按钮统一加深按压反馈 */
 .role-home .btn {

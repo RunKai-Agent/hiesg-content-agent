@@ -847,3 +847,67 @@ test("《2025年北京市企业社会责任优秀案例申报书》专项提取�
   assert.match(summaryText, /企业资质：国高新、专精特新、国家小巨人/);
   assert.match(summaryText, /环保投入：2024年 480万元；2023年 310万元/);
 });
+
+test("同一手机号/邮箱批量创建多家企业账号：自动分配独立子账号序号，保留共用 phone/email", async () => {
+  const existingUsers = [
+    { id: 1, username: "13800138999", phone: "13800138999", email: "", role: "client", company_name: "已有总公司" },
+  ];
+  let nextId = 600;
+  const fakePool = {
+    async query(sql, params = []) {
+      const q = String(sql);
+      if (/SELECT username, phone, lower\(email\) AS email FROM users/i.test(q)) {
+        return { rows: existingUsers.map(u => ({ username: u.username, phone: u.phone, email: u.email.toLowerCase() })) };
+      }
+      if (/INSERT INTO users/i.test(q)) {
+        const row = {
+          id: nextId++,
+          username: params[0],
+          role: "client",
+          account_status: "active",
+          manager_user_id: params[2],
+          token_budget: params[3],
+          billing_limit: params[4],
+          order_label: params[5],
+          login_enabled: params[6],
+          company_name: params[7],
+          phone: params[8],
+          email: params[9],
+          export_unlocked: params[10],
+          trial_generate_used: 0,
+        };
+        existingUsers.push(row);
+        return { rows: [row] };
+      }
+      return { rows: [] };
+    },
+  };
+
+  // 模式 1：同一个手机号批量创建 3 家企业（库里已有 13800138999，应自动分配 #2、#3、#4）
+  const phoneSummary = await createClientAccountsBatch({
+    sharedContact: "13800138999",
+    companyNames: ["北京一分公司", "北京二分公司", "北京三分公司"],
+    orderLabel: "2026集团ESG",
+    defaultPassword: "GroupPass2026",
+    managerUserId: 12,
+    pool: fakePool,
+    hashPasswordFn: async raw => `hash:${raw}`,
+  });
+  assert.equal(phoneSummary.createdCount, 3);
+  assert.equal(phoneSummary.failedCount, 0);
+  assert.deepEqual(phoneSummary.created.map(r => r.username), ["13800138999#2", "13800138999#3", "13800138999#4"]);
+  assert.deepEqual(phoneSummary.created.map(r => r.client.phone), ["13800138999", "13800138999", "13800138999"]);
+
+  // 模式 2：同一个邮箱批量创建 2 家企业（应分配 esg@group.com 与 esg@group.com#2）
+  const emailSummary = await createClientAccountsBatch({
+    sharedContact: "ESG@Group.com",
+    companyNames: ["集团环保子公司", "集团能源子公司"],
+    defaultPassword: "GroupPass2026",
+    managerUserId: 12,
+    pool: fakePool,
+    hashPasswordFn: async raw => `hash:${raw}`,
+  });
+  assert.equal(emailSummary.createdCount, 2);
+  assert.deepEqual(emailSummary.created.map(r => r.username), ["esg@group.com", "esg@group.com#2"]);
+  assert.deepEqual(emailSummary.created.map(r => r.client.email), ["esg@group.com", "esg@group.com"]);
+});

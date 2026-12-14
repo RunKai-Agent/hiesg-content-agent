@@ -802,6 +802,7 @@
             <div class="cj-batch-tabs" role="tablist">
               <button type="button" class="is-active" data-batch-tab="table">${uiIcon("table")}<span>表格录入</span></button>
               <button type="button" data-batch-tab="paste">${uiIcon("paste")}<span>粘贴导入</span></button>
+              <button type="button" data-batch-tab="shared">${uiIcon("building")}<span>同账号批量建企</span></button>
             </div>
             <div class="cj-batch-pwd-strip">
               <label class="cj-batch-default-pwd">
@@ -812,6 +813,11 @@
                 <input type="checkbox" id="cjBatchAutoPwd" checked>
                 <i></i>
                 <span>留空自动生成随机密码</span>
+              </label>
+              <label class="cj-switch cj-batch-autogen" id="cjBatchSharedSwitchWrap">
+                <input type="checkbox" id="cjBatchAllowShared" checked>
+                <i></i>
+                <span>允许同手机/邮箱建多家企业</span>
               </label>
             </div>
           </div>
@@ -824,11 +830,25 @@
             </div>
           </div>
           <div id="cjBatchPastePanel" class="cj-batch-panel" hidden>
-            <div class="cj-batch-paste-tip">格式：<code>企业名称, 手机号或邮箱, 初始密码(可留空), 项目备注(可留空)</code>，支持直接从 Excel 复制粘贴</div>
+            <div class="cj-batch-paste-tip">格式：<code>企业名称, 手机号或邮箱, 初始密码(可留空), 项目备注(可留空)</code>，支持直接从 Excel 复制粘贴（支持多行使用同一手机号或邮箱）</div>
             <textarea id="cjBatchPasteText" class="cj-batch-paste" rows="8" placeholder="示例环保科技有限公司, 13800138001, , 2026年度ESG报告&#10;示例新能源股份有限公司, esg@example.com, EsG202688, 2026年度ESG报告"></textarea>
             <div class="cj-batch-paste-bar">
               <span id="cjBatchPasteStats" class="cj-batch-stats">等待粘贴或导入文件…</span>
               <button type="button" class="btn sm secondary" id="cjBatchSyncToTable">载入表格核对</button>
+            </div>
+          </div>
+          <div id="cjBatchSharedPanel" class="cj-batch-panel" hidden>
+            <div class="cj-batch-paste-tip">用一个手机号或邮箱批量开通多家独立企业账号：系统自动分配 <code>账号</code>、<code>账号#2</code>、<code>账号#3</code>…，各企业拥有独立报告与资料库；用共用手机号/邮箱登录时可直接选择进入哪家企业。</div>
+            <div class="cj-form-grid-2 cj-batch-shared-grid">
+              <label class="cj-field"><span>共用手机号或邮箱 <em>*</em></span><input id="cjBatchSharedContact" maxlength="160" placeholder="例如：13800138000 或 esg@group.com"></label>
+              <label class="cj-field"><span>统一项目备注（选填）</span><input id="cjBatchSharedOrder" maxlength="160" placeholder="例如：2026 年度集团 ESG 项目"></label>
+            </div>
+            <label class="cj-field">
+              <span>企业名称清单（每行一家企业，最多 100 家）<em>*</em></span>
+              <textarea id="cjBatchSharedCompanies" class="cj-batch-paste" rows="7" placeholder="北京某集团环保科技有限公司&#10;北京某集团新能源股份有限公司&#10;北京某集团智慧水务有限公司"></textarea>
+            </label>
+            <div class="cj-batch-paste-bar">
+              <span id="cjBatchSharedStats" class="cj-batch-stats">请输入共用手机号/邮箱及企业名称清单…</span>
             </div>
           </div>
         </div>
@@ -857,6 +877,11 @@
     const pasteStats = mask.querySelector("#cjBatchPasteStats");
     const defaultPwdInput = mask.querySelector("#cjBatchDefaultPwd");
     const autoPwdCheck = mask.querySelector("#cjBatchAutoPwd");
+    const allowSharedCheck = mask.querySelector("#cjBatchAllowShared");
+    const sharedContactInput = mask.querySelector("#cjBatchSharedContact");
+    const sharedOrderInput = mask.querySelector("#cjBatchSharedOrder");
+    const sharedCompaniesArea = mask.querySelector("#cjBatchSharedCompanies");
+    const sharedStats = mask.querySelector("#cjBatchSharedStats");
     const submitBtn = mask.querySelector("#cjBatchSubmit");
     const editorWrap = mask.querySelector("#cjBatchEditor");
     const resultWrap = mask.querySelector("#cjBatchResult");
@@ -917,14 +942,32 @@
       return parsed;
     };
 
+    const parseSharedCompanies = () => String(sharedCompaniesArea?.value || "")
+      .replace(/\r\n?/g, "\n")
+      .split("\n")
+      .map(s => s.trim())
+      .filter(Boolean);
+    const updateSharedPreview = () => {
+      const contact = String(sharedContactInput?.value || "").trim();
+      const list = parseSharedCompanies();
+      if (!contact && !list.length) {
+        sharedStats.textContent = "请输入共用手机号/邮箱及企业名称清单…";
+        return;
+      }
+      const contactOk = isValidContact(contact);
+      sharedStats.textContent = `${contactOk ? `共用账号：${contact}` : "请填写有效的 11 位手机号或邮箱"} · 已输入 ${list.length} 家企业（上限 100 家）`;
+    };
+
     const switchTab = next => {
       mode = next;
       showErr("");
       mask.querySelectorAll("[data-batch-tab]").forEach(btn => btn.classList.toggle("is-active", btn.dataset.batchTab === next));
       mask.querySelector("#cjBatchTablePanel").hidden = next !== "table";
       mask.querySelector("#cjBatchPastePanel").hidden = next !== "paste";
+      mask.querySelector("#cjBatchSharedPanel").hidden = next !== "shared";
       if (tableFoot) tableFoot.style.visibility = next === "table" ? "visible" : "hidden";
       if (next === "paste") updatePastePreview();
+      if (next === "shared") updateSharedPreview();
     };
 
     for (let i = 0; i < 3; i += 1) addRow();
@@ -940,6 +983,8 @@
     mask.querySelector("#cjBatchAdd1").onclick = () => addRow();
     mask.querySelector("#cjBatchAdd5").onclick = () => { for (let i = 0; i < 5; i += 1) addRow(); };
     pasteArea.addEventListener("input", updatePastePreview);
+    sharedContactInput?.addEventListener("input", updateSharedPreview);
+    sharedCompaniesArea?.addEventListener("input", updateSharedPreview);
     mask.querySelector("#cjBatchSyncToTable").onclick = () => {
       const parsed = parseBatchClientLines(pasteArea.value);
       if (!parsed.length) return showErr("请先在文本框中粘贴企业清单或导入 CSV 文件");
@@ -1034,21 +1079,43 @@
 
     submitBtn.onclick = async () => {
       showErr("");
-      const items = mode === "paste" ? parseBatchClientLines(pasteArea.value) : collectTableItems();
-      if (!items.length) return showErr("请至少填写一条企业名称与登录账号");
-      if (items.length > 100) return showErr("单次最多批量创建 100 个客户账号，请分批提交");
       const defaultPassword = defaultPwdInput.value.trim();
       if (defaultPassword && defaultPassword.length < 8) return showErr("统一初始密码至少 8 位");
+      let reqBody;
+      let count = 0;
+      if (mode === "shared") {
+        const sharedContact = String(sharedContactInput?.value || "").trim();
+        const companyNames = parseSharedCompanies();
+        if (!isValidContact(sharedContact)) return showErr("请填写有效的 11 位手机号或邮箱地址");
+        if (!companyNames.length) return showErr("请至少输入一家企业名称（每行一家）");
+        if (companyNames.length > 100) return showErr("单次最多批量创建 100 个客户账号，请分批提交");
+        count = companyNames.length;
+        reqBody = {
+          sharedContact,
+          companyNames,
+          orderLabel: String(sharedOrderInput?.value || "").trim(),
+          allowSharedContact: true,
+          defaultPassword,
+          autoGeneratePassword: autoPwdCheck.checked,
+        };
+      } else {
+        const items = mode === "paste" ? parseBatchClientLines(pasteArea.value) : collectTableItems();
+        if (!items.length) return showErr("请至少填写一条企业名称与登录账号");
+        if (items.length > 100) return showErr("单次最多批量创建 100 个客户账号，请分批提交");
+        count = items.length;
+        reqBody = {
+          items,
+          allowSharedContact: Boolean(allowSharedCheck?.checked),
+          defaultPassword,
+          autoGeneratePassword: autoPwdCheck.checked,
+        };
+      }
       submitBtn.disabled = true;
-      submitBtn.textContent = `正在创建 ${items.length} 家企业…`;
+      submitBtn.textContent = `正在创建 ${count} 家企业…`;
       try {
         const summary = await staffApi("/api/staff/clients/batch", {
           method: "POST",
-          body: JSON.stringify({
-            items,
-            defaultPassword,
-            autoGeneratePassword: autoPwdCheck.checked,
-          }),
+          body: JSON.stringify(reqBody),
         });
         if (summary.createdCount > 0) {
           createdAny = true;
@@ -2724,11 +2791,35 @@
     pwdForm.onsubmit = async event => {
       event.preventDefault(); showErr("");
       const form = new FormData(event.currentTarget);
-      try {
-        const response = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: form.get("username"), password: form.get("password") }) });
+      const submitLogin = async (selectedUserId = null) => {
+        const response = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: form.get("username"), password: form.get("password"), ...(selectedUserId ? { selectedUserId } : {}) }),
+        });
         const data = await response.json();
         if (!response.ok || !data.ok) throw new Error(data.error || "登录失败");
+        if (data.selectAccount && Array.isArray(data.accounts) && data.accounts.length) {
+          let picker = overlay.querySelector("#cjLoginAccountPicker");
+          if (!picker) {
+            picker = document.createElement("div");
+            picker.id = "cjLoginAccountPicker";
+            picker.className = "cj-login-account-picker";
+            pwdForm.after(picker);
+          }
+          picker.innerHTML = `<div class="cj-lap-head"><b>该账号关联了 ${data.accounts.length} 家企业，请选择要进入的企业：</b></div><div class="cj-lap-list">${data.accounts.map(acc => `<button type="button" class="cj-lap-item" data-pick-uid="${escape(acc.id)}"><b>${escape(acc.company_name || acc.username)}</b><small>${escape(acc.username)}</small></button>`).join("")}</div>`;
+          picker.querySelectorAll("[data-pick-uid]").forEach(btn => btn.onclick = async () => {
+            btn.disabled = true;
+            try { await submitLogin(Number(btn.dataset.pickUid)); }
+            catch (err) { showErr(err.message); btn.disabled = false; }
+          });
+          return;
+        }
+        overlay.querySelector("#cjLoginAccountPicker")?.remove();
         await finishLogin(data);
+      };
+      try {
+        await submitLogin();
       } catch (error) { showErr(error.message); if (state.staffToken) logout(true); }
     };
     smsSendBtn.onclick = async () => {

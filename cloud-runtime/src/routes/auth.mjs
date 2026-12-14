@@ -38,8 +38,11 @@ router.post("/register", async (_req, res) => {
 
 router.post("/login", async (req, res) => {
   try {
-    const { username, password } = req.body;
-    const result = await login(username, password);
+    const { username, password, selectedUserId } = req.body || {};
+    const result = await login(username, password, { selectedUserId });
+    if (result.selectAccount) {
+      return res.json({ ok: true, selectAccount: true, accounts: result.accounts });
+    }
     res.json({ ok: true, token: result.token, user: result.user });
   } catch (e) {
     res.status(400).json({ ok: false, error: e.message });

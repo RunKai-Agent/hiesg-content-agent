@@ -161,6 +161,10 @@ router.post("/clients/batch", async (req, res) => {
   try {
     const summary = await createClientAccountsBatch({
       items: req.body?.items,
+      sharedContact: req.body?.sharedContact || "",
+      companyNames: req.body?.companyNames,
+      orderLabel: req.body?.orderLabel || "",
+      allowSharedContact: Boolean(req.body?.allowSharedContact),
       managerUserId: req.userId,
       defaultPassword: req.body?.defaultPassword || "",
       autoGeneratePassword: req.body?.autoGeneratePassword !== false,

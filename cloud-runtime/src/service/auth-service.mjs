@@ -108,7 +108,24 @@ export async function createStaffUser({ username, password, displayName = "" }) 
   return result.rows[0];
 }
 
-export async function createClientAccount({ username, password, managerUserId, tokenBudget = 500000, billingLimit = 100, orderLabel = "", companyName = "", exportUnlocked = false, pool = POOL, hashPasswordFn = null }) {
+function allocateUniqueUsername(base, usedSet) {
+  if (!usedSet.has(base)) {
+    usedSet.add(base);
+    return base;
+  }
+  for (let seq = 2; seq <= 9999; seq += 1) {
+    const candidate = `${base}#${seq}`;
+    if (!usedSet.has(candidate)) {
+      usedSet.add(candidate);
+      return candidate;
+    }
+  }
+  const fallback = `${base}#${Date.now().toString(36).slice(-4)}`;
+  usedSet.add(fallback);
+  return fallback;
+}
+
+export async function createClientAccount({ username, password, managerUserId, tokenBudget = 500000, billingLimit = 100, orderLabel = "", companyName = "", exportUnlocked = false, allowSharedContact = false, resolvedUsername = "", pool = POOL, hashPasswordFn = null }) {
   if (!JWT_SECRET && pool === POOL) throw new Error("服务端未配置 JWT_SECRET");
   const contact = parseContactAccountIdentifier(username);
   if (!contact) throw new Error("客户登录账号必须为 11 位手机号或合法邮箱地址");
@@ -122,7 +139,8 @@ export async function createClientAccount({ username, password, managerUserId, t
   const hash = hashPasswordFn ? await hashPasswordFn(rawPwd) : await bcrypt.hash(rawPwd, SALT_ROUNDS);
   const encryptedPwd = password ? encryptClientPassword(password) : "";
   const resolvedCompany = String(companyName || "").trim().slice(0, 160) || contact.normalized;
-  if (pool === POOL) {
+  let finalUsername = String(resolvedUsername || "").trim() || contact.normalized;
+  if (pool === POOL && !allowSharedContact) {
     const dup = await pool.query(
       `SELECT id, username, company_name, role FROM users
         WHERE username = $1
@@ -137,12 +155,19 @@ export async function createClientAccount({ username, password, managerUserId, t
       err.statusCode = 409;
       throw err;
     }
+  } else if (allowSharedContact && !resolvedUsername) {
+    const existing = await pool.query(
+      "SELECT username FROM users WHERE username = $1 OR username LIKE $2",
+      [contact.normalized, `${contact.normalized}#%`],
+    );
+    const used = new Set((existing.rows || []).map(r => String(r.username || "")));
+    finalUsername = allocateUniqueUsername(contact.normalized, used);
   }
   const result = await pool.query(
     `INSERT INTO users (username, password_hash, role, account_status, manager_user_id, login_enabled, token_budget, billing_limit, order_label, company_name, phone, email, export_unlocked, trial_generate_used, client_password_enc)
      VALUES ($1, $2, 'client', 'active', $3, $7, $4, $5, $6, $8, $9, $10, $11, 0, $12)
      RETURNING id, username, role, account_status, manager_user_id, token_budget, billing_limit, order_label, company_name, phone, email, export_unlocked, trial_generate_used`,
-    [contact.normalized, hash, managerId, budget, limit, String(orderLabel || "").trim().slice(0, 160), Boolean(password), resolvedCompany, contact.phone, contact.email, Boolean(exportUnlocked), encryptedPwd],
+    [finalUsername, hash, managerId, budget, limit, String(orderLabel || "").trim().slice(0, 160), Boolean(password), resolvedCompany, contact.phone, contact.email, Boolean(exportUnlocked), encryptedPwd],
   );
   return result.rows[0];
 }
@@ -231,6 +256,10 @@ export function generateInitialClientPassword(length = 10) {
 
 export async function createClientAccountsBatch({
   items = [],
+  sharedContact = "",
+  companyNames = [],
+  orderLabel: sharedOrderLabel = "",
+  allowSharedContact = false,
   managerUserId = null,
   defaultPassword = "",
   autoGeneratePassword = true,
@@ -240,10 +269,23 @@ export async function createClientAccountsBatch({
   pool = POOL,
   hashPasswordFn = null,
 } = {}) {
-  if (!Array.isArray(items) || items.length === 0) {
+  let effectiveItems = Array.isArray(items) ? items : [];
+  let effectiveAllowShared = Boolean(allowSharedContact);
+  const sharedContactTrimmed = String(sharedContact || "").trim();
+  if (sharedContactTrimmed && Array.isArray(companyNames) && companyNames.length > 0) {
+    effectiveAllowShared = true;
+    effectiveItems = companyNames.map(name => ({
+      companyName: typeof name === "string" ? name : (name?.companyName || name?.name || ""),
+      username: sharedContactTrimmed,
+      password: "",
+      orderLabel: typeof name === "object" && name?.orderLabel ? name.orderLabel : sharedOrderLabel,
+    }));
+  }
+
+  if (!Array.isArray(effectiveItems) || effectiveItems.length === 0) {
     throw new Error("请至少填写一条客户账号记录");
   }
-  if (items.length > MAX_BATCH_CLIENT_ACCOUNTS) {
+  if (effectiveItems.length > MAX_BATCH_CLIENT_ACCOUNTS) {
     throw new Error(`单次最多批量创建 ${MAX_BATCH_CLIENT_ACCOUNTS} 个客户账号`);
   }
   const sharedPwd = String(defaultPassword || "").trim();
@@ -255,12 +297,12 @@ export async function createClientAccountsBatch({
   const results = [];
   const candidates = [];
 
-  for (let i = 0; i < items.length; i += 1) {
-    const raw = items[i] || {};
+  for (let i = 0; i < effectiveItems.length; i += 1) {
+    const raw = effectiveItems[i] || {};
     const companyName = String(raw.companyName || raw.company_name || "").trim().slice(0, 160);
-    const rawUsername = String(raw.username || raw.account || "").trim();
+    const rawUsername = String(raw.username || raw.account || sharedContactTrimmed || "").trim();
     const rowPwd = String(raw.password || "").trim();
-    const orderLabel = String(raw.orderLabel || raw.order_label || "").trim().slice(0, 160);
+    const orderLabel = String(raw.orderLabel || raw.order_label || sharedOrderLabel || "").trim().slice(0, 160);
 
     if (!companyName || companyName.length < 2) {
       results.push({ index: i + 1, ok: false, companyName, username: rawUsername, orderLabel, error: "企业 / 客户名称至少 2 个字" });
@@ -271,11 +313,13 @@ export async function createClientAccountsBatch({
       results.push({ index: i + 1, ok: false, companyName, username: rawUsername, orderLabel, error: "登录账号须为 11 位手机号或合法邮箱" });
       continue;
     }
-    if (seenInBatch.has(contact.normalized)) {
-      results.push({ index: i + 1, ok: false, companyName, username: contact.normalized, orderLabel, error: "本次批量列表中存在重复账号" });
-      continue;
+    if (!effectiveAllowShared) {
+      if (seenInBatch.has(contact.normalized)) {
+        results.push({ index: i + 1, ok: false, companyName, username: contact.normalized, orderLabel, error: "本次批量列表中存在重复账号" });
+        continue;
+      }
+      seenInBatch.add(contact.normalized);
     }
-    seenInBatch.add(contact.normalized);
 
     let effectivePassword = rowPwd || sharedPwd;
     if (!effectivePassword && autoGeneratePassword) {
@@ -293,9 +337,9 @@ export async function createClientAccountsBatch({
   const existingPhones = new Set();
   const existingEmails = new Set();
   if (candidates.length > 0) {
-    const usernames = candidates.map(c => c.contact.normalized);
-    const phones = candidates.map(c => c.contact.phone).filter(Boolean);
-    const emails = candidates.map(c => c.contact.email).filter(Boolean);
+    const usernames = [...new Set(candidates.map(c => c.contact.normalized))];
+    const phones = [...new Set(candidates.map(c => c.contact.phone).filter(Boolean))];
+    const emails = [...new Set(candidates.map(c => c.contact.email).filter(Boolean))];
     const existingRes = await pool.query(
       `SELECT username, phone, lower(email) AS email FROM users
         WHERE username = ANY($1::text[])
@@ -315,19 +359,27 @@ export async function createClientAccountsBatch({
   for (const cand of candidates) {
     const { index, companyName, contact, effectivePassword, orderLabel } = cand;
     if (
-      existingUsernames.has(contact.normalized)
-      || (contact.phone && existingPhones.has(contact.phone))
-      || (contact.email && existingEmails.has(contact.email))
+      !effectiveAllowShared && (
+        existingUsernames.has(contact.normalized)
+        || (contact.phone && existingPhones.has(contact.phone))
+        || (contact.email && existingEmails.has(contact.email))
+      )
     ) {
       results.push({ index, ok: false, companyName, username: contact.normalized, orderLabel, error: "该手机号或邮箱已被注册" });
       continue;
     }
+
+    const allocatedUsername = effectiveAllowShared
+      ? allocateUniqueUsername(contact.normalized, existingUsernames)
+      : contact.normalized;
 
     try {
       // 每条间主动让出事件循环，避免纯 JS bcrypt 阻塞其他在线用户的请求
       await new Promise(resolve => setImmediate(resolve));
       const client = await createClientAccount({
         username: contact.normalized,
+        resolvedUsername: allocatedUsername,
+        allowSharedContact: effectiveAllowShared,
         password: effectivePassword,
         managerUserId,
         tokenBudget,
@@ -338,7 +390,7 @@ export async function createClientAccountsBatch({
         pool,
         hashPasswordFn: batchHasher,
       });
-      existingUsernames.add(contact.normalized);
+      existingUsernames.add(client.username || allocatedUsername);
       if (contact.phone) existingPhones.add(contact.phone);
       if (contact.email) existingEmails.add(contact.email);
       results.push({
@@ -346,13 +398,14 @@ export async function createClientAccountsBatch({
         ok: true,
         companyName: client.company_name || companyName,
         username: client.username,
+        contact: contact.normalized,
         orderLabel: client.order_label || orderLabel,
         initialPassword: effectivePassword,
         client,
       });
     } catch (error) {
       const msg = /duplicate key|unique/i.test(String(error?.message || "")) ? "该手机号或邮箱已被注册" : (error?.message || "创建失败");
-      results.push({ index, ok: false, companyName, username: contact.normalized, orderLabel, error: msg });
+      results.push({ index, ok: false, companyName, username: allocatedUsername, orderLabel, error: msg });
     }
   }
 
@@ -461,7 +514,7 @@ export async function deleteManagedUser(userId) {
   }
 }
 
-export async function login(username, password) {
+export async function login(username, password, { selectedUserId = null } = {}) {
   if (!JWT_SECRET) throw new Error("服务端未配置 JWT_SECRET");
   if (!username || !password) throw new Error("用户名和密码不能为空");
 
@@ -474,17 +527,47 @@ export async function login(username, password) {
       WHERE username = $1
          OR (phone <> '' AND phone = $2)
          OR (email <> '' AND lower(email) = lower($1))
-      LIMIT 1`,
+      ORDER BY (username = $1) DESC, id ASC
+      LIMIT 50`,
     [identifier, compactPhone],
   );
   if (result.rows.length === 0) throw new Error("用户名或密码错误");
 
-  const user = result.rows[0];
-  if (user.account_status !== "active") throw new Error("账号已停用，请联系工作人员");
-  if (!user.login_enabled) throw new Error("该客户工作区不支持直接登录，请由负责员工进入");
-  const valid = await bcrypt.compare(password, user.password_hash);
-  if (!valid) throw new Error("用户名或密码错误");
+  const exactSubAccount = identifier.includes("#")
+    ? result.rows.find(r => r.username === identifier)
+    : null;
+  const targetPool = exactSubAccount
+    ? [exactSubAccount]
+    : (selectedUserId ? result.rows.filter(r => Number(r.id) === Number(selectedUserId)) : result.rows);
+  if (targetPool.length === 0) throw new Error("所选企业账号不存在或与当前登录信息不匹配");
 
+  const matched = [];
+  let hasDisabled = false;
+  let hasRevoked = false;
+  for (const row of targetPool) {
+    if (row.account_status !== "active") { hasRevoked = true; continue; }
+    if (!row.login_enabled) { hasDisabled = true; continue; }
+    const valid = await bcrypt.compare(password, row.password_hash);
+    if (valid) matched.push(row);
+  }
+  if (matched.length === 0) {
+    if (hasRevoked && targetPool.length === 1) throw new Error("账号已停用，请联系工作人员");
+    if (hasDisabled && targetPool.length === 1) throw new Error("该客户工作区不支持直接登录，请由负责员工进入");
+    throw new Error("用户名或密码错误");
+  }
+  if (matched.length > 1 && !selectedUserId) {
+    return {
+      selectAccount: true,
+      accounts: matched.map(u => ({
+        id: u.id,
+        username: u.username,
+        company_name: u.company_name || u.username,
+        role: u.role,
+      })),
+    };
+  }
+
+  const user = matched[0];
   const firstLogin = !user.last_login_at;
   await POOL.query("UPDATE users SET last_login_at = NOW() WHERE id = $1", [user.id]);
 

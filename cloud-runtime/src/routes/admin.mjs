@@ -701,7 +701,7 @@ router.delete("/team/staff/:staffId", adminMiddleware, async (req, res) => {
 
 router.post("/team/clients", adminMiddleware, async (req, res) => {
   try {
-    const client = await createClientAccount(req.body || {});
+    const client = await createClientAccount({ ...(req.body || {}), allowSharedContact: req.body?.allowSharedContact !== false });
     res.status(201).json({ ok: true, data: client });
   } catch (error) { res.status(error.statusCode || 400).json({ ok: false, error: error.message }); }
 });

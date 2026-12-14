@@ -121,6 +121,7 @@ router.post("/clients", async (req, res) => {
       orderLabel,
       companyName,
       exportUnlocked: false,
+      allowSharedContact: req.body?.allowSharedContact !== false,
     });
     await Promise.all([
       notifyUser(client.id, {

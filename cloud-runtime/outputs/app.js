@@ -612,7 +612,7 @@
           <div class="cj-form-section">
             <label class="cj-field"><span>企业 / 客户名称 <em>*</em></span><input name="companyName" required minlength="2" maxlength="160" placeholder="例如：北京荣晟达汽车服务有限公司"></label>
             <div class="cj-form-grid-2">
-              <label class="cj-field"><span>登录账号（11 位手机号或邮箱）<em>*</em></span><input name="username" required maxlength="160" placeholder="13800138000 或 esg@company.com"></label>
+              <label class="cj-field"><span>登录账号（11 位手机号或邮箱，支持同号多企）<em>*</em></span><input name="username" required maxlength="160" placeholder="13800138000 或 esg@company.com"></label>
               <label class="cj-field"><span>项目备注（选填）</span><input name="orderLabel" maxlength="160" placeholder="例如：2026 年度 ESG 报告项目"></label>
             </div>
             <label class="cj-field">
